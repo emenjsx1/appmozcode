@@ -1,0 +1,182 @@
+import React, { useState, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useMarketplace } from '@/context/MarketplaceContext';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Star, ShoppingCart, Heart, CheckCircle } from 'lucide-react';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+const ProductPage = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { products, reviews, addToCart, toggleFavorite, favorites } = useMarketplace();
+  
+  const product = products.find(p => p.id === id);
+  const productReviews = reviews.filter(r => r.productId === id && r.isApproved);
+
+  const [selectedPlan, setSelectedPlan] = useState(product?.plans?.[0]?.name || "");
+  const [quantity, setQuantity] = useState(1);
+
+  React.useEffect(() => {
+    if (product?.plans && product.plans.length > 0) {
+      setSelectedPlan(product.plans[0].name);
+    }
+  }, [product]);
+
+  const currentPrice = useMemo(() => {
+    if (product?.plans) {
+      const plan = product.plans.find(p => p.name === selectedPlan);
+      return plan ? plan.price : product.price;
+    }
+    return product?.price || 0;
+  }, [product, selectedPlan]);
+
+  if (!product) {
+    return <div className="text-center py-12">Produto não encontrado.</div>;
+  }
+
+  const handleAddToCart = () => {
+    const planDetails = product.plans?.find(p => p.name === selectedPlan);
+    addToCart(product, quantity, selectedPlan, planDetails?.price);
+  };
+
+  const handleBuyNow = () => {
+    handleAddToCart();
+    navigate('/cart');
+  };
+
+  const isFavorite = favorites.includes(product.id);
+
+  return (
+    <div className="space-y-10">
+      <div className="grid md:grid-cols-2 gap-10">
+        {/* Imagem e Detalhes */}
+        <div>
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            className="w-full h-96 object-cover rounded-lg shadow-lg"
+          />
+          <div className="mt-6">
+            <h2 className="text-3xl font-bold mb-2">{product.name}</h2>
+            <div className="flex items-center space-x-2 mb-4">
+              <div className="flex items-center">
+                {[...Array(5)].map((_, i) => (
+                  <Star
+                    key={i}
+                    className={cn("h-5 w-5", i < Math.round(product.rating) ? "fill-yellow-400 text-yellow-400" : "text-gray-300")}
+                  />
+                ))}
+              </div>
+              <span className="text-sm text-muted-foreground">({product.reviewsCount} avaliações)</span>
+            </div>
+            <p className="text-2xl font-extrabold text-primary mb-4">${currentPrice.toFixed(2)}</p>
+            <p className="text-muted-foreground">{product.description}</p>
+          </div>
+        </div>
+
+        {/* Opções de Compra */}
+        <Card className="p-6 sticky top-20 h-fit">
+          <CardTitle className="mb-4">Opções de Compra</CardTitle>
+          <Separator className="mb-4" />
+
+          {product.plans && product.plans.length > 0 && (
+            <div className="space-y-4 mb-6">
+              <Label className="text-base font-semibold">Selecione o Plano:</Label>
+              <RadioGroup
+                value={selectedPlan}
+                onValueChange={setSelectedPlan}
+                className="grid grid-cols-2 gap-4"
+              >
+                {product.plans.map((plan) => (
+                  <div key={plan.name} className="flex items-center space-x-2 border p-3 rounded-md hover:bg-accent cursor-pointer">
+                    <RadioGroupItem value={plan.name} id={plan.name} />
+                    <Label htmlFor={plan.name} className="flex flex-col">
+                      <span className="font-medium">{plan.name}</span>
+                      <span className="text-sm text-muted-foreground">${plan.price.toFixed(2)}</span>
+                    </Label>
+                  </div>
+                ))}
+              </RadioGroup>
+            </div>
+          )}
+
+          <div className="flex items-center space-x-4 mb-6">
+            <Label htmlFor="quantity" className="text-base font-semibold">Quantidade:</Label>
+            <Input
+              id="quantity"
+              type="number"
+              min="1"
+              value={quantity}
+              onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
+              className="w-20 text-center"
+            />
+          </div>
+
+          <div className="flex flex-col space-y-3">
+            <Button size="lg" onClick={handleBuyNow} className="w-full">
+              Comprar Agora
+            </Button>
+            <Button size="lg" variant="outline" onClick={handleAddToCart} className="w-full">
+              <ShoppingCart className="mr-2 h-4 w-4" /> Adicionar ao Carrinho
+            </Button>
+            <Button variant="ghost" onClick={() => toggleFavorite(product.id)} className="w-full">
+              <Heart className={cn("mr-2 h-4 w-4", isFavorite ? "fill-red-500 text-red-500" : "text-gray-500")} />
+              {isFavorite ? "Remover dos Favoritos" : "Adicionar aos Favoritos"}
+            </Button>
+          </div>
+        </Card>
+      </div>
+
+      {/* Descrição Completa */}
+      <section>
+        <h3 className="text-2xl font-bold mb-4">Descrição Detalhada</h3>
+        <p className="text-gray-700 dark:text-gray-300 whitespace-pre-line">
+          {product.longDescription}
+        </p>
+      </section>
+
+      {/* Reviews e Comentários */}
+      <section>
+        <h3 className="text-2xl font-bold mb-4">Avaliações de Clientes ({productReviews.length})</h3>
+        <div className="space-y-4">
+          {productReviews.length > 0 ? (
+            productReviews.map(review => (
+              <Card key={review.id}>
+                <CardContent className="p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="flex items-center space-x-2">
+                      <span className="font-semibold">{review.userName}</span>
+                      <div className="flex">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={cn("h-4 w-4", i < review.rating ? "fill-yellow-400 text-yellow-400" : "text-gray-300")}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{review.date}</span>
+                  </div>
+                  <p className="text-sm">{review.comment}</p>
+                  {review.isApproved && (
+                    <div className="flex items-center text-xs text-green-600 mt-2">
+                        <CheckCircle className="h-3 w-3 mr-1" /> Review Aprovado
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ))
+          ) : (
+            <p className="text-muted-foreground">Seja o primeiro a avaliar este produto!</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};
+
+export default ProductPage;

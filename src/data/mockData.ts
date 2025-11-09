@@ -1,0 +1,169 @@
+import { Star } from "lucide-react";
+
+// --- Tipos de Dados ---
+
+export type Category = {
+  id: string;
+  name: string;
+  slug: string;
+  icon: React.ElementType;
+};
+
+export type Product = {
+  id: string;
+  name: string;
+  description: string;
+  longDescription: string;
+  price: number;
+  categorySlug: string;
+  imageUrl: string;
+  rating: number;
+  reviewsCount: number;
+  isFeatured: boolean;
+  plans?: { name: string; price: number }[];
+};
+
+export type Review = {
+  id: string;
+  productId: string;
+  userId: string;
+  userName: string;
+  rating: number;
+  comment: string;
+  isApproved: boolean;
+  date: string;
+};
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  role: "user" | "admin";
+  isActive: boolean;
+};
+
+export type Order = {
+  id: string;
+  userId: string;
+  userName: string;
+  date: string;
+  total: number;
+  items: { productId: string; name: string; price: number; quantity: number }[];
+  status: "Completed" | "Pending" | "Cancelled";
+};
+
+// --- Dados Simulados ---
+
+export const CATEGORIES: Category[] = [
+  { id: "c1", name: "Streaming", slug: "streaming", icon: Star },
+  { id: "c2", name: "Softwares & IA", slug: "software-ai", icon: Star },
+  { id: "c3", name: "Gift Cards", slug: "gift-cards", icon: Star },
+  { id: "c4", name: "Créditos Premium", slug: "premium-credits", icon: Star },
+];
+
+export const PRODUCTS: Product[] = [
+  {
+    id: "p1",
+    name: "Netflix Premium (1 Mês)",
+    description: "Acesso total ao catálogo da Netflix em 4K.",
+    longDescription: "Desfrute de filmes, séries e documentários exclusivos em ultra alta definição. Perfeito para toda a família.",
+    price: 15.99,
+    categorySlug: "streaming",
+    imageUrl: "/placeholder.svg",
+    rating: 4.8,
+    reviewsCount: 120,
+    isFeatured: true,
+    plans: [
+      { name: "1 Mês", price: 15.99 },
+      { name: "3 Meses", price: 45.00 },
+    ],
+  },
+  {
+    id: "p2",
+    name: "ChatGPT Plus (Acesso 1 Ano)",
+    description: "Assinatura premium com acesso prioritário e GPT-4.",
+    longDescription: "Aumente sua produtividade com o modelo de linguagem mais avançado do mercado. Ideal para desenvolvedores e criadores de conteúdo.",
+    price: 199.99,
+    categorySlug: "software-ai",
+    imageUrl: "/placeholder.svg",
+    rating: 4.9,
+    reviewsCount: 85,
+    isFeatured: true,
+  },
+  {
+    id: "p3",
+    name: "Gift Card Steam $50",
+    description: "Crédito para sua carteira Steam.",
+    longDescription: "Compre jogos, DLCs e itens na maior plataforma de jogos para PC.",
+    price: 50.00,
+    categorySlug: "gift-cards",
+    imageUrl: "/placeholder.svg",
+    rating: 4.5,
+    reviewsCount: 50,
+    isFeatured: false,
+  },
+  {
+    id: "p4",
+    name: "Midjourney Credits (1000)",
+    description: "Créditos para geração de imagens com IA.",
+    longDescription: "Transforme sua imaginação em arte visual com a inteligência artificial de ponta do Midjourney.",
+    price: 25.00,
+    categorySlug: "premium-credits",
+    imageUrl: "/placeholder.svg",
+    rating: 4.7,
+    reviewsCount: 30,
+    isFeatured: true,
+  },
+  {
+    id: "p5",
+    name: "Disney+ Anual",
+    description: "Todo o conteúdo Disney, Pixar, Marvel, Star Wars e National Geographic.",
+    longDescription: "Assinatura anual com desconto para acesso ilimitado a todos os clássicos e lançamentos.",
+    price: 99.99,
+    categorySlug: "streaming",
+    imageUrl: "/placeholder.svg",
+    rating: 4.6,
+    reviewsCount: 60,
+    isFeatured: false,
+  },
+];
+
+export const USERS: User[] = [
+  { id: "u1", email: "user@mozzcodes.com", name: "Cliente Teste", role: "user", isActive: true },
+  { id: "u2", email: "admin@mozzcodes.com", name: "Admin MozCodes", role: "admin", isActive: true },
+];
+
+export const REVIEWS: Review[] = [
+  {
+    id: "r1",
+    productId: "p1",
+    userId: "u1",
+    userName: "Cliente Teste",
+    rating: 5,
+    comment: "Excelente serviço, entrega imediata da conta Netflix!",
+    isApproved: true,
+    date: "2024-01-15",
+  },
+  {
+    id: "r2",
+    productId: "p2",
+    userId: "u2",
+    userName: "Outro Usuário",
+    rating: 4,
+    comment: "O ChatGPT Plus funciona perfeitamente, mas o preço é um pouco alto.",
+    isApproved: true,
+    date: "2024-02-20",
+  },
+];
+
+export const ORDERS: Order[] = [
+  {
+    id: "o1",
+    userId: "u1",
+    userName: "Cliente Teste",
+    date: "2024-03-01",
+    total: 15.99,
+    items: [{ productId: "p1", name: "Netflix Premium (1 Mês)", price: 15.99, quantity: 1 }],
+    status: "Completed",
+  },
+];
