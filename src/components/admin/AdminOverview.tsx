@@ -2,6 +2,7 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DollarSign, Users, Package, ShoppingCart } from 'lucide-react';
 import { useMarketplace } from '@/context/MarketplaceContext';
+import { Separator } from '@/components/ui/separator';
 
 const AdminOverview = () => {
   const { users, products, orders } = useMarketplace();
@@ -10,6 +11,8 @@ const AdminOverview = () => {
   const totalSales = orders.length;
   const activeProducts = products.length;
   const totalUsers = users.length;
+  
+  const recentOrders = orders.slice(0, 5); // Últimas 5 vendas
 
   const stats = [
     { title: "Faturamento Simulado", value: `$${totalRevenue.toFixed(2)}`, icon: DollarSign, description: "Baseado em pedidos concluídos." },
@@ -43,8 +46,21 @@ const AdminOverview = () => {
             <CardTitle>Vendas Recentes (Simuladas)</CardTitle>
           </CardHeader>
           <CardContent>
-            {/* Placeholder para gráfico ou lista */}
-            <p className="text-muted-foreground">Detalhes das últimas 5 vendas...</p>
+            {recentOrders.length > 0 ? (
+              <div className="space-y-3">
+                {recentOrders.map(order => (
+                  <div key={order.id} className="flex justify-between items-center border-b pb-2 last:border-b-0 last:pb-0">
+                    <div>
+                      <p className="font-medium text-sm">{order.userName}</p>
+                      <p className="text-xs text-muted-foreground">{order.date}</p>
+                    </div>
+                    <span className="font-bold text-primary">${order.total.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">Nenhuma venda recente.</p>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -53,7 +69,7 @@ const AdminOverview = () => {
           </CardHeader>
           <CardContent>
             {/* Placeholder para lista */}
-            <p className="text-muted-foreground">Lista dos produtos mais populares...</p>
+            <p className="text-muted-foreground">Lista dos produtos mais populares (a ser implementada).</p>
           </CardContent>
         </Card>
       </div>
