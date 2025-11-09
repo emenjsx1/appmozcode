@@ -6,6 +6,8 @@ import { Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useMarketplace } from '@/context/MarketplaceContext';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Link } from 'react-router-dom';
 
 interface AddReviewFormProps {
   productId: string;
