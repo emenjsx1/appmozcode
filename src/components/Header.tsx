@@ -8,19 +8,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { useMarketplace } from "@/context/MarketplaceContext";
 import { CATEGORIES } from "@/data/mockData";
 import { cn } from "@/lib/utils";
+import SearchCommand from "./SearchCommand"; // Importando o novo componente
 
 const Header = () => {
   const { currentUser, logout, cart, isAdmin } = useMarketplace();
-  const [searchTerm, setSearchTerm] = useState("");
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Implementar lógica de busca (por enquanto, apenas log)
-    console.log("Searching for:", searchTerm);
-    // Redirecionar para a página de resultados de busca se necessário
-  };
 
   const NavLinks = () => (
     <nav className="flex flex-col lg:flex-row lg:space-x-6 space-y-2 lg:space-y-0 p-4 lg:p-0">
@@ -63,7 +56,7 @@ const Header = () => {
             </SheetContent>
           </Sheet>
 
-          <Link to="/" className="hidden lg:flex items-center space-x-2">
+          <Link to="/" className="flex items-center space-x-2">
             <span className="font-bold text-xl">MozCodes</span>
           </Link>
         </div>
@@ -75,19 +68,13 @@ const Header = () => {
 
         {/* Search and Actions */}
         <div className="flex items-center space-x-2 md:space-x-4">
-          {/* Search Bar (Desktop) */}
-          <form onSubmit={handleSearch} className="hidden md:flex relative">
-            <Input
-              type="text"
-              placeholder="Buscar produtos..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-[200px] lg:w-[300px] pr-10"
-            />
-            <Button type="submit" variant="ghost" size="icon" className="absolute right-0 top-0 h-full">
-              <Search className="h-4 w-4 text-muted-foreground" />
-            </Button>
-          </form>
+          {/* Search Command (Desktop & Mobile Trigger) */}
+          <div className="hidden lg:block w-[300px]">
+            <SearchCommand />
+          </div>
+          <div className="lg:hidden">
+            <SearchCommand />
+          </div>
 
           {/* Cart Button */}
           <Link to="/cart">
