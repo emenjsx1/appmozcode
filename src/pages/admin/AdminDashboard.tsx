@@ -10,6 +10,7 @@ import AdminReviews from '@/components/admin/AdminReviews';
 import AdminReports from '@/components/admin/AdminReports';
 import { Button } from '@/components/ui/button';
 import { useMarketplace } from '@/context/MarketplaceContext';
+import NotFound from '@/pages/NotFound'; // Importando NotFound
 
 const AdminSidebar = () => {
   const location = useLocation();
