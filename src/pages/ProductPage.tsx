@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -8,6 +8,9 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import ProductCard from '@/components/ProductCard';
+import AddReviewForm from '@/components/AddReviewForm'; // Importando o novo componente
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -34,6 +37,15 @@ const ProductPage = () => {
     return product?.price || 0;
   }, [product, selectedPlan]);
 
+  // Produtos Relacionados (mesma categoria, excluindo o produto atual)
+  const relatedProducts = useMemo(() => {
+    if (!product) return [];
+    return products
+      .filter(p => p.categorySlug === product.categorySlug && p.id !== product.id)
+      .slice(0, 4);
+  }, [products, product]);
+
+
   if (!product) {
     return <div className="text-center py-12">Produto não encontrado.</div>;
   }
@@ -53,7 +65,7 @@ const ProductPage = () => {
   return (
     <div className="space-y-10">
       <div className="grid md:grid-cols-2 gap-10">
-        {/* Imagem e Detalhes */}
+        {/* Coluna Esquerda: Imagem e Detalhes */}
         <div>
           <img
             src={product.imageUrl}
@@ -78,7 +90,7 @@ const ProductPage = () => {
           </div>
         </div>
 
-        {/* Opções de Compra */}
+        {/* Coluna Direita: Opções de Compra e Ações */}
         <Card className="p-6 sticky top-20 h-fit">
           <CardTitle className="mb-4">Opções de Compra</CardTitle>
           <Separator className="mb-4" />
@@ -142,7 +154,8 @@ const ProductPage = () => {
       {/* Reviews e Comentários */}
       <section>
         <h3 className="text-2xl font-bold mb-4">Avaliações de Clientes ({productReviews.length})</h3>
-        <div className="space-y-4">
+        <AddReviewForm productId={product.id} />
+        <div className="space-y-4 mt-6">
           {productReviews.length > 0 ? (
             productReviews.map(review => (
               <Card key={review.id}>
@@ -175,6 +188,18 @@ const ProductPage = () => {
           )}
         </div>
       </section>
+      
+      {/* Produtos Relacionados */}
+      {relatedProducts.length > 0 && (
+        <section>
+          <h3 className="text-2xl font-bold mb-4">Produtos Relacionados</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {relatedProducts.map(p => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };
