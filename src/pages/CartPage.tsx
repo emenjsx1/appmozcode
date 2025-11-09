@@ -20,6 +20,7 @@ const CartPage = () => {
       toast.error("Por favor, faça login para finalizar a compra.");
       return;
     }
+    // A função checkout já lida com a simulação de compra, atualização do histórico e feedback de sucesso (via toast)
     checkout();
   };
 
@@ -44,21 +45,25 @@ const CartPage = () => {
         {/* Lista de Itens */}
         <div className="lg:col-span-2 space-y-4">
           {cart.map((item) => (
-            <Card key={item.id + (item.selectedPlan || "")} className="flex p-4 items-center">
-              <img
-                src={item.imageUrl}
-                alt={item.name}
-                className="w-20 h-20 object-cover rounded-md mr-4 hidden sm:block"
-              />
-              <div className="flex-grow">
-                <h3 className="font-semibold line-clamp-1">{item.name}</h3>
-                {item.selectedPlan && (
-                  <p className="text-sm text-muted-foreground">Plano: {item.selectedPlan}</p>
-                )}
-                <p className="text-lg font-bold text-primary">${(item.planPrice || item.price).toFixed(2)}</p>
+            <Card key={item.id + (item.selectedPlan || "")} className="flex flex-col sm:flex-row p-4 items-center justify-between">
+              <div className="flex items-center w-full sm:w-auto">
+                <img
+                  src={item.imageUrl}
+                  alt={item.name}
+                  className="w-16 h-16 object-cover rounded-md mr-4"
+                />
+                <div className="flex-grow min-w-0">
+                  <Link to={`/product/${item.id}`} className="font-semibold line-clamp-1 hover:text-primary transition-colors">
+                    {item.name}
+                  </Link>
+                  {item.selectedPlan && (
+                    <p className="text-sm text-muted-foreground">Plano: {item.selectedPlan}</p>
+                  )}
+                  <p className="text-md font-medium text-primary">${(item.planPrice || item.price).toFixed(2)}</p>
+                </div>
               </div>
               
-              <div className="flex items-center space-x-2 mx-4">
+              <div className="flex items-center space-x-2 mt-4 sm:mt-0 sm:mx-4">
                 <Button
                   variant="outline"
                   size="icon"
@@ -83,15 +88,15 @@ const CartPage = () => {
                 </Button>
               </div>
 
-              <div className="text-right min-w-[100px]">
+              <div className="text-right min-w-[100px] mt-4 sm:mt-0 flex flex-col items-end">
                 <p className="font-bold text-xl">${(item.quantity * (item.planPrice || item.price)).toFixed(2)}</p>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="sm"
                   onClick={() => removeFromCart(item.id)}
-                  className="mt-1 text-red-500 hover:text-red-700"
+                  className="mt-1 text-red-500 hover:text-red-700 p-1 h-auto"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4 mr-1" /> Remover
                 </Button>
               </div>
             </Card>
@@ -109,7 +114,7 @@ const CartPage = () => {
               <span className="font-medium">${subtotal.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Frete:</span>
+              <span>Frete (Digital):</span>
               <span className="font-medium">${shipping.toFixed(2)}</span>
             </div>
             <Separator />
@@ -119,12 +124,18 @@ const CartPage = () => {
             </div>
           </CardContent>
           <CardFooter>
-            <Button onClick={handleCheckout} className="w-full" size="lg" disabled={!currentUser}>
+            <Button onClick={handleCheckout} className="w-full" size="lg" disabled={!currentUser || cart.length === 0}>
               {currentUser ? "Finalizar Compra (Simulado)" : "Faça Login para Finalizar"}
             </Button>
           </CardFooter>
         </Card>
       </div>
+      
+      {/* Sugestões de Upsell (Opcional) */}
+      <section className="mt-10">
+        <h2 className="text-2xl font-bold mb-4">Você pode gostar também</h2>
+        <p className="text-muted-foreground">Implementação de sugestões de produtos aqui...</p>
+      </section>
     </div>
   );
 };
