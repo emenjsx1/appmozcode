@@ -89,7 +89,7 @@ const Header = () => {
           </Link>
           
           {/* Favorites Button */}
-          <Link to="/favorites">
+          <Link to="/profile/favorites">
             <Button variant="ghost" size="icon">
               <Heart className="h-5 w-5" />
             </Button>
@@ -111,6 +111,9 @@ const Header = () => {
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/profile/orders">Histórico de Compras</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/profile/favorites">Favoritos</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={logout}>Sair</DropdownMenuItem>

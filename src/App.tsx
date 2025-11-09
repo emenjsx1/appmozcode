@@ -14,7 +14,6 @@ import ProfilePage from "./pages/ProfilePage";
 import CategoryPage from "./pages/CategoryPage";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
-import FavoritesPage from "./pages/FavoritesPage";
 
 const queryClient = new QueryClient();
 
@@ -32,7 +31,6 @@ const App = () => (
             <Route path="/product/:id" element={<Layout><ProductPage /></Layout>} />
             <Route path="/category/:slug" element={<Layout><CategoryPage /></Layout>} />
             <Route path="/cart" element={<Layout><CartPage /></Layout>} />
-            <Route path="/favorites" element={<Layout><FavoritesPage /></Layout>} />
             
             {/* Rotas Protegidas do Usuário */}
             <Route path="/profile/*" element={<ProtectedRoute allowedRoles={["user", "admin"]}><Layout><ProfilePage /></Layout></ProtectedRoute>} />
