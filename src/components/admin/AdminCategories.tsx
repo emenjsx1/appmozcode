@@ -15,7 +15,7 @@ import { useQueryClient } from '@tanstack/react-query';
 const AVAILABLE_ICONS = ['Tv', 'Cpu', 'Gift', 'Zap', 'Tag'];
 
 const AdminCategories = () => {
-  const { categories } = useMarketplace();
+  const { categories, refetchAllData } = useMarketplace();
   const queryClient = useQueryClient();
   
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -42,30 +42,28 @@ const AdminCategories = () => {
     
     setIsSubmitting(true);
     
-    // Simulação de inserção no Supabase (requer tabela 'categories' e RLS)
-    // Como estamos usando mock data no contexto, esta operação falhará sem a tabela real.
-    // Por enquanto, vamos apenas simular o sucesso para não quebrar a UI.
-    
-    // const { error } = await supabase
-    //     .from('categories')
-    //     .insert({
-    //         name: newCategoryName,
-    //         slug: newCategorySlug,
-    //         icon_name: newCategoryIcon,
-    //     });
+    try {
+        const { error } = await supabase
+            .from('categories')
+            .insert({
+                name: newCategoryName,
+                slug: newCategorySlug,
+                icon_name: newCategoryIcon,
+            });
+            
+        if (error) throw new Error(error.message);
         
-    setIsSubmitting(false);
-    
-    // if (error) {
-    //     toast.error("Erro ao adicionar categoria: " + error.message);
-    //     return;
-    // }
-    
-    // queryClient.invalidateQueries({ queryKey: ['categories'] });
-    toast.success(`Categoria "${newCategoryName}" adicionada com sucesso! (Simulação)`);
-    setNewCategoryName('');
-    setNewCategorySlug('');
-    setNewCategoryIcon(AVAILABLE_ICONS[0]);
+        toast.success(`Categoria "${newCategoryName}" adicionada com sucesso!`);
+        setNewCategoryName('');
+        setNewCategorySlug('');
+        setNewCategoryIcon(AVAILABLE_ICONS[0]);
+        refetchAllData(); // Atualiza a lista de categorias
+        
+    } catch (error) {
+        toast.error("Erro ao adicionar categoria: " + (error as Error).message);
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   const handleRemove = async (categoryId: string, categoryName: string) => {
@@ -73,19 +71,25 @@ const AdminCategories = () => {
       return;
     }
     
-    // Simulação de remoção no Supabase
-    // const { error } = await supabase
-    //     .from('categories')
-    //     .delete()
-    //     .eq('id', categoryId);
-        
-    // if (error) {
-    //     toast.error("Erro ao remover categoria: " + error.message);
-    //     return;
-    // }
+    const loadingToastId = toast.loading(`Removendo categoria ${categoryName}...`);
     
-    // queryClient.invalidateQueries({ queryKey: ['categories'] });
-    toast.success(`Categoria ${categoryName} removida. (Simulação)`);
+    try {
+        // A remoção em cascata deve ser configurada no DB, mas aqui fazemos a remoção direta.
+        const { error } = await supabase
+            .from('categories')
+            .delete()
+            .eq('id', categoryId);
+            
+        if (error) throw new Error(error.message);
+        
+        toast.dismiss(loadingToastId);
+        toast.success(`Categoria ${categoryName} removida.`);
+        refetchAllData(); // Atualiza a lista de categorias
+        
+    } catch (error) {
+        toast.dismiss(loadingToastId);
+        toast.error("Erro ao remover categoria: " + (error as Error).message);
+    }
   };
 
   return (

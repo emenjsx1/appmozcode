@@ -8,12 +8,14 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import ProductEditForm from './ProductEditForm';
+import ProductAddForm from './ProductAddForm'; // Importado
 import { Product } from '@/types/data';
 import { supabase } from '@/integrations/supabase/client';
 
 const AdminProducts = () => {
   const { products, categories, refetchAllData } = useMarketplace();
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false); // Novo estado para adição
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const getCategoryName = (categoryId: string | null) => {
@@ -22,7 +24,7 @@ const AdminProducts = () => {
 
   const handleEdit = (product: Product) => {
     setSelectedProduct(product);
-    setIsModalOpen(true);
+    setIsEditModalOpen(true);
   };
 
   const handleRemove = async (productId: string, productName: string) => {
@@ -54,7 +56,7 @@ const AdminProducts = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-3xl font-bold text-foreground">Gerenciamento de Produtos</h2>
-        <Button onClick={() => toast.info("Simulação: Abrir formulário de Adicionar Produto")} className="rounded-2xl">
+        <Button onClick={() => setIsAddModalOpen(true)} className="rounded-2xl">
           <PlusCircle className="mr-2 h-4 w-4" /> Adicionar Produto
         </Button>
       </div>
@@ -112,14 +114,22 @@ const AdminProducts = () => {
         </CardContent>
       </Card>
       
+      {/* Modal de Edição */}
       {selectedProduct && (
         <ProductEditForm
           product={selectedProduct}
           categories={categories}
-          isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
         />
       )}
+      
+      {/* Modal de Adição */}
+      <ProductAddForm
+        categories={categories}
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+      />
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,15 +8,25 @@ import { Edit, Lock, Unlock } from 'lucide-react';
 import { toast } from 'sonner';
 import { UserProfile } from '@/types/data';
 import { supabase } from '@/integrations/supabase/client';
+import UserEditForm from './UserEditForm'; // Importado
 
 const AdminUsers = () => {
-  const { users, refetchAllData } = useMarketplace();
+  const { users, refetchAllData, currentUser } = useMarketplace();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
 
   const handleToggleActive = async (user: UserProfile) => {
+    if (user.auth_uid === currentUser?.auth_uid) {
+        toast.error("Você não pode bloquear sua própria conta.");
+        return;
+    }
+    
     const newStatus = !user.is_active;
     const loadingToastId = toast.loading(`Atualizando status de ${user.full_name}...`);
     
     try {
+      // Note: The column is 'is_active' in the DB schema, but the mock data uses 'isActive'.
+      // Assuming DB column is 'is_active' based on the UserProfile type definition.
       const { error } = await supabase
         .from('users_profiles')
         .update({ is_active: newStatus })
@@ -34,8 +44,9 @@ const AdminUsers = () => {
     }
   };
 
-  const handleEdit = (userId: string) => {
-    toast.info(`Simulação: Abrir formulário de edição para o usuário ${userId}`);
+  const handleEdit = (user: UserProfile) => {
+    setSelectedUser(user);
+    setIsModalOpen(true);
   };
 
   return (
@@ -74,14 +85,14 @@ const AdminUsers = () => {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end space-x-2">
-                        <Button variant="outline" size="icon" onClick={() => handleEdit(user.id)}>
+                        <Button variant="outline" size="icon" onClick={() => handleEdit(user)}>
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button 
                           variant={user.is_active ? 'secondary' : 'default'} 
                           size="icon" 
                           onClick={() => handleToggleActive(user)}
-                          disabled={user.role === 'admin'} // Não permitir bloquear o próprio admin
+                          disabled={user.auth_uid === currentUser?.auth_uid} // Não permitir bloquear o próprio admin
                         >
                           {user.is_active ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
                         </Button>
@@ -94,6 +105,14 @@ const AdminUsers = () => {
           </div>
         </CardContent>
       </Card>
+      
+      {selectedUser && (
+        <UserEditForm
+          user={selectedUser}
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

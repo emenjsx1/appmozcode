@@ -1,0 +1,258 @@
+import React, { useState, useEffect } from 'react';
+import { Product, Category } from '@/types/data';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { toast } from 'sonner';
+import { Image as ImageIcon } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useQueryClient } from '@tanstack/react-query';
+
+interface ProductAddFormProps {
+  categories: Category[];
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+// Tipos de produto simulados
+const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "music", "course", "other"];
+
+const initialFormData = {
+  title: '',
+  slug: '',
+  description: '',
+  long_description: '',
+  price: 0,
+  category_id: '',
+  type: PRODUCT_TYPES[0],
+  file_url: '',
+  thumbnail_url: '',
+  is_featured: false,
+};
+
+const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onClose }) => {
+  const queryClient = useQueryClient();
+  const [formData, setFormData] = useState(initialFormData);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imagePreview, setImagePreview] = useState('');
+
+  useEffect(() => {
+    // Reset form when opening for a new product
+    if (isOpen) {
+      setFormData({
+        ...initialFormData,
+        category_id: categories[0]?.id || '',
+      });
+      setImagePreview('');
+    }
+  }, [isOpen, categories]);
+
+  const generateSlug = (name: string) => {
+    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  };
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const name = e.target.value;
+    setFormData(prev => ({
+      ...prev,
+      title: name,
+      slug: generateSlug(name),
+    }));
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value, type } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'number' ? parseFloat(value) || 0 : value,
+    }));
+  };
+
+  const handleCheckboxChange = (name: keyof typeof initialFormData, checked: boolean) => {
+    setFormData(prev => ({
+      ...prev,
+      [name]: checked,
+    }));
+  };
+
+  const handleSelectChange = (name: keyof typeof initialFormData, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+  
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+        // Simulação: Em um cenário real, você faria o upload e obteria a URL final aqui.
+        // Por enquanto, apenas atualizamos o preview.
+        toast.info("Imagem carregada para pré-visualização. Salve para persistir.");
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    
+    if (!formData.title || !formData.price || !formData.category_id) {
+        toast.error("Preencha todos os campos obrigatórios (Título, Preço, Categoria).");
+        setIsSubmitting(false);
+        return;
+    }
+
+    const payload = {
+      title: formData.title,
+      slug: formData.slug,
+      description: formData.description,
+      long_description: formData.long_description,
+      price: formData.price,
+      category_id: formData.category_id,
+      type: formData.type,
+      file_url: formData.file_url,
+      thumbnail_url: imagePreview || '/placeholder.svg', // Usamos o preview como URL final simulada
+      is_featured: formData.is_featured,
+      status: 'Active',
+      currency: 'MZN',
+    };
+
+    try {
+      const { error } = await supabase
+        .from('products')
+        .insert(payload);
+
+      if (error) throw new Error(error.message);
+
+      toast.success(`Produto "${formData.title}" adicionado com sucesso!`);
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      onClose();
+    } catch (error) {
+      toast.error("Erro ao adicionar produto: " + (error as Error).message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[600px] bg-card text-foreground border-border">
+        <DialogHeader>
+          <DialogTitle className="text-foreground">Adicionar Novo Produto</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+          
+          {/* Imagem e Preview */}
+          <div className="space-y-2">
+            <Label>Imagem do Produto</Label>
+            <div className="flex items-center space-x-4">
+              <div className="w-24 h-24 border border-border rounded-lg flex items-center justify-center overflow-hidden bg-muted">
+                {imagePreview ? (
+                  <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                ) : (
+                  <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                )}
+              </div>
+              <div className="flex-grow">
+                <Input 
+                  id="imageUpload" 
+                  type="file" 
+                  accept="image/*" 
+                  onChange={handleImageUpload} 
+                  className="file:text-primary file:bg-accent file:border-border"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Upload com preview antes de salvar.</p>
+              </div>
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <Label htmlFor="title">Nome do Produto</Label>
+            <Input id="title" name="title" value={formData.title} onChange={handleNameChange} required className="bg-input" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="description">Descrição Curta</Label>
+            <Textarea id="description" name="description" value={formData.description} onChange={handleChange} required rows={2} className="bg-input" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="long_description">Descrição Detalhada</Label>
+            <Textarea id="long_description" name="long_description" value={formData.long_description} onChange={handleChange} required rows={4} className="bg-input" />
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="price">Preço (MT)</Label>
+              <Input id="price" name="price" type="number" step="0.01" value={formData.price} onChange={handleChange} required className="bg-input" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="category_id">Categoria</Label>
+              <Select 
+                value={formData.category_id} 
+                onValueChange={(value) => handleSelectChange('category_id', value)}
+              >
+                <SelectTrigger className="bg-input">
+                  <SelectValue placeholder="Selecione a Categoria" />
+                </SelectTrigger>
+                <SelectContent className="bg-card">
+                  {categories.map(cat => (
+                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="type">Tipo de Produto</Label>
+              <Select 
+                value={formData.type} 
+                onValueChange={(value) => handleSelectChange('type', value)}
+              >
+                <SelectTrigger className="bg-input">
+                  <SelectValue placeholder="Selecione o Tipo" />
+                </SelectTrigger>
+                <SelectContent className="bg-card">
+                  {PRODUCT_TYPES.map(type => (
+                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="file_url">Link de Entrega (URL/Storage)</Label>
+              <Input id="file_url" name="file_url" value={formData.file_url} onChange={handleChange} required className="bg-input" />
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2 pt-2">
+            <Checkbox
+              id="is_featured"
+              checked={formData.is_featured}
+              onCheckedChange={(checked) => handleCheckboxChange('is_featured', checked as boolean)}
+              className="border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+            />
+            <Label htmlFor="is_featured">Produto em Destaque</Label>
+          </div>
+
+          <DialogFooter className="pt-6">
+            <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl">Cancelar</Button>
+            <Button type="submit" disabled={isSubmitting} className="rounded-2xl">
+              {isSubmitting ? "Adicionando..." : "Adicionar Produto"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default ProductAddForm;
