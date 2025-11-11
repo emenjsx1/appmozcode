@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Product } from '@/data/mockData';
+import { Product } from '@/types/data';
 import { Star, Heart, ShoppingCart } from 'lucide-react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { cn } from '@/lib/utils';
@@ -13,8 +13,15 @@ interface ProductCardProps {
 }
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
-  const { toggleFavorite, favorites, addToCart } = useMarketplace();
+  const { toggleFavorite, favorites, addToCart, reviews } = useMarketplace();
   const isFavorite = favorites.includes(product.id);
+  
+  // Cálculo simulado de rating e reviews count (usando dados do contexto)
+  const productReviews = reviews.filter(r => r.product_id === product.id && r.is_approved);
+  const reviewsCount = productReviews.length;
+  const averageRating = reviewsCount > 0 
+    ? productReviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount 
+    : 0;
 
   const handleBuyClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -27,7 +34,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <CardHeader className="p-0 relative">
         <Link to={`/product/${product.id}`}>
           <img
-            src={product.imageUrl}
+            src={product.image_url}
             alt={product.name}
             className="w-full h-48 object-cover"
           />
@@ -49,8 +56,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </Link>
         <div className="flex items-center space-x-1 text-sm">
           <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-          <span className="font-medium">{product.rating.toFixed(1)}</span>
-          <span className="text-muted-foreground hidden sm:inline">({product.reviewsCount})</span>
+          <span className="font-medium">{averageRating.toFixed(1)}</span>
+          <span className="text-muted-foreground hidden sm:inline">({reviewsCount})</span>
         </div>
         <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem] hidden sm:block">{product.description}</p>
       </CardContent>

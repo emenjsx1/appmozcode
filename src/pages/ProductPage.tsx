@@ -20,7 +20,8 @@ const ProductPage = () => {
   const { products, reviews, addToCart, toggleFavorite, favorites } = useMarketplace();
   
   const product = products.find(p => p.id === id);
-  const productReviews = reviews.filter(r => r.productId === id && r.isApproved);
+  // Filtra reviews aprovados para este produto
+  const productReviews = reviews.filter(r => r.product_id === id && r.is_approved);
 
   const [selectedPlan, setSelectedPlan] = useState(product?.plans?.[0]?.name || "");
   const [quantity, setQuantity] = useState(1);
@@ -50,7 +51,7 @@ const ProductPage = () => {
   const relatedProducts = useMemo(() => {
     if (!product) return [];
     return products
-      .filter(p => p.categorySlug === product.categorySlug && p.id !== product.id)
+      .filter(p => p.category_slug === product.category_slug && p.id !== product.id)
       .slice(0, 4);
   }, [products, product]);
 
@@ -77,7 +78,7 @@ const ProductPage = () => {
         {/* Coluna Esquerda: Imagem e Detalhes */}
         <div>
           <img
-            src={product.imageUrl}
+            src={product.image_url}
             alt={product.name}
             className="w-full h-96 object-cover rounded-lg shadow-lg"
           />
@@ -156,7 +157,7 @@ const ProductPage = () => {
       <section>
         <h3 className="text-2xl font-bold mb-4">Descrição Detalhada</h3>
         <p className="text-gray-700 dark:text-gray-300 whitespace-pre-line">
-          {product.longDescription}
+          {product.long_description}
         </p>
       </section>
 
@@ -174,7 +175,7 @@ const ProductPage = () => {
                 <CardContent className="p-4">
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex items-center space-x-2">
-                      <span className="font-semibold">{review.userName}</span>
+                      <span className="font-semibold">{review.profiles?.first_name || 'Usuário'}</span>
                       <div className="flex">
                         {[...Array(5)].map((_, i) => (
                           <Star
@@ -184,10 +185,10 @@ const ProductPage = () => {
                         ))}
                       </div>
                     </div>
-                    <span className="text-xs text-muted-foreground">{review.date}</span>
+                    <span className="text-xs text-muted-foreground">{new Date(review.created_at).toLocaleDateString()}</span>
                   </div>
                   <p className="text-sm">{review.comment}</p>
-                  {review.isApproved && (
+                  {review.is_approved && (
                     <div className="flex items-center text-xs text-green-600 mt-2">
                         <CheckCircle className="h-3 w-3 mr-1" /> Review Aprovado
                     </div>

@@ -11,17 +11,19 @@ const CategoryPage = () => {
   const currentCategory = categories.find(c => c.slug === slug);
   
   const filteredProducts = useMemo(() => {
-    return products.filter(p => p.categorySlug === slug);
+    return products.filter(p => p.category_slug === slug);
   }, [products, slug]);
 
   if (!currentCategory) {
     return <div className="text-center py-12">Categoria não encontrada.</div>;
   }
 
+  const IconComponent = currentCategory.icon;
+
   return (
     <div className="space-y-8">
       <div className="flex items-center space-x-4">
-        <currentCategory.icon className="h-8 w-8 text-primary" />
+        {IconComponent && <IconComponent className="h-8 w-8 text-primary" />}
         <h1 className="text-4xl font-bold">{currentCategory.name}</h1>
       </div>
       <Separator />

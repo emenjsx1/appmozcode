@@ -7,10 +7,10 @@ import { ArrowRight, Tv, Cpu, Gift, Zap } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { cn } from '@/lib/utils';
-import { CATEGORIES } from '@/data/mockData';
+import { ICON_MAP } from '@/types/data';
 
 const Index = () => {
-  const { products } = useMarketplace();
+  const { products, categories } = useMarketplace();
   
   // Filtra apenas produtos ativos
   const activeProducts = products.filter(p => p.status === "Active");
@@ -31,18 +31,21 @@ const Index = () => {
           className="w-full"
         >
           <CarouselContent className="-ml-4">
-            {CATEGORIES.map((category) => (
-              <CarouselItem key={category.id} className="pl-4 basis-1/3 sm:basis-1/4 lg:basis-1/6">
-                <Link to={`/category/${category.slug}`}>
-                  <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300 h-full rounded-2xl text-center">
-                    <CardContent className="p-4 flex flex-col items-center justify-center">
-                      <category.icon className="h-8 w-8 text-primary mb-2" />
-                      <span className="text-sm font-semibold">{category.name}</span>
-                    </CardContent>
-                  </Card>
-                </Link>
-              </CarouselItem>
-            ))}
+            {categories.map((category) => {
+              const IconComponent = category.icon || ICON_MAP.Tag;
+              return (
+                <CarouselItem key={category.id} className="pl-4 basis-1/3 sm:basis-1/4 lg:basis-1/6">
+                  <Link to={`/category/${category.slug}`}>
+                    <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300 h-full rounded-2xl text-center">
+                      <CardContent className="p-4 flex flex-col items-center justify-center">
+                        <IconComponent className="h-8 w-8 text-primary mb-2" />
+                        <span className="text-sm font-semibold">{category.name}</span>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                </CarouselItem>
+              );
+            })}
           </CarouselContent>
           <CarouselPrevious />
           <CarouselNext />

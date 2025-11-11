@@ -7,17 +7,22 @@ import { PlusCircle, Edit, Trash2, Tag, Tv, Cpu, Gift, Zap } from 'lucide-react'
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Category } from '@/data/mockData';
+import { Category, ICON_MAP } from '@/types/data';
+import { createClient } from '@/integrations/supabase/client';
+import { useQueryClient } from '@tanstack/react-query';
 
-// Mapeamento de ícones para exibição
-const ICON_MAP: { [key: string]: React.ElementType } = {
-  Tv, Cpu, Gift, Zap, Tag
-};
+const supabase = createClient();
+
+// Lista de ícones disponíveis para seleção (simulação)
+const AVAILABLE_ICONS = ['Tv', 'Cpu', 'Gift', 'Zap', 'Tag'];
 
 const AdminCategories = () => {
   const { categories } = useMarketplace();
+  const queryClient = useQueryClient();
+  
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategorySlug, setNewCategorySlug] = useState('');
+  const [newCategoryIcon, setNewCategoryIcon] = useState(AVAILABLE_ICONS[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const generateSlug = (name: string) => {
@@ -30,7 +35,7 @@ const AdminCategories = () => {
     setNewCategorySlug(generateSlug(name));
   };
 
-  const handleAddCategory = (e: React.FormEvent) => {
+  const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCategoryName || !newCategorySlug) {
       toast.error("Nome e Slug da categoria são obrigatórios.");
@@ -39,19 +44,45 @@ const AdminCategories = () => {
     
     setIsSubmitting(true);
     
-    // Simulação de adição de categoria
-    setTimeout(() => {
-      toast.success(`Categoria "${newCategoryName}" adicionada com sucesso! (Simulação)`);
-      setNewCategoryName('');
-      setNewCategorySlug('');
-      setIsSubmitting(false);
-    }, 1000);
+    const { error } = await supabase
+        .from('categories')
+        .insert({
+            name: newCategoryName,
+            slug: newCategorySlug,
+            icon_name: newCategoryIcon,
+        });
+        
+    setIsSubmitting(false);
+    
+    if (error) {
+        toast.error("Erro ao adicionar categoria: " + error.message);
+        return;
+    }
+    
+    queryClient.invalidateQueries({ queryKey: ['categories'] });
+    toast.success(`Categoria "${newCategoryName}" adicionada com sucesso!`);
+    setNewCategoryName('');
+    setNewCategorySlug('');
+    setNewCategoryIcon(AVAILABLE_ICONS[0]);
   };
 
-  const handleRemove = (categoryId: string) => {
-    if (window.confirm(`Tem certeza que deseja remover a categoria ${categoryId}? (Simulação)`)) {
-      toast.success(`Simulação: Categoria ${categoryId} removida.`);
+  const handleRemove = async (categoryId: string, categoryName: string) => {
+    if (!window.confirm(`Tem certeza que deseja remover a categoria ${categoryName}? Isso pode afetar produtos associados.`)) {
+      return;
     }
+    
+    const { error } = await supabase
+        .from('categories')
+        .delete()
+        .eq('id', categoryId);
+        
+    if (error) {
+        toast.error("Erro ao remover categoria: " + error.message);
+        return;
+    }
+    
+    queryClient.invalidateQueries({ queryKey: ['categories'] });
+    toast.success(`Categoria ${categoryName} removida.`);
   };
 
   return (
@@ -65,14 +96,28 @@ const AdminCategories = () => {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleAddCategory} className="space-y-4">
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div className="space-y-2 sm:col-span-1">
                 <Label htmlFor="categoryName">Nome da Categoria</Label>
-                <Input id="categoryName" value={newCategoryName} onChange={handleNameChange} required />
+                <Input id="categoryName" value={newCategoryName} onChange={handleNameChange} required disabled={isSubmitting} />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 sm:col-span-1">
                 <Label htmlFor="categorySlug">Slug (URL)</Label>
-                <Input id="categorySlug" value={newCategorySlug} onChange={(e) => setNewCategorySlug(e.target.value)} required />
+                <Input id="categorySlug" value={newCategorySlug} onChange={(e) => setNewCategorySlug(e.target.value)} required disabled={isSubmitting} />
+              </div>
+              <div className="space-y-2 sm:col-span-1">
+                <Label htmlFor="categoryIcon">Ícone (Simulado)</Label>
+                <select 
+                    id="categoryIcon" 
+                    value={newCategoryIcon} 
+                    onChange={(e) => setNewCategoryIcon(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={isSubmitting}
+                >
+                    {AVAILABLE_ICONS.map(iconName => (
+                        <option key={iconName} value={iconName}>{iconName}</option>
+                    ))}
+                </select>
               </div>
             </div>
             <Button type="submit" disabled={isSubmitting}>
@@ -100,7 +145,7 @@ const AdminCategories = () => {
               </TableHeader>
               <TableBody>
                 {categories.map((category) => {
-                  const IconComponent = ICON_MAP[category.icon.name] || Tag;
+                  const IconComponent = category.icon || ICON_MAP.Tag;
                   return (
                     <TableRow key={category.id}>
                       <TableCell><IconComponent className="h-5 w-5 text-primary" /></TableCell>
@@ -111,7 +156,7 @@ const AdminCategories = () => {
                           <Button variant="outline" size="icon" onClick={() => toast.info(`Simulação: Editar ${category.name}`)}>
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button variant="destructive" size="icon" onClick={() => handleRemove(category.id)}>
+                          <Button variant="destructive" size="icon" onClick={() => handleRemove(category.id, category.name)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
