@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { Trash2, Minus, Plus, ShoppingCart } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+import { formatMetical } from '@/lib/formatters';
 
 const CartPage = () => {
   const { cart, removeFromCart, updateCartQuantity, checkout, currentUser } = useMarketplace();
@@ -59,7 +60,7 @@ const CartPage = () => {
                   {item.selectedPlan && (
                     <p className="text-sm text-muted-foreground">Plano: {item.selectedPlan}</p>
                   )}
-                  <p className="text-md font-medium text-primary">${(item.planPrice || item.price).toFixed(2)}</p>
+                  <p className="text-md font-medium text-primary">{formatMetical(item.planPrice || item.price)}</p>
                 </div>
               </div>
               
@@ -89,7 +90,7 @@ const CartPage = () => {
               </div>
 
               <div className="text-right min-w-[100px] mt-4 sm:mt-0 flex flex-col items-end">
-                <p className="font-bold text-xl">${(item.quantity * (item.planPrice || item.price)).toFixed(2)}</p>
+                <p className="font-bold text-xl">{formatMetical(item.quantity * (item.planPrice || item.price))}</p>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -111,16 +112,16 @@ const CartPage = () => {
           <CardContent className="space-y-2">
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span className="font-medium">${subtotal.toFixed(2)}</span>
+              <span className="font-medium">{formatMetical(subtotal)}</span>
             </div>
             <div className="flex justify-between">
               <span>Frete (Digital):</span>
-              <span className="font-medium">${shipping.toFixed(2)}</span>
+              <span className="font-medium">{formatMetical(shipping)}</span>
             </div>
             <Separator />
             <div className="flex justify-between text-xl font-bold pt-2">
               <span>Total:</span>
-              <span>${total.toFixed(2)}</span>
+              <span>{formatMetical(total)}</span>
             </div>
           </CardContent>
           <CardFooter>

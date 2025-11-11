@@ -12,6 +12,7 @@ import {
 import { useMarketplace } from "@/context/MarketplaceContext";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { formatMetical } from "@/lib/formatters";
 
 const SearchCommand = () => {
   const [open, setOpen] = useState(false);
@@ -82,7 +83,7 @@ const SearchCommand = () => {
               >
                 <Package className="mr-2 h-4 w-4" />
                 <span>{product.name}</span>
-                <span className="ml-auto text-xs text-muted-foreground">${product.price.toFixed(2)}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{formatMetical(product.price)}</span>
               </CommandItem>
             ))}
           </CommandGroup>

@@ -6,6 +6,7 @@ import { useMarketplace } from '@/context/MarketplaceContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { formatMetical } from '@/lib/formatters';
 
 const AdminProducts = () => {
   const { products } = useMarketplace();
@@ -55,7 +56,7 @@ const AdminProducts = () => {
                     </TableCell>
                     <TableCell className="font-medium">{product.name}</TableCell>
                     <TableCell>{product.categorySlug}</TableCell>
-                    <TableCell className="text-right">${product.price.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">{formatMetical(product.price)}</TableCell>
                     <TableCell className="text-center">
                       {product.isFeatured ? (
                         <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300">

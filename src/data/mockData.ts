@@ -67,15 +67,15 @@ export const PRODUCTS: Product[] = [
     name: "Netflix Premium (1 Mês)",
     description: "Acesso total ao catálogo da Netflix em 4K.",
     longDescription: "Desfrute de filmes, séries e documentários exclusivos em ultra alta definição. Perfeito para toda a família.",
-    price: 15.99,
+    price: 950.00, // Era 15.99
     categorySlug: "streaming",
     imageUrl: "/placeholder.svg",
     rating: 4.8,
     reviewsCount: 120,
     isFeatured: true,
     plans: [
-      { name: "1 Mês", price: 15.99 },
-      { name: "3 Meses", price: 45.00 },
+      { name: "1 Mês", price: 950.00 },
+      { name: "3 Meses", price: 2700.00 },
     ],
   },
   {
@@ -83,7 +83,7 @@ export const PRODUCTS: Product[] = [
     name: "ChatGPT Plus (Acesso 1 Ano)",
     description: "Assinatura premium com acesso prioritário e GPT-4.",
     longDescription: "Aumente sua produtividade com o modelo de linguagem mais avançado do mercado. Ideal para desenvolvedores e criadores de conteúdo.",
-    price: 199.99,
+    price: 12000.00, // Era 199.99
     categorySlug: "software-ai",
     imageUrl: "/placeholder.svg",
     rating: 4.9,
@@ -92,10 +92,10 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "p3",
-    name: "Gift Card Steam $50",
+    name: "Gift Card Steam 3000 MT",
     description: "Crédito para sua carteira Steam.",
     longDescription: "Compre jogos, DLCs e itens na maior plataforma de jogos para PC.",
-    price: 50.00,
+    price: 3000.00, // Era 50.00
     categorySlug: "gift-cards",
     imageUrl: "/placeholder.svg",
     rating: 4.5,
@@ -107,7 +107,7 @@ export const PRODUCTS: Product[] = [
     name: "Midjourney Credits (1000)",
     description: "Créditos para geração de imagens com IA.",
     longDescription: "Transforme sua imaginação em arte visual com a inteligência artificial de ponta do Midjourney.",
-    price: 25.00,
+    price: 1500.00, // Era 25.00
     categorySlug: "premium-credits",
     imageUrl: "/placeholder.svg",
     rating: 4.7,
@@ -119,7 +119,7 @@ export const PRODUCTS: Product[] = [
     name: "Disney+ Anual",
     description: "Todo o conteúdo Disney, Pixar, Marvel, Star Wars e National Geographic.",
     longDescription: "Assinatura anual com desconto para acesso ilimitado a todos os clássicos e lançamentos.",
-    price: 99.99,
+    price: 6000.00, // Era 99.99
     categorySlug: "streaming",
     imageUrl: "/placeholder.svg",
     rating: 4.6,
@@ -162,8 +162,8 @@ export const ORDERS: Order[] = [
     userId: "u1",
     userName: "Cliente Teste",
     date: "2024-03-01",
-    total: 15.99,
-    items: [{ productId: "p1", name: "Netflix Premium (1 Mês)", price: 15.99, quantity: 1 }],
+    total: 950.00, // Era 15.99
+    items: [{ productId: "p1", name: "Netflix Premium (1 Mês)", price: 950.00, quantity: 1 }],
     status: "Completed",
   },
 ];

@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import ProductCard from '@/components/ProductCard';
-import AddReviewForm from '@/components/AddReviewForm'; // Importando o novo componente
+import AddReviewForm from '@/components/AddReviewForm';
+import { formatMetical } from '@/lib/formatters';
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -85,7 +86,7 @@ const ProductPage = () => {
               </div>
               <span className="text-sm text-muted-foreground">({product.reviewsCount} avaliações)</span>
             </div>
-            <p className="text-2xl font-extrabold text-primary mb-4">${currentPrice.toFixed(2)}</p>
+            <p className="text-2xl font-extrabold text-primary mb-4">{formatMetical(currentPrice)}</p>
             <p className="text-muted-foreground">{product.description}</p>
           </div>
         </div>
@@ -108,7 +109,7 @@ const ProductPage = () => {
                     <RadioGroupItem value={plan.name} id={plan.name} />
                     <Label htmlFor={plan.name} className="flex flex-col">
                       <span className="font-medium">{plan.name}</span>
-                      <span className="text-sm text-muted-foreground">${plan.price.toFixed(2)}</span>
+                      <span className="text-sm text-muted-foreground">{formatMetical(plan.price)}</span>
                     </Label>
                   </div>
                 ))}

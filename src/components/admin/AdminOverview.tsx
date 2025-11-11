@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DollarSign, Users, Package, ShoppingCart } from 'lucide-react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Separator } from '@/components/ui/separator';
+import { formatMetical } from '@/lib/formatters';
 
 const AdminOverview = () => {
   const { users, products, orders } = useMarketplace();
@@ -15,7 +16,7 @@ const AdminOverview = () => {
   const recentOrders = orders.slice(0, 5); // Últimas 5 vendas
 
   const stats = [
-    { title: "Faturamento Simulado", value: `$${totalRevenue.toFixed(2)}`, icon: DollarSign, description: "Baseado em pedidos concluídos." },
+    { title: "Faturamento Simulado", value: formatMetical(totalRevenue), icon: DollarSign, description: "Baseado em pedidos concluídos." },
     { title: "Total de Vendas", value: totalSales, icon: ShoppingCart, description: "Número total de pedidos." },
     { title: "Produtos Ativos", value: activeProducts, icon: Package, description: "Itens disponíveis no marketplace." },
     { title: "Usuários Registrados", value: totalUsers, icon: Users, description: "Total de contas criadas." },
@@ -54,7 +55,7 @@ const AdminOverview = () => {
                       <p className="font-medium text-sm">{order.userName}</p>
                       <p className="text-xs text-muted-foreground">{order.date}</p>
                     </div>
-                    <span className="font-bold text-primary">${order.total.toFixed(2)}</span>
+                    <span className="font-bold text-primary">{formatMetical(order.total)}</span>
                   </div>
                 ))}
               </div>

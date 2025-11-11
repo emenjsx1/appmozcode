@@ -5,6 +5,7 @@ import BarChartCard from './BarChartCard';
 import { Button } from '@/components/ui/button';
 import { Download } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatMetical } from '@/lib/formatters';
 
 const AdminReports = () => {
   const { orders, categories, users } = useMarketplace();

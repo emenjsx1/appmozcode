@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
 import { Button } from '@/components/ui/button';
+import { formatMetical } from '@/lib/formatters';
 
 // Sub-componentes do Perfil
 
@@ -84,11 +85,11 @@ const OrderHistory = () => {
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">Data: {order.date}</p>
-                <p className="text-xl font-bold mt-1">Total: ${order.total.toFixed(2)}</p>
+                <p className="text-xl font-bold mt-1">Total: {formatMetical(order.total)}</p>
                 <ul className="text-sm mt-2 space-y-1">
                   {order.items.map((item, index) => (
                     <li key={index} className="text-muted-foreground">
-                      {item.quantity}x {item.name} (${item.price.toFixed(2)})
+                      {item.quantity}x {item.name} ({formatMetical(item.price)})
                     </li>
                   ))}
                 </ul>

@@ -6,6 +6,7 @@ import { Product } from '@/data/mockData';
 import { Star, Heart } from 'lucide-react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { cn } from '@/lib/utils';
+import { formatMetical } from '@/lib/formatters';
 
 interface ProductCardProps {
   product: Product;
@@ -49,7 +50,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       </CardContent>
       <CardFooter className="flex justify-between items-center p-4 pt-0">
         <span className="text-xl font-bold text-primary">
-          ${product.price.toFixed(2)}
+          {formatMetical(product.price)}
         </span>
         <Link to={`/product/${product.id}`}>
           <Button size="sm">Ver Detalhes</Button>
