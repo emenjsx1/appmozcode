@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    /* Light Mode (Marketplace Default) */
     --background: 0 0% 100%; /* Branco */
     --foreground: 222.2 84% 4.9%; /* Quase preto */
 
@@ -13,9 +14,9 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    /* Redefinindo Primary para Vermelho (ex: 0 84.2% 60.2% é um vermelho forte) */
-    --primary: 0 84.2% 60.2%; 
-    --primary-foreground: 210 40% 98%; /* Branco */
+    /* Primary: Neon Green (150 100% 50% for #00FF88) */
+    --primary: 150 100% 50%; 
+    --primary-foreground: 222.2 84% 4.9%; /* Dark text on neon green */
 
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -26,33 +27,33 @@
     --accent: 210 40% 96.1%;
     --accent-foreground: 222.2 47.4% 11.2%;
 
-    --destructive: 0 84.2% 60.2%; /* Vermelho forte */
+    /* Destructive: Red (kept for warnings) */
+    --destructive: 0 84.2% 60.2%; 
     --destructive-foreground: 210 40% 98%;
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 0 84.2% 60.2%; /* Anel de foco vermelho */
+    --ring: 150 100% 50%; /* Ring neon green */
 
     --radius: 0.5rem;
 
-    /* Cores do Sidebar Admin (ajustadas para o novo esquema) */
-    --sidebar-background: 222.2 84% 4.9%; /* Fundo escuro para contraste */
-    --sidebar-foreground: 0 0% 100%; /* Texto branco */
+    /* Admin Sidebar Colors (Dark Theme) */
+    --sidebar-background: 218 25% 6.7%; /* #0B0E11 */
+    --sidebar-foreground: 0 0% 95%; /* #F2F2F2 */
 
-    --sidebar-primary: 0 84.2% 60.2%; /* Vermelho */
+    --sidebar-primary: 150 100% 50%; /* Neon Green */
+    --sidebar-primary-foreground: 222.2 84% 4.9%; /* Dark text on neon green */
 
-    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 215 17% 9.6%; /* #14181D */
+    --sidebar-accent-foreground: 0 0% 95%;
 
-    --sidebar-accent: 222.2 47.4% 11.2%; /* Tom escuro para hover */
+    --sidebar-border: 215 17% 9.6%;
 
-    --sidebar-accent-foreground: 0 0% 100%;
-
-    --sidebar-border: 222.2 47.4% 11.2%;
-
-    --sidebar-ring: 0 84.2% 60.2%;
+    --sidebar-ring: 150 100% 50%;
   }
 
   .dark {
+    /* Dark Mode (Marketplace Default) */
     --background: 222.2 84% 4.9%;
     --foreground: 210 40% 98%;
 
@@ -62,9 +63,9 @@
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
 
-    /* Redefinindo Primary para Vermelho (Dark Mode) */
-    --primary: 0 84.2% 60.2%; 
-    --primary-foreground: 210 40% 98%;
+    /* Primary: Neon Green (150 100% 50% for #00FF88) */
+    --primary: 150 100% 50%; 
+    --primary-foreground: 222.2 84% 4.9%;
 
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
@@ -80,17 +81,17 @@
 
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 0 84.2% 60.2%;
+    --ring: 150 100% 50%;
     
-    /* Cores do Sidebar Admin (Dark Mode) */
-    --sidebar-background: 222.2 84% 4.9%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 0 84.2% 60.2%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 217.2 32.6% 17.5%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 217.2 32.6% 17.5%;
-    --sidebar-ring: 0 84.2% 60.2%;
+    /* Admin Sidebar Colors (Dark Theme - Overriding Dark Mode defaults for Admin) */
+    --sidebar-background: 218 25% 6.7%; /* #0B0E11 */
+    --sidebar-foreground: 0 0% 95%; /* #F2F2F2 */
+    --sidebar-primary: 150 100% 50%;
+    --sidebar-primary-foreground: 222.2 84% 4.9%;
+    --sidebar-accent: 215 17% 9.6%; /* #14181D */
+    --sidebar-accent-foreground: 0 0% 95%;
+    --sidebar-border: 215 17% 9.6%;
+    --sidebar-ring: 150 100% 50%;
   }
 }
 
@@ -101,5 +102,10 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+  
+  /* Responsive Typography for Headlines */
+  h1 {
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
   }
 }

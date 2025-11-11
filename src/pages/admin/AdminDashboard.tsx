@@ -1,89 +1,112 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, Routes, Route, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, Settings, BarChart3, LogOut, ShoppingBag } from 'lucide-react';
+import { Menu, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Separator } from '@/components/ui/separator';
 import AdminOverview from '@/components/admin/AdminOverview';
 import AdminProducts from '@/components/admin/AdminProducts';
 import AdminUsers from '@/components/admin/AdminUsers';
 import AdminReviews from '@/components/admin/AdminReviews';
 import AdminReports from '@/components/admin/AdminReports';
-import AdminOrders from '@/components/admin/AdminOrders'; // Importando o novo componente
+import AdminOrders from '@/components/admin/AdminOrders';
+import AdminVendors from '@/components/admin/AdminVendors'; // Novo
+import AdminAffiliates from '@/components/admin/AdminAffiliates'; // Novo
+import AdminSettings from '@/components/admin/AdminSettings'; // Novo
+import AdminSidebar from '@/components/admin/AdminSidebar'; // Novo
 import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import NotFound from '@/pages/NotFound';
 
-const AdminSidebar = () => {
+const AdminDashboard = () => {
+  const { logout } = useMarketplace();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const navItems = [
-    { name: 'Visão Geral', path: '/admin/dashboard', icon: LayoutDashboard },
-    { name: 'Pedidos', path: '/admin/orders', icon: ShoppingBag }, // Novo item
-    { name: 'Produtos', path: '/admin/products', icon: Package },
-    { name: 'Usuários', path: '/admin/users', icon: Users },
-    { name: 'Reviews', path: '/admin/reviews', icon: ListChecks },
-    { name: 'Relatórios', path: '/admin/reports', icon: BarChart3 },
-  ];
 
-  // Determina se o item está ativo, tratando /admin e /admin/dashboard como o mesmo
-  const isActive = (path: string) => {
-    if (path === '/admin/dashboard' && location.pathname === '/admin') return true;
-    return location.pathname.startsWith(path);
+  const toggleCollapse = () => {
+    setIsCollapsed(!isCollapsed);
+  };
+  
+  // Determina o título da página com base na rota
+  const getPageTitle = () => {
+    const path = location.pathname.split('/').pop();
+    switch (path) {
+      case 'admin':
+      case 'dashboard':
+        return 'Visão Geral';
+      case 'orders':
+        return 'Gerenciamento de Pedidos';
+      case 'products':
+        return 'Gerenciamento de Produtos';
+      case 'users':
+        return 'Gerenciamento de Usuários';
+      case 'reviews':
+        return 'Moderação de Reviews';
+      case 'reports':
+        return 'Relatórios e Estatísticas';
+      case 'vendors':
+        return 'Gerenciamento de Vendedores';
+      case 'affiliates':
+        return 'Gerenciamento de Afiliados';
+      case 'settings':
+        return 'Configurações do Sistema';
+      default:
+        return 'Painel de Administração';
+    }
   };
 
   return (
-    <div className="flex flex-col space-y-2 p-4 border-r h-full bg-sidebar">
-      <Link to="/" className="text-xl font-bold text-sidebar-foreground mb-4 hover:text-sidebar-primary transition-colors">
-        MOZCODES
-      </Link>
-      <Separator className="bg-sidebar-border" />
-      <nav className="flex flex-col space-y-1 pt-4">
-        {navItems.map((item) => (
-          <Link
-            key={item.path}
-            to={item.path}
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-all hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              isActive(item.path)
-                ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
-                : ""
-            )}
-          >
-            <item.icon className="h-4 w-4" />
-            {item.name}
-          </Link>
-        ))}
-      </nav>
-    </div>
-  );
-};
+    <div className="min-h-screen flex bg-background dark:bg-sidebar">
+      {/* Sidebar Desktop */}
+      <AdminSidebar isCollapsed={isCollapsed} toggleCollapse={toggleCollapse} />
+      
+      {/* Main Content Area */}
+      <div className={cn("flex flex-col flex-grow transition-all duration-300", isCollapsed ? "lg:ml-16" : "lg:ml-0")}>
+        
+        {/* Header */}
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b bg-card px-6 justify-between shadow-md">
+          
+          {/* Mobile Menu Trigger */}
+          <div className="flex items-center space-x-4">
+            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+              <SheetTrigger asChild className="lg:hidden">
+                <Button variant="ghost" size="icon">
+                  <Menu className="h-6 w-6" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-64 p-0 bg-sidebar border-r-sidebar-border">
+                {/* Reutiliza a sidebar, mas forçada a ser expandida no mobile */}
+                <AdminSidebar isCollapsed={false} toggleCollapse={() => setIsMobileMenuOpen(false)} />
+              </SheetContent>
+            </Sheet>
+            
+            <h1 className="text-xl font-semibold text-foreground">{getPageTitle()}</h1>
+          </div>
 
-const AdminDashboard = () => {
-  const { logout } = useMarketplace();
-  
-  return (
-    <div className="min-h-screen grid lg:grid-cols-[250px_1fr] bg-background">
-      <AdminSidebar />
-      <div className="flex flex-col">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b bg-background px-6 justify-between">
-          <h1 className="text-2xl font-semibold">Painel de Administração</h1>
+          {/* Actions */}
           <div className="flex items-center space-x-4">
             <Link to="/">
               <Button variant="outline" size="sm">Voltar ao Site</Button>
             </Link>
             <Button onClick={logout} variant="destructive" size="sm">
-              <LogOut className="h-4 w-4 mr-2" /> Sair Admin
+              <LogOut className="h-4 w-4 mr-2" /> Sair
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-6 overflow-auto">
+        
+        {/* Main Content */}
+        <main className="flex-1 p-6 overflow-auto bg-background dark:bg-sidebar-accent">
           <Routes>
             <Route path="/" element={<AdminOverview />} />
             <Route path="/dashboard" element={<AdminOverview />} />
-            <Route path="/orders" element={<AdminOrders />} /> {/* Nova Rota */}
+            <Route path="/orders" element={<AdminOrders />} />
             <Route path="/products" element={<AdminProducts />} />
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
             <Route path="/reports" element={<AdminReports />} />
+            <Route path="/vendors" element={<AdminVendors />} />
+            <Route path="/affiliates" element={<AdminAffiliates />} />
+            <Route path="/settings" element={<AdminSettings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>

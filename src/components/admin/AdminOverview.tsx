@@ -4,6 +4,28 @@ import { DollarSign, Users, Package, ShoppingCart } from 'lucide-react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Separator } from '@/components/ui/separator';
 import { formatMetical } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
+
+interface StatCardProps {
+  title: string;
+  value: string | number;
+  icon: React.ElementType;
+  description: string;
+}
+
+const StatCard: React.FC<StatCardProps> = ({ title, value, icon: Icon, description }) => (
+  <Card className="bg-sidebar-accent text-sidebar-foreground hover:scale-[1.02] transition-transform duration-200 shadow-lg border-sidebar-border">
+    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+      <CardTitle className="text-sm font-medium">{title}</CardTitle>
+      <Icon className="h-4 w-4 text-sidebar-primary" />
+    </CardHeader>
+    <CardContent>
+      <div className="text-2xl font-bold text-sidebar-primary">{value}</div>
+      <p className="text-xs text-muted-foreground mt-1">{description}</p>
+    </CardContent>
+  </Card>
+);
+
 
 const AdminOverview = () => {
   const { users, products, orders } = useMarketplace();
@@ -23,26 +45,19 @@ const AdminOverview = () => {
   ];
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-3xl font-bold">Visão Geral do Marketplace</h2>
+    <div className="space-y-8">
+      <h2 className="text-3xl font-bold text-sidebar-foreground">Visão Geral do Marketplace</h2>
       
+      {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
-          <Card key={stat.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
-              <stat.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stat.value}</div>
-              <p className="text-xs text-muted-foreground">{stat.description}</p>
-            </CardContent>
-          </Card>
+          <StatCard key={stat.title} {...stat} />
         ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        {/* Vendas Recentes */}
+        <Card className="bg-sidebar-accent text-sidebar-foreground border-sidebar-border">
           <CardHeader>
             <CardTitle>Vendas Recentes (Simuladas)</CardTitle>
           </CardHeader>
@@ -50,12 +65,12 @@ const AdminOverview = () => {
             {recentOrders.length > 0 ? (
               <div className="space-y-3">
                 {recentOrders.map(order => (
-                  <div key={order.id} className="flex justify-between items-center border-b pb-2 last:border-b-0 last:pb-0">
+                  <div key={order.id} className="flex justify-between items-center border-b border-sidebar-border pb-2 last:border-b-0 last:pb-0">
                     <div>
                       <p className="font-medium text-sm">{order.userName}</p>
                       <p className="text-xs text-muted-foreground">{order.date}</p>
                     </div>
-                    <span className="font-bold text-primary">{formatMetical(order.total)}</span>
+                    <span className="font-bold text-sidebar-primary">{formatMetical(order.total)}</span>
                   </div>
                 ))}
               </div>
@@ -64,12 +79,13 @@ const AdminOverview = () => {
             )}
           </CardContent>
         </Card>
-        <Card>
+        
+        {/* Produtos Mais Vendidos */}
+        <Card className="bg-sidebar-accent text-sidebar-foreground border-sidebar-border">
           <CardHeader>
             <CardTitle>Produtos Mais Vendidos</CardTitle>
           </CardHeader>
           <CardContent>
-            {/* Placeholder para lista */}
             <p className="text-muted-foreground">Lista dos produtos mais populares (a ser implementada).</p>
           </CardContent>
         </Card>
