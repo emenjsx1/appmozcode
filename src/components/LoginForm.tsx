@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useMarketplace } from "@/context/MarketplaceContext";
 import { loginWithEmail } from "@/utils/auth";
+import { supabase } from "@/integrations/supabase/client";
 
 interface LoginFormProps {
-  onSuccess: () => void;
+  onSuccess: (role: 'user' | 'admin') => void;
 }
 
 const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
@@ -23,8 +24,27 @@ const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     
     try {
       await loginWithEmail(email, password);
-      refetchAllData(); 
-      onSuccess();
+      
+      // Após o login, buscamos a sessão para obter o ID do usuário
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session) {
+        // Buscamos o perfil para obter a função (role)
+        const { data: profileData } = await supabase
+          .from('users_profiles')
+          .select('role')
+          .eq('auth_uid', session.user.id)
+          .single();
+          
+        const role = (profileData?.role || 'user') as 'user' | 'admin';
+        
+        refetchAllData(); 
+        onSuccess(role);
+      } else {
+        // Se não houver sessão, algo deu errado, mas o loginWithEmail já deu toast.
+        throw new Error("Falha ao obter sessão após login.");
+      }
+      
     } catch (error) {
       // Error handled by auth.ts
     } finally {

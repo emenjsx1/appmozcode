@@ -6,9 +6,10 @@ import { Label } from "@/components/ui/label";
 import { useMarketplace } from "@/context/MarketplaceContext";
 import { signupWithEmail } from "@/utils/auth";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 interface SignupFormProps {
-  onSuccess: () => void;
+  onSuccess: (role: 'user' | 'admin') => void;
 }
 
 const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
@@ -31,8 +32,21 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
     
     try {
       await signupWithEmail(email, password, name);
-      refetchAllData(); 
-      onSuccess();
+      
+      // Após o signup, o usuário deve estar logado (se não for necessário email verification)
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session) {
+        // O novo usuário é sempre 'user' por padrão (ver handle_new_user function)
+        refetchAllData(); 
+        onSuccess('user');
+      } else {
+        // Se for necessário confirmação por email, o usuário não estará logado imediatamente.
+        // Neste caso, o usuário deve ser redirecionado manualmente após a confirmação.
+        // Por enquanto, apenas chamamos onSuccess com 'user' e deixamos a LoginPage lidar com o redirecionamento.
+        onSuccess('user');
+      }
+      
     } catch (error) {
       // Error handled by auth.ts
     } finally {

@@ -14,18 +14,23 @@ const LoginPage = () => {
   const { currentUser, loadingAuth } = useMarketplace();
   const navigate = useNavigate();
 
-  // 1. Redirecionamento imediato se o usuário estiver logado
+  // 1. Redirecionamento automático se o usuário JÁ estiver logado
   React.useEffect(() => {
     if (currentUser) {
-      if (currentUser.role === "admin") {
-        navigate("/admin/dashboard", { replace: true });
-      } else {
-        navigate("/", { replace: true });
-      }
+      const targetPath = currentUser.role === "admin" ? "/admin/dashboard" : "/";
+      navigate(targetPath, { replace: true });
     }
   }, [currentUser, navigate]);
 
-  // 2. Exibir loader apenas se estiver carregando a autenticação inicial
+  // 2. Função de sucesso chamada pelos formulários
+  const handleAuthSuccess = (role: 'user' | 'admin') => {
+    // Esta função é chamada APÓS o login/signup ser bem-sucedido no Supabase.
+    // O useEffect acima deve pegar a mudança de estado, mas se não pegar, navegamos aqui.
+    const targetPath = role === "admin" ? "/admin/dashboard" : "/";
+    navigate(targetPath, { replace: true });
+  };
+
+  // 3. Exibir loader apenas se estiver carregando a autenticação inicial
   if (loadingAuth) {
     return <div className="flex justify-center items-center min-h-[60vh]">Carregando...</div>;
   }
@@ -34,11 +39,6 @@ const LoginPage = () => {
   if (currentUser) {
     return null; 
   }
-
-  const handleAuthSuccess = () => {
-    // Após o sucesso, o useEffect acima cuidará do redirecionamento.
-    // Não precisamos de lógica extra aqui, mas mantemos o onSuccess para clareza.
-  };
 
   return (
     <div className="flex justify-center items-center min-h-[60vh]">
