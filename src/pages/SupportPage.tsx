@@ -60,11 +60,12 @@ const VirtualAssistant = () => {
 
       const data = await response.json();
       
-      if (!data.response_message) {
-        console.warn("Webhook retornou sucesso, mas o campo 'response_message' está ausente ou vazio. Verifique a estrutura do JSON retornado pelo N8N.", data);
+      // CORREÇÃO: Prioriza response_message, mas usa 'output' se estiver presente (vindo do N8N)
+      const botResponse = data.response_message || data.output || "Ocorreu um erro ao processar sua solicitação no servidor.";
+
+      if (!data.response_message && !data.output) {
+        console.warn("Webhook retornou sucesso, mas o campo de mensagem ('response_message' ou 'output') está ausente ou vazio. Verifique a estrutura do JSON retornado pelo N8N.", data);
       }
-      
-      const botResponse = data.response_message || "Ocorreu um erro ao processar sua solicitação no servidor.";
 
       setChatHistory(prev => [...prev, { sender: 'bot', message: botResponse }]);
 
