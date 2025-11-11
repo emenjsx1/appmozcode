@@ -1,18 +1,16 @@
 import { toast } from "sonner";
 
 // =================================================================
-// ⚠️ AVISO DE SEGURANÇA: ESTAS FUNÇÕES SÃO MOCKADAS/SIMULADAS.
-// Para uso real, você deve substituir a lógica de simulação (setTimeout)
-// pela chamada real à API e configurar as variáveis de ambiente.
-// NUNCA armazene tokens de acesso diretamente no código fonte.
+// ⚠️ AVISO DE SEGURANÇA: ESTAS CHAVES ESTÃO HARDCODED NO CÓDIGO-FONTE.
+// Recomenda-se fortemente usar variáveis de ambiente para produção.
 // =================================================================
 
-// Variáveis de ambiente simuladas (DEVE SER CONFIGURADO PELO USUÁRIO)
-const ACCESS_TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiI5ZjkwMzg2Mi1hNzgwLTQ0MGQtOGVkNS1iOGQ4MDkwYjE4MGUiLCJqdGkiOiIxNTdmMTM4NDZiNjUwMDUxYzg3ODQ1NDc5ZjQ4NmQwNGU5MDIxMTBmOWNjNDJlNWNlMmQxOTg3ZjQ0Y2MzOThiM2VmYjYyYmI4OWNiYjk5NSIsImlhdCI6MTc1NDg2MzIzMS41MjQ0NDksIm5iZiI6MTc1NDg2MzIzMS41MjQ0NTEsImV4cCI6MTc4NjM5OTIzMS41MjE1MDMsInN1YiI6IiIsInNjb3BlcyI6W119.sSGP5ncLSw-OOp3hW7YQpFtXcXqnheEIAt1G3Nn8-v-ajgtyV8EE9yrbV_rLlTHvMZfs7p-0VNe8yrWXLwWj8CPgyVFzutX918uEdPHODz-osU8ROYWE5-IMrADwuQ8JA1IHQZKXp9jj41bxVhYqcvMmBrH_Tt2tKKa4JHunYlD_xgjWgNLmHArq31J5iyC8_jNR6LWDTqx7ohWX0LIuQ3mXfl8WKFAmx06YzWHWG4kNFLZZzsd1e-UVP_WqmTQ-ptX_nOA3AelV5xFJGM_i__cghWM3TQUX6Wx4JD3YolHyU3C7G7Z6HtFQ-_Jb2JE4kHZGMmu-85NJgcQS6FbVIkI6ZWSoWI_DsjtdkYMo-Sbz4m-9rYPRXVocsz0rSAMeV-BQkm6Vh-ux7a5j677eumdvz6Osdp08BjpkJ25ZHN6wQru0JCjSCiTasfY7BPYxdWi4JWD4Xec4Ssvi1XzD2M7_pQ_QJ0JGaWyU3jez4IpYyFjw7CZO7aWi-SAFZPNuXZ04V0qXqmpVH-2Q5w7O29-zdkEYwvmJfPcokFGzRJpvseXxfxnOSjHuZxOAJ_J8aBXRyswXfz0ID3xqWjzj53wvVOCjowzMBrfMYJeR4u72ODxO2zey0E3Lux7zdTBCbqLB5J45DmACfWmXY1G9--bIbBq4lSTIcqwrkXbV9pM"; // Ex: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...
-const CLIENT_ID = "9f903862-a780-440d-8ed5-b8d8090b180e"; // Ex: 9f903862-a780-440d-8ed5-b8d8090b180e
-const WALLET_ID_MPESA = "993607"; // ID da carteira M-Pesa
-const WALLET_ID_EMOLA = "993606"; // ID da carteira e-Mola
-const UTMIFY_API_TOKEN = "fpTt4bfdEyFqx4etWWYIKYadVUHGMIlHqcsZ"; // Ex: fpTt4bfdEyFqx4etWWYIKYadVUHGMIlHqcsZ
+// Chaves fornecidas pelo usuário (HARDCODED)
+const ACCESS_TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiI5ZjkwMzg2Mi1hNzgwLTQ0MGQtOGVkNS1iOGQ4MDkwYjE4MGUiLCJqdGkiOiIxNTdmMTM4NDZiNjUwMDUxYzg3ODQ1NDc5ZjQ4NmQwNGU5MDIxMTBmOWNjNDJlNWNlMmQxOTg3ZjQ0Y2MzOThiM2VmYjYyYmI4OWNiYjk5NSIsImlhdCI6MTc1NDg2MzIzMS41MjQ0NDksIm5iZiI6MTc1NDg2MzIzMS41MjQ0NTEsImV4cCI6MTc4NjM5OTIzMS41MjE1MDMsInN1YiI6IiIsInNjb3BlcyI6W119.sSGP5ncLSw-OOp3hW7YQpFtXcXqnheEIAt1G3Nn8-v-ajgtyV8EE9yrbV_rLlTHvMZfs7p-0VNe8yrWXLwWj8CPgyVFzutX918uEdPHODz-osU8ROYWE5-IMrADwuQ8JA1IHQZKXp9jj41bxVhYqcvMmBrH_Tt2tKKa4JHunYlD_xgjWgNLmHArq31J5iyC8_jNR6LWDTqx7ohWX0LIuQ3mXfl8WKFAmx06YzWHWG4kNFLZZzsd1e-UVP_WqmTQ-ptX_nOA3AelV5xFJGM_i__cghWM3TQUX6Wx4JD3YolHyU3C7G7Z6HtFQ-_Jb2JE4kHZGMmu-85NJgcQS6FbVIkI6ZWSoWI_DsjtdkYMo-Sbz4m-9rYPRXVocsz0rSAMeV-BQkm6Vh-ux7a5j677eumdvz6Osdp08BjpkJ25ZHN6wQru0JCjSCiTasfY7BPYxdWi4JWD4Xec4Ssvi1XzD2M7_pQ_QJ0JGaWyU3jez4IpYyFjw7CZO7aWi-SAFZPNuXZ04V0qXqmpVH-2Q5w7O29-zdkEYwvmJfPcokFGzRJpvseXxfxnOSjHuZxOAJ_J8aBXRyswXfz0ID3xqWjzj53wvVOCjowzMBrfMYJeR4u72ODxO2zey0E3Lux7zdTBCbqLB5J45DmACfWmXY1G9--bIbBq4lSTIcqwrkXbV9pM";
+const CLIENT_ID = "9f903862-a780-440d-8ed5-b8d8090b180e";
+const WALLET_ID_MPESA = "993607";
+const WALLET_ID_EMOLA = "993606";
+const UTMIFY_API_TOKEN = "fpTt4bfdEyFqx4etWWYIKYadVUHGMIlHqcsZ"; // Token Utmify fornecido
 const PUSH_CUT_URL_1 = "https://api.pushcut.io/QsggCCih4K4SGeZy3F37z/notifications/MinhaNotifica%C3%A7%C3%A3o";
 const PUSH_CUT_URL_2 = "https://api.pushcut.io/FGIMnjsUNYIAlFJ_OGbP8/notifications/MinhaNotifica%C3%A7%C3%A3o";
 const WHATSAPP_NUMBER = "258824342006"; // Número de suporte para WhatsApp
@@ -32,7 +30,7 @@ interface UtmifyData {
 }
 
 // =============================
-// 1. Integração M-Pesa / e-Mola (MOCKADA)
+// 1. Integração M-Pesa / e-Mola (Lógica de Chamada Real)
 // =============================
 
 export const processPaymentApi = async (
@@ -45,49 +43,41 @@ export const processPaymentApi = async (
     const walletId = method === 'mpesa' ? WALLET_ID_MPESA : WALLET_ID_EMOLA;
     const endpoint = `https://mpesaemolatech.com/v1/c2b/${method}-payment/${walletId}`;
 
-    // --- SIMULAÇÃO DE CHAMADA API REAL ---
-    console.log(`[MOCK API] Enviando pagamento para ${method.toUpperCase()}...`);
+    console.log(`[API] Enviando pagamento para ${method.toUpperCase()} no endpoint: ${endpoint}`);
     
-    // Em um ambiente real, você faria:
-    /*
-    const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${ACCESS_TOKEN}`,
-            "Accept": "application/json",
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            client_id: CLIENT_ID,
-            amount: amount,
-            phone: phone,
-            reference: reference
-        })
-    });
+    try {
+        const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${ACCESS_TOKEN}`,
+                "Accept": "application/json",
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                client_id: CLIENT_ID,
+                amount: amount,
+                phone: phone,
+                reference: reference
+            })
+        });
 
-    if (response.status === 200) {
-        return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." };
-    } else {
-        const errorData = await response.json();
-        return { success: false, message: errorData.message || "Erro desconhecido na API de pagamento." };
+        const responseData = await response.json();
+
+        if (response.status === 200) {
+            // Sucesso na requisição, conforme a lógica do usuário
+            return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." };
+        } else {
+            // Erro na API
+            return { success: false, message: responseData.message || `Erro na API ${method.toUpperCase()}. Status: ${response.status}` };
+        }
+    } catch (error) {
+        console.error("Erro de rede/fetch:", error);
+        return { success: false, message: "Erro de conexão com o gateway de pagamento." };
     }
-    */
-
-    // Simulação de sucesso/falha após 3 segundos
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            // Simula sucesso na maioria das vezes
-            if (Math.random() > 0.1) { 
-                resolve({ success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." });
-            } else {
-                resolve({ success: false, message: "Falha na comunicação com o gateway. Tente novamente." });
-            }
-        }, 3000);
-    });
 };
 
 // =============================
-// 2. Integração Utmify (MOCKADA)
+// 2. Integração Utmify 
 // =============================
 
 export async function sendToUtmify(
@@ -150,7 +140,6 @@ export async function sendToUtmify(
     };
 
     try {
-        // --- SIMULAÇÃO DE CHAMADA API REAL ---
         const response = await fetch("https://api.utmify.com.br/api-credentials/orders", {
             method: "POST",
             headers: {
@@ -167,7 +156,7 @@ export async function sendToUtmify(
 }
 
 // =============================
-// 3. Integração Pushcut (MOCKADA)
+// 3. Integração Pushcut 
 // =============================
 
 export async function sendPushNotifications(customer: CustomerData, total: number, method: string) {
@@ -184,7 +173,6 @@ export async function sendPushNotifications(customer: CustomerData, total: numbe
             continue;
         }
         try {
-            // --- SIMULAÇÃO DE CHAMADA API REAL ---
             await fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -229,7 +217,7 @@ export const getUtmParameters = (): UtmifyData => {
         utm_source: urlParams.get("utm_source"),
         utm_medium: urlParams.get("utm_medium"),
         utm_campaign: urlParams.get("utm_campaign"),
-        utm_medium: urlParams.get("utm_medium"),
+        utm_term: urlParams.get("utm_term"),
         utm_content: urlParams.get("utm_content")
     };
 };
