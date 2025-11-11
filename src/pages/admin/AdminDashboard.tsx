@@ -8,13 +8,14 @@ import AdminUsers from '@/components/admin/AdminUsers';
 import AdminReviews from '@/components/admin/AdminReviews';
 import AdminReports from '@/components/admin/AdminReports';
 import AdminOrders from '@/components/admin/AdminOrders';
-import AdminRefunds from '@/components/admin/AdminRefunds'; // Novo Import
+import AdminRefunds from '@/components/admin/AdminRefunds';
 import AdminSettings from '@/components/admin/AdminSettings';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import NotFound from '@/pages/NotFound';
+import ThemeToggle from '@/components/ThemeToggle'; // Importado
 
 const AdminDashboard = () => {
   const { logout } = useMarketplace();
@@ -70,6 +71,18 @@ const AdminDashboard = () => {
           
           {/* Mobile Menu Trigger / Desktop Toggle */}
           <div className="flex items-center space-x-4">
+            {/* Desktop Toggle (Menu Hambúrguer) */}
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              onClick={toggleCollapse}
+              className="hidden lg:inline-flex text-foreground hover:bg-accent"
+              title={isCollapsed ? "Expandir Menu" : "Recolher Menu"}
+            >
+              <Menu className="h-6 w-6" />
+            </Button>
+            
+            {/* Mobile Menu Trigger */}
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild className="lg:hidden">
                 <Button variant="ghost" size="icon">
@@ -87,6 +100,7 @@ const AdminDashboard = () => {
 
           {/* Actions */}
           <div className="flex items-center space-x-4">
+            <ThemeToggle /> {/* Toggle de Tema */}
             <Link to="/">
               <Button variant="outline" size="sm" className="rounded-2xl">Voltar ao Site</Button>
             </Link>
@@ -105,7 +119,7 @@ const AdminDashboard = () => {
             <Route path="/products" element={<AdminProducts />} />
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
-            <Route path="/refunds" element={<AdminRefunds />} /> {/* Nova Rota */}
+            <Route path="/refunds" element={<AdminRefunds />} />
             <Route path="/reports" element={<AdminReports />} />
             <Route path="/settings" element={<AdminSettings />} />
             <Route path="*" element={<NotFound />} />

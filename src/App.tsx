@@ -3,6 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { ThemeProvider } from "next-themes";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { MarketplaceProvider } from "./context/MarketplaceContext";
@@ -16,40 +17,55 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ContactPage from "./pages/ContactPage";
 import SupportPage from "./pages/SupportPage";
-import CheckoutPage from "./pages/CheckoutPage"; // Importando a nova página
+import CheckoutPage from "./pages/CheckoutPage";
+import PageLoader from "./components/PageLoader";
+import { usePageTransition } from "./hooks/use-page-transition";
 
 const queryClient = new QueryClient();
 
+const AppContent = () => {
+  const isLoading = usePageTransition();
+  
+  return (
+    <>
+      {isLoading && <PageLoader />}
+      <Routes>
+        {/* Rotas do Usuário */}
+        <Route path="/" element={<Layout><Index /></Layout>} />
+        <Route path="/login" element={<Layout><LoginPage /></Layout>} />
+        <Route path="/product/:id" element={<Layout><ProductPage /></Layout>} />
+        <Route path="/category/:slug" element={<Layout><CategoryPage /></Layout>} />
+        <Route path="/cart" element={<Layout><CartPage /></Layout>} />
+        <Route path="/checkout" element={<Layout><CheckoutPage /></Layout>} />
+        <Route path="/contact" element={<Layout><ContactPage /></Layout>} />
+        <Route path="/support" element={<Layout><SupportPage /></Layout>} />
+        
+        {/* Rotas Protegidas do Usuário */}
+        <Route path="/profile/*" element={<ProtectedRoute allowedRoles={["user", "admin"]}><Layout><ProfilePage /></Layout></ProtectedRoute>} />
+
+        {/* Rotas do Admin */}
+        <Route path="/admin/*" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
+
+        {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
+  );
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <MarketplaceProvider>
-        <BrowserRouter>
-          <Routes>
-            {/* Rotas do Usuário */}
-            <Route path="/" element={<Layout><Index /></Layout>} />
-            <Route path="/login" element={<Layout><LoginPage /></Layout>} />
-            <Route path="/product/:id" element={<Layout><ProductPage /></Layout>} />
-            <Route path="/category/:slug" element={<Layout><CategoryPage /></Layout>} />
-            <Route path="/cart" element={<Layout><CartPage /></Layout>} />
-            <Route path="/checkout" element={<Layout><CheckoutPage /></Layout>} /> {/* Nova Rota */}
-            <Route path="/contact" element={<Layout><ContactPage /></Layout>} />
-            <Route path="/support" element={<Layout><SupportPage /></Layout>} />
-            
-            {/* Rotas Protegidas do Usuário */}
-            <Route path="/profile/*" element={<ProtectedRoute allowedRoles={["user", "admin"]}><Layout><ProfilePage /></Layout></ProtectedRoute>} />
-
-            {/* Rotas do Admin */}
-            <Route path="/admin/*" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
-
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </MarketplaceProvider>
-    </TooltipProvider>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <MarketplaceProvider>
+          <BrowserRouter>
+            <AppContent />
+          </BrowserRouter>
+        </MarketplaceProvider>
+      </TooltipProvider>
+    </ThemeProvider>
   </QueryClientProvider>
 );
 

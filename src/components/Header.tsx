@@ -8,6 +8,7 @@ import { useMarketplace } from "@/context/MarketplaceContext";
 import { CATEGORIES } from "@/data/mockData";
 import SearchCommand from "./SearchCommand";
 import { cn } from "@/lib/utils";
+import ThemeToggle from "./ThemeToggle"; // Importado
 
 const CategoryDropdown = () => (
   <DropdownMenu>
@@ -38,6 +39,10 @@ const Header = () => {
 
   const ActionIcons = () => (
     <div className="flex items-center space-x-2">
+      
+      {/* Theme Toggle */}
+      <ThemeToggle />
+      
       {/* Favorites Button (Heart) */}
       <Link to="/profile/favorites" className="hidden md:block">
         <Button variant="ghost" size="icon" title="Favoritos">
