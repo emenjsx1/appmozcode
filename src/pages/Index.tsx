@@ -15,10 +15,10 @@ const HeroBanner = () => (
     <div className="absolute inset-0 opacity-10 bg-cover bg-center" style={{ backgroundImage: 'url(https://picsum.photos/seed/abstract/1200/600)' }}></div>
     
     <div className="relative max-w-3xl mx-auto text-center">
-      <h1 className="text-4xl md:text-6xl font-extrabold mb-4 leading-tight">
+      <h1 className="text-3xl md:text-5xl font-extrabold mb-4 leading-tight">
         MozCodes: Seu Marketplace de Produtos Digitais
       </h1>
-      <p className="text-lg md:text-xl opacity-90 mb-8">
+      <p className="text-base md:text-xl opacity-90 mb-8">
         Acesse os melhores serviços de streaming, softwares e créditos premium com entrega imediata.
       </p>
       <Link to="/category/streaming">
@@ -32,10 +32,10 @@ const HeroBanner = () => (
 
 const CategoryCard: React.FC<{ icon: React.ElementType, name: string, slug: string }> = ({ icon: Icon, name, slug }) => (
   <Link to={`/category/${slug}`}>
-    <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300 h-full">
+    <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300 h-full rounded-2xl">
       <CardContent className="p-0 relative">
         {/* Placeholder de Imagem Arredondada */}
-        <div className="w-full h-32 bg-gray-200 dark:bg-gray-800 flex items-center justify-center">
+        <div className="w-full h-32 bg-gray-200 dark:bg-gray-800 flex items-center justify-center rounded-t-2xl">
           <Icon className="h-10 w-10 text-primary" />
         </div>
         <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/70 to-transparent">
@@ -60,8 +60,8 @@ const Index = () => {
       <HeroBanner />
 
       {/* Navegação por Categorias (GGsel Style Carousel) */}
-      <section>
-        <h2 className="text-3xl font-bold mb-6 border-l-4 border-primary pl-3">Explorar Categorias</h2>
+      <section className="p-4 md:p-6">
+        <h2 className="text-2xl md:text-3xl font-bold mb-6 border-l-4 border-primary pl-3">Explorar Categorias</h2>
         <Carousel
           opts={{
             align: "start",
@@ -85,9 +85,9 @@ const Index = () => {
       </section>
 
       {/* Produtos em Destaque / Sales Leader */}
-      <section>
+      <section className="p-4 md:p-6">
         <div className="flex justify-between items-center mb-6">
-            <h2 className="text-3xl font-bold border-l-4 border-primary pl-3">🔥 Sales Leader</h2>
+            <h2 className="text-2xl md:text-3xl font-bold border-l-4 border-primary pl-3">🔥 Sales Leader</h2>
             <Link to="/category/streaming" className="text-sm text-primary hover:underline hidden sm:block">
                 Ver Todos <ArrowRight className="h-4 w-4 inline ml-1" />
             </Link>
@@ -100,13 +100,13 @@ const Index = () => {
       </section>
       
       {/* Promoções / Destaques (Banner Interno) */}
-      <section>
-        <Card className="bg-secondary p-8 text-center border-primary border-2 shadow-lg">
+      <section className="p-4 md:p-6">
+        <Card className="bg-secondary p-8 text-center border-primary border-2 shadow-lg rounded-2xl">
           <CardContent className="p-0">
-            <h3 className="text-3xl font-bold mb-2 text-secondary-foreground">
+            <h3 className="text-2xl md:text-3xl font-bold mb-2 text-secondary-foreground">
               Oferta Especial: 10% OFF em Softwares!
             </h3>
-            <p className="text-lg text-muted-foreground mb-4">
+            <p className="text-base md:text-lg text-muted-foreground mb-4">
               Use o cupom MOZCODES10 na sua próxima compra de Softwares & IA.
             </p>
             <Link to="/category/software-ai">
@@ -119,8 +119,8 @@ const Index = () => {
       </section>
       
       {/* Novidades (Usando Carrossel para scroll horizontal) */}
-      <section>
-        <h2 className="text-3xl font-bold mb-6 border-l-4 border-primary pl-3">✨ Novidades</h2>
+      <section className="p-4 md:p-6">
+        <h2 className="text-2xl md:text-3xl font-bold mb-6 border-l-4 border-primary pl-3">✨ Novidades</h2>
         <Carousel
           opts={{
             align: "start",

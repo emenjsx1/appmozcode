@@ -14,9 +14,9 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    /* Primary: GGsel Green (#00C46A -> 158 100% 38%) */
-    --primary: 158 100% 38%; 
-    --primary-foreground: 0 0% 100%; /* White text on green */
+    /* Primary: Soft Purple (#6c63ff -> 244 100% 69%) */
+    --primary: 244 100% 69%; 
+    --primary-foreground: 0 0% 100%; /* White text on purple */
 
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -33,18 +33,19 @@
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 158 100% 38%; /* Ring GGsel green */
+    --ring: 244 100% 69%; /* Ring Soft Purple */
 
     --radius: 0.5rem;
 
-    /* Admin Sidebar Colors (Clean Dark Theme) */
-    --sidebar-background: 218 25% 6.7%; /* #0B0E11 */
-    --sidebar-foreground: 0 0% 95%; /* #F2F2F2 */
+    /* Admin Sidebar Colors (Dark Theme: #0B0E11) */
+    --sidebar-background: 218 25% 6.7%; 
+    --sidebar-foreground: 0 0% 95%; 
 
-    --sidebar-primary: 158 100% 38%; /* GGsel Green */
-    --sidebar-primary-foreground: 0 0% 100%; /* White text on green */
+    /* Admin Primary: GGsel Green (158 100% 38%) */
+    --sidebar-primary: 158 100% 38%; 
+    --sidebar-primary-foreground: 0 0% 100%; 
 
-    --sidebar-accent: 215 17% 9.6%; /* #14181D */
+    --sidebar-accent: 215 17% 9.6%; 
     --sidebar-accent-foreground: 0 0% 95%;
 
     --sidebar-border: 215 17% 9.6%;
@@ -63,8 +64,8 @@
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
 
-    /* Primary: GGsel Green */
-    --primary: 158 100% 38%; 
+    /* Primary: Soft Purple */
+    --primary: 244 100% 69%; 
     --primary-foreground: 0 0% 100%;
 
     --secondary: 217.2 32.6% 17.5%;
@@ -81,14 +82,14 @@
 
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 158 100% 38%;
+    --ring: 244 100% 69%;
     
-    /* Admin Sidebar Colors (Clean Dark Theme - Overriding Dark Mode defaults for Admin) */
-    --sidebar-background: 218 25% 6.7%; /* #0B0E11 */
-    --sidebar-foreground: 0 0% 95%; /* #F2F2F2 */
+    /* Admin Sidebar Colors (Dark Theme) */
+    --sidebar-background: 218 25% 6.7%; 
+    --sidebar-foreground: 0 0% 95%; 
     --sidebar-primary: 158 100% 38%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 17% 9.6%; /* #14181D */
+    --sidebar-accent: 215 17% 9.6%; 
     --sidebar-accent-foreground: 0 0% 95%;
     --sidebar-border: 215 17% 9.6%;
     --sidebar-ring: 158 100% 38%;

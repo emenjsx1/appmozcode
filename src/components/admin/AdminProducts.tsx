@@ -30,13 +30,13 @@ const AdminProducts = () => {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h2 className="text-3xl font-bold">Gerenciamento de Produtos</h2>
-        <Button onClick={() => toast.info("Simulação: Abrir formulário de Adicionar Produto")}>
+        <h2 className="text-3xl font-bold text-sidebar-foreground">Gerenciamento de Produtos</h2>
+        <Button onClick={() => toast.info("Simulação: Abrir formulário de Adicionar Produto")} className="rounded-2xl">
           <PlusCircle className="mr-2 h-4 w-4" /> Adicionar Produto
         </Button>
       </div>
       
-      <Card>
+      <Card className="bg-sidebar-accent text-sidebar-foreground border-sidebar-border">
         <CardHeader>
           <CardTitle>Lista de Produtos ({products.length})</CardTitle>
         </CardHeader>
@@ -44,7 +44,7 @@ const AdminProducts = () => {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-sidebar-accent">
                   <TableHead className="w-[80px]">Imagem</TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Categoria</TableHead>
@@ -55,7 +55,7 @@ const AdminProducts = () => {
               </TableHeader>
               <TableBody>
                 {products.map((product) => (
-                  <TableRow key={product.id}>
+                  <TableRow key={product.id} className="hover:bg-sidebar">
                     <TableCell>
                       <img src={product.imageUrl} alt={product.name} className="w-10 h-10 object-cover rounded" />
                     </TableCell>
@@ -73,10 +73,10 @@ const AdminProducts = () => {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end space-x-2">
-                        <Button variant="outline" size="icon" onClick={() => handleEdit(product)}>
+                        <Button variant="outline" size="icon" onClick={() => handleEdit(product)} className="rounded-2xl">
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button variant="destructive" size="icon" onClick={() => handleRemove(product.id)}>
+                        <Button variant="destructive" size="icon" onClick={() => handleRemove(product.id)} className="rounded-2xl">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>

@@ -71,7 +71,7 @@ const AdminDashboard = () => {
         {/* Header */}
         <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b bg-card px-6 justify-between shadow-md">
           
-          {/* Mobile Menu Trigger */}
+          {/* Mobile Menu Trigger / Desktop Toggle */}
           <div className="flex items-center space-x-4">
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild className="lg:hidden">
@@ -91,9 +91,9 @@ const AdminDashboard = () => {
           {/* Actions */}
           <div className="flex items-center space-x-4">
             <Link to="/">
-              <Button variant="outline" size="sm">Voltar ao Site</Button>
+              <Button variant="outline" size="sm" className="rounded-2xl">Voltar ao Site</Button>
             </Link>
-            <Button onClick={logout} variant="destructive" size="sm">
+            <Button onClick={logout} variant="destructive" size="sm" className="rounded-2xl">
               <LogOut className="h-4 w-4 mr-2" /> Sair
             </Button>
           </div>
