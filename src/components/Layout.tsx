@@ -1,6 +1,5 @@
 import React from "react";
 import Header from "./Header";
-import { MadeWithDyad } from "./made-with-dyad";
 import BottomNavbar from "./BottomNavbar";
 import QuickCheckoutCTA from "./QuickCheckoutCTA";
 import InstallPWAButton from "./InstallPWAButton";
@@ -20,7 +19,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <QuickCheckoutCTA />
       <InstallPWAButton /> {/* Adicionado o botão de instalação do PWA */}
       <footer className="border-t mt-12 hidden lg:block">
-        <MadeWithDyad />
+        {/* Rodapé vazio ou para conteúdo futuro */}
       </footer>
       <BottomNavbar />
     </div>
