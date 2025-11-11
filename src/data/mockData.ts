@@ -1,4 +1,4 @@
-import { Star } from "lucide-react";
+import { Tv, Cpu, Gift, Zap } from "lucide-react";
 
 // --- Tipos de Dados ---
 
@@ -55,10 +55,10 @@ export type Order = {
 // --- Dados Simulados ---
 
 export const CATEGORIES: Category[] = [
-  { id: "c1", name: "Streaming", slug: "streaming", icon: Star },
-  { id: "c2", name: "Softwares & IA", slug: "software-ai", icon: Star },
-  { id: "c3", name: "Gift Cards", slug: "gift-cards", icon: Star },
-  { id: "c4", name: "Créditos Premium", slug: "premium-credits", icon: Star },
+  { id: "c1", name: "Streaming", slug: "streaming", icon: Tv },
+  { id: "c2", name: "Softwares & IA", slug: "software-ai", icon: Cpu },
+  { id: "c3", name: "Gift Cards", slug: "gift-cards", icon: Gift },
+  { id: "c4", name: "Créditos Premium", slug: "premium-credits", icon: Zap },
 ];
 
 export const PRODUCTS: Product[] = [
