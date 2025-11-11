@@ -15,7 +15,7 @@ const LoginPage = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   
-  const { currentUser, loadingAuth } = useMarketplace();
+  const { currentUser, loadingAuth, refetchAllData } = useMarketplace();
   const navigate = useNavigate();
 
   React.useEffect(() => {
@@ -44,6 +44,11 @@ const LoginPage = () => {
         }
         await signupWithEmail(email, password, name);
       }
+      
+      // Força a revalidação dos dados do usuário no contexto após o sucesso da autenticação
+      // Isso garante que o currentUser seja atualizado rapidamente, acionando o useEffect.
+      refetchAllData(); 
+
     } catch (error) {
       // Error handled by auth.ts
     } finally {
