@@ -7,7 +7,11 @@ import { Label } from '@/components/ui/label';
 import { MessageSquare, Ticket, Bot, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils'; // Importação adicionada
+import { cn } from '@/lib/utils';
+
+// Webhook URL fornecida pelo usuário
+const WEBHOOK_URL = 'https://n8n.ejss.space/webhook/a24b851d-bdf7-4fde-8d8e-7a09bed6dc54';
+const USER_ID = 'Marketplace_User'; // Identificador simulado
 
 // Simulação de Assistente Virtual
 const VirtualAssistant = () => {
@@ -17,7 +21,7 @@ const VirtualAssistant = () => {
   ]);
   const [isTyping, setIsTyping] = useState(false);
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (chatInput.trim() === '') return;
 
@@ -26,21 +30,50 @@ const VirtualAssistant = () => {
     setChatInput('');
     setIsTyping(true);
 
-    // Simulação de resposta do bot
-    setTimeout(() => {
-      let botResponse = 'Desculpe, não entendi sua pergunta. Por favor, tente reformular ou abra um ticket de suporte.';
+    try {
+      const payload = {
+        user_message: userMessage,
+        timestamp: new Date().toISOString(),
+        user_id: USER_ID,
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // Timeout de 10 segundos
+
+      const response = await fetch(WEBHOOK_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
       
-      if (userMessage.toLowerCase().includes('pedido') || userMessage.toLowerCase().includes('compra')) {
-        botResponse = 'Para verificar o status do seu pedido, acesse a área de Perfil > Histórico de Compras. Se o pedido for recente, pode levar alguns minutos para ser processado.';
-      } else if (userMessage.toLowerCase().includes('login') || userMessage.toLowerCase().includes('conta')) {
-        botResponse = 'Se você está com problemas de login, verifique se o email está correto. Lembre-se que nosso login é simulado e baseado apenas no email.';
-      } else if (userMessage.toLowerCase().includes('produto')) {
-        botResponse = 'Qual produto específico você está perguntando? Por favor, forneça o nome ou ID do produto.';
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        throw new Error(`Webhook retornou status ${response.status}`);
       }
 
+      const data = await response.json();
+      const botResponse = data.response_message || "Ocorreu um erro ao processar sua solicitação no servidor.";
+
       setChatHistory(prev => [...prev, { sender: 'bot', message: botResponse }]);
+
+    } catch (error) {
+      let botResponse = 'Estamos processando sua solicitação, tente novamente em alguns segundos.';
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        console.error("Webhook Timeout:", error);
+      } else {
+        console.error("Erro ao comunicar com o webhook:", error);
+      }
+      
+      setChatHistory(prev => [...prev, { sender: 'bot', message: botResponse }]);
+      toast.error("Falha na comunicação com o assistente virtual.");
+      
+    } finally {
       setIsTyping(false);
-    }, 1500);
+    }
   };
 
   return (
