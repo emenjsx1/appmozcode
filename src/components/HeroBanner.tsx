@@ -16,8 +16,11 @@ interface HeroBannerProps {
 const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLink, imageUrl }) => {
   return (
     <div className="w-full overflow-hidden rounded-xl shadow-xl">
-      {/* Mobile: 16:9 (aspect-video) | Desktop: 16:5 (lg:aspect-[16/5]) */}
-      <AspectRatio ratio={16 / 9} className="relative lg:aspect-[16/5]">
+      {/* Container que define a altura: 75vh no mobile, altura automática (baseada em 16/5) no desktop */}
+      <div className={cn(
+        "relative w-full h-[75vh] lg:h-auto", // h-[75vh] para mobile
+        "lg:aspect-[16/5]" // Proporção 16:5 para desktop
+      )}>
         <img
           src={imageUrl}
           alt={title}
@@ -40,7 +43,7 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
             </Link>
           </div>
         </div>
-      </AspectRatio>
+      </div>
     </div>
   );
 };
