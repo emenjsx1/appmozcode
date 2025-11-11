@@ -13,6 +13,7 @@ import { useMarketplace } from "@/context/MarketplaceContext";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { formatMetical } from "@/lib/formatters";
+import { Input } from "@/components/ui/input";
 
 const SearchCommand = () => {
   const [open, setOpen] = useState(false);
@@ -37,23 +38,19 @@ const SearchCommand = () => {
 
   return (
     <>
-      <Button
-        variant="outline"
-        className="w-full justify-start text-sm text-muted-foreground hidden md:flex"
+      {/* Desktop Search Input */}
+      <div 
+        className="relative flex items-center w-full cursor-pointer"
         onClick={() => setOpen(true)}
       >
-        <Search className="mr-2 h-4 w-4" />
-        Buscar produtos...
-        <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100">
-          <span className="text-xs">⌘</span>K
-        </kbd>
-      </Button>
+        <Input
+          placeholder="Buscar produtos, categorias e vendedores..."
+          className="w-full pr-10 cursor-pointer"
+          readOnly
+        />
+        <Search className="absolute right-3 h-4 w-4 text-muted-foreground" />
+      </div>
       
-      {/* Botão de busca para mobile */}
-      <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpen(true)}>
-        <Search className="h-5 w-5" />
-      </Button>
-
       <CommandDialog open={open} onOpenChange={setOpen}>
         <CommandInput placeholder="Busque por produtos, categorias ou termos..." />
         <CommandList>

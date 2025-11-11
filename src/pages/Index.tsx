@@ -7,6 +7,7 @@ import { ArrowRight, Tv, Cpu, Gift, Zap } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { cn } from '@/lib/utils';
+import { CATEGORIES } from '@/data/mockData';
 
 const HeroBanner = () => (
   <div className="relative bg-primary text-primary-foreground rounded-xl p-8 md:p-16 mb-12 shadow-xl overflow-hidden">
@@ -29,17 +30,24 @@ const HeroBanner = () => (
   </div>
 );
 
-const CategoryPill: React.FC<{ icon: React.ElementType, name: string, slug: string }> = ({ icon: Icon, name, slug }) => (
+const CategoryCard: React.FC<{ icon: React.ElementType, name: string, slug: string }> = ({ icon: Icon, name, slug }) => (
   <Link to={`/category/${slug}`}>
-    <div className="flex flex-col items-center justify-center p-4 border rounded-xl shadow-sm hover:shadow-md hover:bg-accent transition-all duration-300 h-32">
-      <Icon className="h-8 w-8 text-primary mb-2" />
-      <span className="text-base font-medium text-center">{name}</span>
-    </div>
+    <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300 h-full">
+      <CardContent className="p-0 relative">
+        {/* Placeholder de Imagem Arredondada */}
+        <div className="w-full h-32 bg-gray-200 dark:bg-gray-800 flex items-center justify-center">
+          <Icon className="h-10 w-10 text-primary" />
+        </div>
+        <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/70 to-transparent">
+          <span className="text-sm font-semibold text-white">{name}</span>
+        </div>
+      </CardContent>
+    </Card>
   </Link>
 );
 
 const Index = () => {
-  const { products, categories } = useMarketplace();
+  const { products } = useMarketplace();
   
   // Simulação de Mais Vendidos (usando isFeatured)
   const featuredProducts = products.filter(p => p.isFeatured);
@@ -51,24 +59,39 @@ const Index = () => {
     <div className="space-y-16">
       <HeroBanner />
 
-      {/* Navegação por Categorias (Melhorada) */}
+      {/* Navegação por Categorias (GGsel Style Carousel) */}
       <section>
-        <h2 className="text-3xl font-bold mb-6 text-center">Navegue por Categoria</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
-          {categories.map(category => (
-            <CategoryPill 
-              key={category.id} 
-              icon={category.icon} 
-              name={category.name} 
-              slug={category.slug} 
-            />
-          ))}
-        </div>
+        <h2 className="text-3xl font-bold mb-6 border-l-4 border-primary pl-3">Explorar Categorias</h2>
+        <Carousel
+          opts={{
+            align: "start",
+          }}
+          className="w-full"
+        >
+          <CarouselContent className="-ml-4">
+            {CATEGORIES.map((category) => (
+              <CarouselItem key={category.id} className="pl-4 basis-1/2 sm:basis-1/3 lg:basis-1/5 xl:basis-1/6">
+                <CategoryCard 
+                  icon={category.icon} 
+                  name={category.name} 
+                  slug={category.slug} 
+                />
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+          <CarouselPrevious />
+          <CarouselNext />
+        </Carousel>
       </section>
 
-      {/* Produtos em Destaque / Mais Vendidos */}
+      {/* Produtos em Destaque / Sales Leader */}
       <section>
-        <h2 className="text-3xl font-bold mb-6 border-l-4 border-primary pl-3">🔥 Mais Vendidos</h2>
+        <div className="flex justify-between items-center mb-6">
+            <h2 className="text-3xl font-bold border-l-4 border-primary pl-3">🔥 Sales Leader</h2>
+            <Link to="/category/streaming" className="text-sm text-primary hover:underline hidden sm:block">
+                Ver Todos <ArrowRight className="h-4 w-4 inline ml-1" />
+            </Link>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {featuredProducts.map(product => (
             <ProductCard key={product.id} product={product} />

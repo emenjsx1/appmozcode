@@ -8,10 +8,10 @@ import AdminUsers from '@/components/admin/AdminUsers';
 import AdminReviews from '@/components/admin/AdminReviews';
 import AdminReports from '@/components/admin/AdminReports';
 import AdminOrders from '@/components/admin/AdminOrders';
-import AdminVendors from '@/components/admin/AdminVendors'; // Novo
-import AdminAffiliates from '@/components/admin/AdminAffiliates'; // Novo
-import AdminSettings from '@/components/admin/AdminSettings'; // Novo
-import AdminSidebar from '@/components/admin/AdminSidebar'; // Novo
+import AdminVendors from '@/components/admin/AdminVendors';
+import AdminAffiliates from '@/components/admin/AdminAffiliates';
+import AdminSettings from '@/components/admin/AdminSettings';
+import AdminSidebar from '@/components/admin/AdminSidebar';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -27,6 +27,11 @@ const AdminDashboard = () => {
     setIsCollapsed(!isCollapsed);
   };
   
+  // Function to close mobile menu after navigation
+  React.useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [location.pathname]);
+
   // Determina o título da página com base na rota
   const getPageTitle = () => {
     const path = location.pathname.split('/').pop();
