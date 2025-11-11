@@ -63,7 +63,7 @@ export type OrderItem = {
   id: string;
   order_id: string;
   product_id: string | null;
-  product_title: string;
+  product_name: string; // CORRIGIDO: product_title -> product_name
   unit_price: number; // Mudança: price -> unit_price
   quantity: number;
   plan_details: string | null;
