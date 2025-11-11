@@ -39,20 +39,31 @@ const ProfileOverview = () => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onloadend = () => {
+      reader.onloadend = async () => {
         const newImageUrl = reader.result as string;
         setProfileImage(newImageUrl);
-        // In a real app, this would upload to Supabase Storage and get the URL
-        updateUserProfile({ avatar_url: newImageUrl });
-        toast.success("Imagem de perfil atualizada! (Simulação de Upload)");
+        
+        // Tenta atualizar o perfil com o novo URL (mesmo que seja um data URL temporário)
+        try {
+            await updateUserProfile({ avatar_url: newImageUrl });
+            toast.success("Imagem de perfil atualizada!");
+        } catch (error) {
+            // Se falhar, reverte o preview e mostra erro
+            setProfileImage(currentUser.avatar_url || '');
+            toast.error("Falha ao salvar imagem de perfil.");
+        }
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const handleSave = () => {
-    updateUserProfile(formData);
-    setIsEditing(false);
+  const handleSave = async () => {
+    try {
+        await updateUserProfile(formData);
+        setIsEditing(false);
+    } catch (e) {
+        // Erro já tratado dentro de updateUserProfile
+    }
   };
 
   return (
@@ -156,20 +167,21 @@ const ProfileOverview = () => {
 const AccessButton: React.FC<{ itemName: string, downloadLink: string | null }> = ({ itemName, downloadLink }) => {
   const handleAccess = () => {
     if (!downloadLink) {
-      toast.error("Link de download não disponível. Contate o suporte.");
+      toast.error("Link de acesso/download não disponível. Contate o suporte.");
       return;
     }
     
-    // Simulação de acesso/download
-    if (itemName.includes("Gift Card") || itemName.includes("Credits")) {
-      toast.info(`Simulação: Chave/Código para "${itemName}" copiado para a área de transferência! Link: ${downloadLink}`);
-    } else if (itemName.includes("Netflix") || itemName.includes("Disney") || itemName.includes("Spotify")) {
-      toast.info(`Simulação: Detalhes de acesso para "${itemName}" enviados. Link: ${downloadLink}`);
-    } else {
-      toast.success(`Download para "${itemName}" iniciado. Link: ${downloadLink}`);
-    }
+    // Abre o link em uma nova guia
+    window.open(downloadLink, '_blank');
     
-    // Em um cenário real, você faria window.open(downloadLink)
+    // Mensagem de feedback
+    if (itemName.includes("Gift Card") || itemName.includes("Credits")) {
+      toast.info(`Acessando Chave/Código para "${itemName}" em nova guia.`);
+    } else if (itemName.includes("Netflix") || itemName.includes("Disney") || itemName.includes("Spotify")) {
+      toast.info(`Acessando detalhes de conta para "${itemName}" em nova guia.`);
+    } else {
+      toast.success(`Download para "${itemName}" iniciado em nova guia.`);
+    }
   };
 
   const getIcon = () => {
@@ -234,6 +246,7 @@ const OrderHistory = () => {
                         {item.quantity}x {item.product_name}
                       </span>
                       {order.status === "Completed" ? (
+                        // Passamos o download_link do pedido para o botão de acesso
                         <AccessButton itemName={item.product_name} downloadLink={order.download_link} />
                       ) : (
                         <Button variant="outline" size="sm" disabled>Pendente</Button>
