@@ -80,9 +80,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           if (profile) {
             setCurrentUser({ ...profile, email: session.user.email || '' });
           } else {
-            // Fallback if profile doesn't exist immediately
+            // Fallback if profile doesn't exist immediately (should be rare due to trigger)
             setCurrentUser({ 
-              id: 'temp', // Placeholder ID
+              id: 'temp', // Placeholder ID (Note: This ID is NOT used for DB updates)
               auth_uid: session.user.id,
               full_name: session.user.email?.split('@')[0] || 'Usuário', 
               email: session.user.email || '',
@@ -153,16 +153,17 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const updateUserProfile = async (updatedFields: Partial<UserProfile>) => {
-    if (!currentUser) {
+    if (!currentUser || !currentUser.auth_uid) {
       toast.error("Você precisa estar logado para atualizar o perfil.");
       return;
     }
     
-    // We update the users_profiles table using the profile ID (id)
+    // We update the users_profiles table using the auth_uid, which is the user's ID in auth.users
+    // This matches the RLS policy: USING (auth.uid() = auth_uid)
     const { error } = await supabase
       .from('users_profiles')
       .update(updatedFields)
-      .eq('id', currentUser.id); // Use the primary key 'id' of the users_profiles table
+      .eq('auth_uid', currentUser.auth_uid); // <-- CORRIGIDO: Usando auth_uid
 
     if (error) {
       toast.error("Erro ao atualizar perfil: " + error.message);
