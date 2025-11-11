@@ -51,16 +51,16 @@ const fetchReviews = async (): Promise<Review[]> => {
 };
 
 const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Order[]> => {
+  // Se o usuário não estiver logado, retorna vazio.
   if (!userId) return [];
+  
+  // Se for admin, o RLS deve permitir ver todos.
+  // Se for usuário normal, o RLS filtra automaticamente pelo auth.uid() = user_id.
   
   let query = supabase
     .from('orders')
     .select('*, users_profiles(full_name), order_items(*)')
     .order('created_at', { ascending: false });
-
-  // RLS should handle user filtering, but explicitly filter for clarity
-  // Note: If isAdmin is true, RLS policy 'Admins can manage all orders' should grant access to all.
-  // We rely on RLS here.
 
   const { data, error } = await query;
 
