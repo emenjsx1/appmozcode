@@ -79,7 +79,7 @@ const SearchCommand = () => {
                 className="cursor-pointer"
               >
                 <Package className="mr-2 h-4 w-4" />
-                <span>{product.name}</span>
+                <span>{product.title}</span>
                 <span className="ml-auto text-xs text-muted-foreground">{formatMetical(product.price)}</span>
               </CommandItem>
             ))}

@@ -16,7 +16,7 @@ export type Category = {
 
 export type Product = {
   id: string;
-  title: string;
+  title: string; // CORRIGIDO: Usar 'title' em vez de 'name'
   slug: string;
   description: string | null;
   long_description: string | null;
@@ -77,7 +77,7 @@ export type Order = {
   payment_method: string | null;
   payment_ref: string | null; // Mudança: payment_id -> payment_ref
   download_link: string | null;
-  created_at: string;
+  created_at: string; // CORRIGIDO: Usar created_at em vez de date
   // Dados de join
   users_profiles?: { full_name: string }; // Mudança: profiles -> users_profiles
   order_items?: OrderItem[];

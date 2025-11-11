@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Review } from '@/data/mockData';
+import { Review } from '@/types/data';
 import { Star } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';

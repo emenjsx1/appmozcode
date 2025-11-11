@@ -50,13 +50,13 @@ const CartPage = () => {
             <Card key={item.id + (item.selectedPlan || "")} className="flex flex-col sm:flex-row p-4 items-center justify-between">
               <div className="flex items-center w-full sm:w-auto">
                 <img
-                  src={item.imageUrl}
-                  alt={item.name}
+                  src={item.thumbnail_url || '/placeholder.svg'}
+                  alt={item.title}
                   className="w-16 h-16 object-cover rounded-md mr-4"
                 />
                 <div className="flex-grow min-w-0">
                   <Link to={`/product/${item.id}`} className="font-semibold line-clamp-1 hover:text-primary transition-colors">
-                    {item.name}
+                    {item.title}
                   </Link>
                   {item.selectedPlan && (
                     <p className="text-sm text-muted-foreground">Plano: {item.selectedPlan}</p>
