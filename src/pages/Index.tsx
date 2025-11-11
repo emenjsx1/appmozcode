@@ -57,7 +57,7 @@ const Index = () => {
         imageUrl="/placeholder.svg" // Usando placeholder.svg como imagem de fundo
       />
 
-      <h1 className="text-4xl font-bold text-center mb-8">
+      <h1 className="text-3xl sm:text-4xl font-bold text-center mb-8">
         Explore Nossos Produtos Digitais
       </h1>
 

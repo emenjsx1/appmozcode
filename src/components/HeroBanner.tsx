@@ -16,8 +16,8 @@ interface HeroBannerProps {
 const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLink, imageUrl }) => {
   return (
     <div className="w-full overflow-hidden rounded-xl shadow-xl">
-      {/* Desktop: 16:5 (3.2) | Mobile: 16:9 (1.77) */}
-      <AspectRatio ratio={16 / 5} className="relative">
+      {/* Mobile: 16:9 (aspect-video) | Desktop: 16:5 (lg:aspect-[16/5]) */}
+      <AspectRatio ratio={16 / 9} className="relative lg:aspect-[16/5]">
         <img
           src={imageUrl}
           alt={title}
@@ -40,15 +40,6 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
             </Link>
           </div>
         </div>
-        
-        {/* Ajuste de Proporção para Mobile */}
-        <style jsx global>{`
-          @media (max-width: 767px) {
-            .aspect-ratio-box {
-              padding-bottom: 56.25%; /* 16:9 ratio */
-            }
-          }
-        `}</style>
       </AspectRatio>
     </div>
   );
