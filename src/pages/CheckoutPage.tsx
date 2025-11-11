@@ -7,9 +7,10 @@ import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatMetical } from '@/lib/formatters';
-import { ShoppingCart, CheckCircle, Radio, Phone, Mail } from 'lucide-react';
+import { ShoppingCart, CheckCircle, Radio, Phone, Mail, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile'; // Importado
 
 const CheckoutPage = () => {
   const { cart, currentUser, checkout, updateUser } = useMarketplace();
@@ -74,7 +75,7 @@ const CheckoutPage = () => {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-20 lg:pb-0"> {/* Adicionando padding inferior para o mobile summary bar */}
       <h1 className="text-4xl font-bold">Finalizar Compra</h1>
       
       <div className="grid lg:grid-cols-3 gap-8">
@@ -128,15 +129,21 @@ const CheckoutPage = () => {
                 </Label>
               </RadioGroup>
 
-              <Button type="submit" className="w-full" size="lg" disabled={isProcessing}>
+              {/* Botão de Pagamento Desktop */}
+              <Button 
+                type="submit" 
+                className="w-full hidden lg:flex bg-destructive hover:bg-destructive/90" // Cor Destructive (Vermelho)
+                size="lg" 
+                disabled={isProcessing}
+              >
                 {isProcessing ? "Processando Pagamento..." : `Pagar com ${selectedPaymentMethod.toUpperCase()} - ${formatMetical(total)}`}
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        {/* Coluna 2: Resumo do Pedido */}
-        <Card className="h-fit">
+        {/* Coluna 2: Resumo do Pedido (Desktop) */}
+        <Card className="h-fit hidden lg:block">
           <CardHeader>
             <CardTitle>Resumo do Pedido</CardTitle>
           </CardHeader>
@@ -169,6 +176,14 @@ const CheckoutPage = () => {
           </CardFooter>
         </Card>
       </div>
+      
+      {/* Mobile Summary Bar */}
+      <CheckoutSummaryMobile 
+        total={total}
+        isProcessing={isProcessing}
+        selectedPaymentMethod={selectedPaymentMethod}
+        onSubmit={handleFinalizePurchase}
+      />
     </div>
   );
 };
