@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMarketplace } from "@/context/MarketplaceContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import LoginForm from "@/components/LoginForm";
 import SignupForm from "@/components/SignupForm";
 import { Button } from "@/components/ui/button";
@@ -66,7 +66,14 @@ const LoginPage = () => {
 
         {/* Formulário Ativo */}
         {isLoginView ? (
-          <LoginForm onSuccess={handleAuthSuccess} />
+          <>
+            <LoginForm onSuccess={handleAuthSuccess} />
+            <div className="text-center">
+              <Link to="/forgot-password" className="text-sm text-muted-foreground hover:text-primary transition-colors">
+                Esqueceu a senha?
+              </Link>
+            </div>
+          </>
         ) : (
           <SignupForm onSuccess={handleAuthSuccess} />
         )}

@@ -18,6 +18,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ContactPage from "./pages/ContactPage";
 import SupportPage from "./pages/SupportPage";
 import CheckoutPage from "./pages/CheckoutPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage"; // Importado
+import UpdatePasswordPage from "./pages/UpdatePasswordPage"; // Importado
 import PageLoader from "./components/PageLoader";
 import { usePageTransition } from "./hooks/use-page-transition";
 
@@ -30,9 +32,13 @@ const AppContent = () => {
     <>
       {isLoading && <PageLoader />}
       <Routes>
+        {/* Rotas de Autenticação */}
+        <Route path="/login" element={<Layout><LoginPage /></Layout>} />
+        <Route path="/forgot-password" element={<Layout><ForgotPasswordPage /></Layout>} />
+        <Route path="/update-password" element={<Layout><UpdatePasswordPage /></Layout>} />
+        
         {/* Rotas do Usuário */}
         <Route path="/" element={<Layout><Index /></Layout>} />
-        <Route path="/login" element={<Layout><LoginPage /></Layout>} />
         <Route path="/product/:id" element={<Layout><ProductPage /></Layout>} />
         <Route path="/category/:slug" element={<Layout><CategoryPage /></Layout>} />
         <Route path="/cart" element={<Layout><CartPage /></Layout>} />

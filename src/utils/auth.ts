@@ -39,6 +39,22 @@ export const signupWithEmail = async (email: string, password: string, name: str
   }
 };
 
+export const resetPassword = async (email: string) => {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/update-password`, // Redireciona para uma nova página de atualização
+  });
+  
+  if (error) {
+    toast.error("Erro ao solicitar redefinição: " + error.message);
+    throw error;
+  }
+  
+  toast.success("Link de redefinição enviado!", {
+    description: "Verifique sua caixa de entrada (e spam) para o link de redefinição de senha.",
+    duration: 8000,
+  });
+};
+
 export const logout = async () => {
   const { error } = await supabase.auth.signOut();
   
