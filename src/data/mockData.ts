@@ -135,4 +135,4 @@ export const REFUNDS: Refund[] = [
 ];
 
 // Exportando apenas os dados mockados (não os tipos)
-export { CATEGORIES, PRODUCTS, USERS, ORDERS, REVIEWS, REFUNDS };
+// REMOVIDO: export { CATEGORIES, PRODUCTS, USERS, ORDERS, REVIEWS, REFUNDS };
