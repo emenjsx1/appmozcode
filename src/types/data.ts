@@ -59,16 +59,6 @@ export type UserProfile = {
   created_at: string;
 };
 
-export type OrderItem = {
-  id: string;
-  order_id: string;
-  product_id: string | null;
-  product_name: string; // CORRIGIDO: product_title -> product_name
-  price: number; // CORRIGIDO: unit_price -> price
-  quantity: number;
-  plan_details: string | null;
-};
-
 export type Order = {
   id: string;
   user_id: string; // auth.uid
@@ -79,7 +69,7 @@ export type Order = {
   download_link: string | null;
   created_at: string; // CORRIGIDO: Usar created_at em vez de date
   // Dados de join
-  users_profiles?: { full_name: string }; // Mudança: profiles -> users_profiles
+  user_full_name?: string; // NOVO: Nome do usuário vindo da View
   order_items?: OrderItem[];
 };
 

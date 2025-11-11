@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Product, Category, UserProfile, Order, Review, Refund } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
 
 // --- Fetching Functions ---
@@ -50,23 +50,49 @@ const fetchReviews = async (): Promise<Review[]> => {
   return data as Review[];
 };
 
+const fetchOrderItems = async (orderIds: string[]): Promise<OrderItem[]> => {
+    if (orderIds.length === 0) return [];
+    
+    const { data, error } = await supabase
+        .from('order_items')
+        .select('*')
+        .in('order_id', orderIds);
+        
+    if (error) {
+        console.error("Supabase Error (Order Items):", error.message);
+        throw new Error(error.message);
+    }
+    return data as OrderItem[];
+};
+
+
 const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Order[]> => {
-  // Se o usuário não estiver logado, retorna vazio.
   if (!userId) return [];
   
-  // Agora que orders.user_id referencia users_profiles.auth_uid, o JOIN deve funcionar.
+  // Consulta a View orders_with_profiles
   let query = supabase
-    .from('orders')
-    .select('*, users_profiles!orders_user_id_fkey(full_name), order_items(*)') // Usando a nova FK explícita
+    .from('orders_with_profiles') // Usando a View
+    .select('*')
     .order('created_at', { ascending: false });
 
-  const { data, error } = await query;
+  const { data: ordersData, error: ordersError } = await query;
 
-  if (error) {
-    console.error("Supabase Error (Orders):", error.message);
-    throw new Error(error.message);
+  if (ordersError) {
+    console.error("Supabase Error (Orders):", ordersError.message);
+    throw new Error(ordersError.message);
   }
-  return data as Order[];
+  
+  const orders = ordersData as Order[];
+  
+  // Busca os itens de pedido separadamente
+  const orderIds = orders.map(o => o.id);
+  const items = await fetchOrderItems(orderIds);
+  
+  // Mapeia os itens de volta para os pedidos
+  return orders.map(order => ({
+      ...order,
+      order_items: items.filter(item => item.order_id === order.id)
+  }));
 };
 
 const fetchRefunds = async (userId: string | null, isAdmin: boolean): Promise<Refund[]> => {

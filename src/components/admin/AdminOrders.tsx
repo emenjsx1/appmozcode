@@ -94,7 +94,7 @@ const AdminOrders = () => {
                 {sortedOrders.map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className="font-medium">{order.id.substring(0, 8)}...</TableCell>
-                    <TableCell>{order.users_profiles?.full_name || 'N/A'}</TableCell>
+                    <TableCell>{order.user_full_name || 'N/A'}</TableCell> {/* USANDO user_full_name */}
                     <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
                     <TableCell className="text-right font-semibold">{formatMetical(order.total)}</TableCell>
                     <TableCell className="text-center">
