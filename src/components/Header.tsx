@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ShoppingCart, User, Search, Heart, ChevronDown, Menu, ListOrdered, LifeBuoy } from "lucide-react";
+import { ShoppingCart, User, Search, Heart, ChevronDown, Menu, ListOrdered, LifeBuoy, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -80,6 +80,19 @@ const Header = () => {
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>{currentUser.full_name}</DropdownMenuLabel>
             <DropdownMenuSeparator />
+            
+            {/* Botão de Acesso Rápido ao Admin */}
+            {isAdmin && (
+              <>
+                <DropdownMenuItem asChild className="font-semibold text-primary">
+                  <Link to="/admin/dashboard" className="flex items-center">
+                    <LayoutDashboard className="mr-2 h-4 w-4" /> Painel Admin
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            
             <DropdownMenuItem asChild>
               <Link to="/profile">Perfil</Link>
             </DropdownMenuItem>

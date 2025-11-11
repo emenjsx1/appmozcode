@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, Routes, Route, useLocation } from 'react-router-dom';
+import { Link, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import AdminOverview from '@/components/admin/AdminOverview';
@@ -20,12 +20,19 @@ import ThemeToggle from '@/components/ThemeToggle';
 
 const AdminDashboard = () => {
   const { logout } = useMarketplace();
+  const navigate = useNavigate(); // Adicionado
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
 
   const toggleCollapse = () => {
     setIsCollapsed(!isCollapsed);
+  };
+  
+  // Função de logout que redireciona
+  const handleLogout = async () => {
+    await logout();
+    navigate('/'); // Redireciona para a home após o logout
   };
   
   // Function to close mobile menu after navigation
@@ -107,7 +114,7 @@ const AdminDashboard = () => {
             <Link to="/">
               <Button variant="outline" size="sm" className="rounded-2xl">Voltar ao Site</Button>
             </Link>
-            <Button onClick={logout} variant="destructive" size="sm" className="rounded-2xl">
+            <Button onClick={handleLogout} variant="destructive" size="sm" className="rounded-2xl">
               <LogOut className="h-4 w-4 mr-2" /> Sair
             </Button>
           </div>
