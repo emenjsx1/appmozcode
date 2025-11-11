@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
@@ -7,20 +7,20 @@ import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatMetical } from '@/lib/formatters';
-import { Phone, Mail, ArrowRight, CheckCircle, Loader2, XCircle } from 'lucide-react';
+import { Phone, Mail, ArrowRight, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
-import { processPaymentApi, sendToUtmify, sendPushNotifications, getWhatsAppLink, trackFacebookPurchase, getUtmParameters } from '@/utils/paymentApi';
+import { processPaymentApi, sendToUtmify, sendPushNotifications, trackFacebookPurchase, getUtmParameters } from '@/utils/paymentApi';
 import { cn } from '@/lib/utils';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { supabase } from '@/integrations/supabase/client';
+import { Order } from '@/types/data';
 
-// --- Constantes do Produto e Order Bump (Simulação) ---
-const ORDER_BUMP_PRICE = 97; // Preço do Order Bump em MZN
-const ORDER_BUMP_NAME = "Acesso VIP à Comunidade";
 const PAYMENT_TIMEOUT_SECONDS = 180;
 
 const CheckoutPage = () => {
-  const { cart, currentUser, checkout, updateUserProfile } = useMarketplace();
+  const { cart, currentUser, checkout, updateUserProfile, products } = useMarketplace();
   const navigate = useNavigate();
   
   const [contactInfo, setContactInfo] = useState({
@@ -28,23 +28,20 @@ const CheckoutPage = () => {
     email: currentUser?.email || '',
     phone: currentUser?.phone || '',
   });
-  const [paymentRef, setPaymentRef] = useState(''); 
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'mpesa' | 'emola'>('mpesa');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isBumpSelected, setIsBumpSelected] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<'idle' | 'processing' | 'success' | 'failure'>('idle');
   const [timer, setTimer] = useState(PAYMENT_TIMEOUT_SECONDS);
+  const [isErrorModalOpen, setIsErrorModalOpen] = useState(false);
+  const [lastError, setLastError] = useState('');
 
   const utmData = useMemo(() => getUtmParameters(), []);
 
-  const subtotal = useMemo(() => 
+  const total = useMemo(() => 
     cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0), 
     [cart]
   );
   
-  const bumpTotal = isBumpSelected ? ORDER_BUMP_PRICE : 0;
-  const total = subtotal + bumpTotal; 
-
   // --- Efeitos e Validações Iniciais ---
   useEffect(() => {
     if (!currentUser) {
@@ -66,7 +63,8 @@ const CheckoutPage = () => {
       }, 1000);
     } else if (timer === 0 && paymentStatus === 'processing') {
       setPaymentStatus('failure');
-      toast.error("Tempo limite de pagamento excedido. Tente novamente.");
+      setLastError("Tempo limite de pagamento excedido. Tente novamente.");
+      setIsErrorModalOpen(true);
     }
     return () => {
       if (interval) clearInterval(interval);
@@ -79,62 +77,68 @@ const CheckoutPage = () => {
   };
   
   const validatePhone = (phone: string) => {
-    // Validação: 9 dígitos, começando com 84, 85, 86 ou 87
     return /^(84|85|86|87)\d{7}$/.test(phone);
   };
+  
+  // Função para obter o link de download do primeiro produto no carrinho
+  const getDownloadLink = useCallback(() => {
+    const firstCartItem = cart[0];
+    if (!firstCartItem) return null;
+    
+    // Busca o produto completo na lista de produtos (que já está carregada no contexto)
+    const productDetails = products.find(p => p.id === firstCartItem.id);
+    return productDetails?.file_url || null;
+  }, [cart, products]);
 
-  const handleFinalizePurchase = async (e: React.FormEvent) => {
+
+  const handleFinalizePurchase = useCallback(async (e: React.FormEvent) => {
     if (e && 'preventDefault' in e) {
         e.preventDefault();
     }
     
     if (!currentUser || cart.length === 0) return;
     
-    const phone = contactInfo.phone.replace(/\s/g, ''); // Remove espaços
+    const phone = contactInfo.phone.replace(/\s/g, '');
     
     if (!validatePhone(phone)) {
         toast.error("Por favor, insira um número de telefone válido (9 dígitos, prefixos 84, 85, 86 ou 87).");
         return;
     }
-    
-    // O campo paymentRef (ID da Transação) não é mais necessário para o C2B, 
-    // mas o mantemos para o fluxo de checkout do Supabase.
-    // if (!paymentRef) {
-    //     toast.error("Por favor, insira o ID da Transação ou Comprovativo.");
-    //     return;
-    // }
 
     setIsProcessing(true);
     setPaymentStatus('processing');
     setTimer(PAYMENT_TIMEOUT_SECONDS);
     
-    const orderId = Date.now().toString(); // ID de referência único para a transação
+    const orderId = Date.now().toString();
     const productName = cart.map(item => item.title).join(', ');
 
     try {
         // 1. Envia status WAITING_PAYMENT para Utmify
         await sendToUtmify("waiting_payment", orderId, { ...contactInfo, phone }, total, utmData, productName);
 
-        // 2. Tenta processar o pagamento via API externa (AGORA É UMA CHAMADA REAL)
+        // 2. Tenta processar o pagamento via API externa
         const paymentResult = await processPaymentApi(selectedPaymentMethod, total, phone, orderId);
 
         if (!paymentResult.success) {
             setPaymentStatus('failure');
-            toast.error("Falha no pagamento: " + paymentResult.message);
+            setLastError(paymentResult.message);
+            setIsErrorModalOpen(true);
             await sendToUtmify("failed", orderId, { ...contactInfo, phone }, total, utmData, productName);
             return;
         }
         
-        // 3. Se a API externa retornar sucesso (aguardando PIN), consideramos APROVADO para o fluxo de entrega
+        // 3. Se a API externa retornar status 200 (paymentResult.success === true):
         
-        // 3a. Atualiza o perfil do usuário (nome e telefone)
+        // 3a. Obtém o link de download
+        const downloadLink = getDownloadLink();
+        
+        // 3b. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
 
-        // 3b. Inicia o processo de checkout (cria a ordem no DB)
-        // Usamos o orderId como payment_ref para rastreamento
-        await checkout(selectedPaymentMethod, orderId); 
+        // 3c. Cria a ordem no DB com status 'Completed' e link de download
+        await checkout(selectedPaymentMethod, orderId, 'Completed' as Order['status'], downloadLink || undefined); 
         
-        // 3c. Envia notificações e rastreamento
+        // 3d. Envia notificações e rastreamento
         await sendPushNotifications({ ...contactInfo, phone }, total, selectedPaymentMethod);
         trackFacebookPurchase(total, selectedPaymentMethod, productName);
         await sendToUtmify("paid", orderId, { ...contactInfo, phone }, total, utmData, productName);
@@ -142,24 +146,24 @@ const CheckoutPage = () => {
         // 4. Redireciona para o histórico de compras
         setPaymentStatus('success');
         toast.success("Pagamento Aprovado! ✅", {
-            description: "Seu pedido foi criado. Verifique o histórico de compras para detalhes de entrega.",
+            description: "Seu pedido foi concluído e está disponível no histórico de compras.",
             duration: 5000
         });
         
         setTimeout(() => {
-            navigate('/profile/orders'); // Redireciona para o histórico de compras
-        }, 5000);
+            navigate('/profile/orders');
+        }, 500); // Redirecionamento rápido
 
     } catch (error) {
         setPaymentStatus('failure');
-        toast.error("Erro fatal ao finalizar a compra.", {
-            description: (error as Error).message,
-        });
+        const errorMessage = (error as Error).message;
+        setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
+        setIsErrorModalOpen(true);
         await sendToUtmify("failed", orderId, { ...contactInfo, phone }, total, utmData, productName);
     } finally {
         setIsProcessing(false);
     }
-  };
+  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, getDownloadLink]);
 
   if (!currentUser || cart.length === 0) {
     return null; 
@@ -189,10 +193,36 @@ const CheckoutPage = () => {
         </Card>
     </div>
   );
+  
+  // Componente Modal de Erro Interativo
+  const ErrorRetryModal = () => (
+    <AlertDialog open={isErrorModalOpen} onOpenChange={setIsErrorModalOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="text-destructive">Falha no Pagamento</AlertDialogTitle>
+          <AlertDialogDescription>
+            Ocorreu um erro ao processar seu pagamento. Detalhes: {lastError}
+            <br /><br />
+            Deseja tentar novamente com os mesmos dados?
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => navigate('/cart')}>Voltar ao Carrinho</AlertDialogCancel>
+          <AlertDialogAction onClick={() => {
+            setIsErrorModalOpen(false);
+            handleFinalizePurchase(new Event('submit')); // Re-executa a compra
+          }}>
+            Tentar Novamente
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 
   return (
     <div className="space-y-8 pb-20 lg:pb-0">
       <ProcessingModal />
+      <ErrorRetryModal />
       
       <h1 className="text-4xl font-bold">Finalizar Compra</h1>
       
@@ -251,26 +281,6 @@ const CheckoutPage = () => {
                 </Label>
               </RadioGroup>
               
-              {/* Order Bump Opcional */}
-              <div 
-                className={cn(
-                    "flex items-start space-x-3 p-4 rounded-lg border-2 cursor-pointer transition-all",
-                    isBumpSelected ? "border-primary bg-primary/10" : "border-dashed border-muted hover:bg-muted/50"
-                )}
-                onClick={() => setIsBumpSelected(!isBumpSelected)}
-              >
-                <input 
-                    type="checkbox" 
-                    checked={isBumpSelected} 
-                    onChange={() => setIsBumpSelected(!isBumpSelected)}
-                    className="mt-1 h-5 w-5 text-primary focus:ring-primary border-gray-300 rounded"
-                />
-                <div className="flex-grow">
-                    <p className="font-bold text-base text-primary">Adicionar {ORDER_BUMP_NAME} (+{formatMetical(ORDER_BUMP_PRICE)})</p>
-                    <p className="text-sm text-muted-foreground">Acesso a conteúdos exclusivos e materiais bônus.</p>
-                </div>
-              </div>
-
               {/* Botão de Pagamento Desktop */}
               <Button 
                 type="submit" 
@@ -297,17 +307,10 @@ const CheckoutPage = () => {
               </div>
             ))}
             
-            {isBumpSelected && (
-                <div className="flex justify-between text-sm text-primary font-semibold">
-                    <span>{ORDER_BUMP_NAME}:</span>
-                    <span>{formatMetical(ORDER_BUMP_PRICE)}</span>
-                </div>
-            )}
-            
             <Separator />
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span className="font-medium">{formatMetical(subtotal)}</span>
+              <span className="font-medium">{formatMetical(total)}</span>
             </div>
             <div className="flex justify-between">
               <span>Frete (Digital):</span>

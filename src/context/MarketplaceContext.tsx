@@ -26,7 +26,7 @@ interface MarketplaceContextType {
   addToCart: (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
-  checkout: (paymentMethod: string, paymentRef: string) => Promise<void>;
+  checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string) => Promise<void>;
   toggleFavorite: (productId: string) => void;
   updateUserProfile: (updatedFields: Partial<UserProfile>) => Promise<void>;
   favorites: string[];
@@ -210,12 +210,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     );
   };
 
-  const checkout = async (paymentMethod: string, paymentRef: string) => {
+  const checkout = async (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string) => {
     if (!currentUser || cart.length === 0 || !authUid) return;
 
     const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
     
-    const loadingToastId = toast.loading(`Processando pagamento via ${paymentMethod}...`);
+    const loadingToastId = toast.loading(`Criando pedido...`);
 
     try {
       // 1. Cria o Pedido (Order)
@@ -224,9 +224,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         .insert({
           user_id: authUid, // Usando auth_uid
           total,
-          status: "Pending",
+          status: status, // Status dinâmico
           payment_method: paymentMethod,
-          payment_ref: paymentRef, // Usando payment_ref
+          payment_ref: paymentRef, 
+          download_link: downloadLink || null, // Link de download
         })
         .select()
         .single();
@@ -255,9 +256,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       
       toast.dismiss(loadingToastId);
-      toast.success("Compra confirmada! ✅", {
-          description: "Seu pedido está pendente de confirmação de pagamento. Verifique seu histórico de compras.",
-      });
+      // Não exibe toast de sucesso aqui, pois o CheckoutPage fará isso.
 
     } catch (error) {
       toast.dismiss(loadingToastId);
