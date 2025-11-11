@@ -7,18 +7,21 @@ import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatMetical } from '@/lib/formatters';
-import { ShoppingCart, CheckCircle } from 'lucide-react';
+import { ShoppingCart, CheckCircle, Radio, Phone, Mail } from 'lucide-react';
 import { toast } from 'sonner';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const CheckoutPage = () => {
-  const { cart, currentUser, checkout } = useMarketplace();
+  const { cart, currentUser, checkout, updateUser } = useMarketplace();
   const navigate = useNavigate();
   
   const [contactInfo, setContactInfo] = useState({
     name: currentUser?.name || '',
     email: currentUser?.email || '',
-    phone: '',
+    phone: currentUser?.phone || '',
+    paymentNumber: currentUser?.paymentNumber || '',
   });
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('mpesa');
   const [isProcessing, setIsProcessing] = useState(false);
 
   const subtotal = useMemo(() => 
@@ -46,19 +49,24 @@ const CheckoutPage = () => {
   const handleFinalizePurchase = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || cart.length === 0) return;
+    if (!contactInfo.phone || !contactInfo.paymentNumber) {
+        toast.error("Por favor, preencha o telefone e o número de pagamento.");
+        return;
+    }
 
     setIsProcessing(true);
     
-    // Simulação de processamento de pagamento/pedido
+    // 1. Atualiza os dados do usuário no contexto (simulação de salvamento)
+    updateUser({ phone: contactInfo.phone, paymentNumber: contactInfo.paymentNumber });
+
+    // 2. Inicia o processo de checkout (que inclui a simulação de pagamento)
+    checkout(selectedPaymentMethod); 
+    
+    // Redireciona para o histórico de pedidos após a simulação de processamento
     setTimeout(() => {
-      checkout(); // Esta função já simula a criação do pedido e limpa o carrinho
       setIsProcessing(false);
       navigate('/profile/orders');
-      toast.success("Compra Finalizada!", {
-        description: "Seu pedido foi processado com sucesso. Verifique seu histórico de compras.",
-        icon: <CheckCircle className="h-4 w-4" />,
-      });
-    }, 2000);
+    }, 2500); // Tempo maior para permitir que o toast de sucesso do checkout apareça
   };
 
   if (!currentUser || cart.length === 0) {
@@ -88,25 +96,40 @@ const CheckoutPage = () => {
                   <p className="text-xs text-muted-foreground">A entrega dos produtos digitais será feita neste email.</p>
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="phone">Telefone (Opcional)</Label>
-                <Input id="phone" name="phone" type="tel" placeholder="+258 84 XXX XXXX" value={contactInfo.phone} onChange={handleInputChange} />
+              
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Telefone (Simulado)</Label>
+                  <Input id="phone" name="phone" type="tel" placeholder="84 XXX XXXX" value={contactInfo.phone} onChange={handleInputChange} required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="paymentNumber">Número de Pagamento (M-Pesa/e-Mola)</Label>
+                  <Input id="paymentNumber" name="paymentNumber" type="tel" placeholder="84/82 XXX XXXX" value={contactInfo.paymentNumber} onChange={handleInputChange} required />
+                </div>
               </div>
               
               <Separator />
               
-              <h3 className="text-xl font-semibold">2. Método de Pagamento (Simulado)</h3>
-              <Card className="bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-700">
-                <CardContent className="p-4 flex items-center space-x-3">
-                  <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
-                  <p className="font-medium text-green-800 dark:text-green-200">
-                    Pagamento Simulado: A compra será concluída imediatamente.
-                  </p>
-                </CardContent>
-              </Card>
+              <h3 className="text-xl font-semibold">2. Método de Pagamento</h3>
+              <RadioGroup 
+                value={selectedPaymentMethod} 
+                onValueChange={setSelectedPaymentMethod} 
+                className="grid grid-cols-2 gap-4"
+              >
+                <Label htmlFor="mpesa" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary cursor-pointer">
+                  <RadioGroupItem value="mpesa" id="mpesa" className="sr-only" />
+                  <Phone className="mb-3 h-6 w-6 text-red-600" />
+                  <span className="block text-sm font-medium">M-Pesa</span>
+                </Label>
+                <Label htmlFor="emola" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary cursor-pointer">
+                  <RadioGroupItem value="emola" id="emola" className="sr-only" />
+                  <Mail className="mb-3 h-6 w-6 text-yellow-600" />
+                  <span className="block text-sm font-medium">e-Mola</span>
+                </Label>
+              </RadioGroup>
 
               <Button type="submit" className="w-full" size="lg" disabled={isProcessing}>
-                {isProcessing ? "Processando Compra..." : `Confirmar Compra - ${formatMetical(total)}`}
+                {isProcessing ? "Processando Pagamento..." : `Pagar com ${selectedPaymentMethod.toUpperCase()} - ${formatMetical(total)}`}
               </Button>
             </form>
           </CardContent>

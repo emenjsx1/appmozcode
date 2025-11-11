@@ -1,22 +1,56 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink } from 'lucide-react';
+import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
 import { Button } from '@/components/ui/button';
 import { formatMetical } from '@/lib/formatters';
 import { toast } from 'sonner';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 // Sub-componentes do Perfil
 
 const ProfileOverview = () => {
-  const { currentUser, orders, favorites } = useMarketplace();
+  const { currentUser, orders, favorites, updateUser } = useMarketplace();
   if (!currentUser) return null;
 
+  const [formData, setFormData] = useState({
+    name: currentUser.name,
+    phone: currentUser.phone || '',
+    paymentNumber: currentUser.paymentNumber || '',
+  });
+  const [isEditing, setIsEditing] = useState(false);
+  const [profileImage, setProfileImage] = useState(currentUser.profileImageUrl || '');
+
   const userOrders = orders.filter(o => o.userId === currentUser.id);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+  
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProfileImage(reader.result as string);
+        updateUser({ profileImageUrl: reader.result as string });
+        toast.success("Imagem de perfil atualizada!");
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSave = () => {
+    updateUser(formData);
+    setIsEditing(false);
+  };
 
   return (
     <div className="space-y-6">
@@ -25,12 +59,63 @@ const ProfileOverview = () => {
           <CardTitle>Informações do Perfil</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p><strong>Nome:</strong> {currentUser.name}</p>
-          <p><strong>E-mail:</strong> {currentUser.email}</p>
-          <p><strong>Função:</strong> {currentUser.role === 'admin' ? 'Administrador' : 'Cliente'}</p>
-          <p className="text-sm text-muted-foreground">
-            *Esta é uma área simulada. Edição de perfil e senha não estão implementadas.
-          </p>
+          
+          {/* Imagem de Perfil */}
+          <div className="flex items-center space-x-4">
+            <Avatar className="h-20 w-20">
+              <AvatarImage src={profileImage} alt={currentUser.name} />
+              <AvatarFallback>{currentUser.name.charAt(0)}</AvatarFallback>
+            </Avatar>
+            <div className="relative">
+              <Button variant="outline" size="sm" onClick={() => document.getElementById('profileImageUpload')?.click()}>
+                <Camera className="h-4 w-4 mr-2" /> Alterar Imagem
+              </Button>
+              <Input 
+                id="profileImageUpload" 
+                type="file" 
+                accept="image/*" 
+                onChange={handleImageUpload} 
+                className="hidden"
+              />
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Nome</Label>
+                <Input id="name" name="name" value={formData.name} onChange={handleChange} disabled={!isEditing} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">E-mail</Label>
+                <Input id="email" value={currentUser.email} disabled />
+              </div>
+            </div>
+            
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="phone">Telefone</Label>
+                <Input id="phone" name="phone" value={formData.phone} onChange={handleChange} disabled={!isEditing} placeholder="84 XXX XXXX" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="paymentNumber">Nº de Pagamento (M-Pesa/e-Mola)</Label>
+                <Input id="paymentNumber" name="paymentNumber" value={formData.paymentNumber} onChange={handleChange} disabled={!isEditing} placeholder="84/82 XXX XXXX" />
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4">
+            {isEditing ? (
+              <div className="flex space-x-2">
+                <Button onClick={handleSave}>Salvar Alterações</Button>
+                <Button variant="outline" onClick={() => setIsEditing(false)}>Cancelar</Button>
+              </div>
+            ) : (
+              <Button onClick={() => setIsEditing(true)} variant="secondary">Editar Perfil</Button>
+            )}
+          </div>
         </CardContent>
       </Card>
       
@@ -129,7 +214,11 @@ const OrderHistory = () => {
                       <span className="text-muted-foreground">
                         {item.quantity}x {item.name}
                       </span>
-                      <AccessButton itemName={item.name} />
+                      {order.status === "Completed" ? (
+                        <AccessButton itemName={item.name} />
+                      ) : (
+                        <Button variant="outline" size="sm" disabled>Pendente</Button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -178,7 +267,7 @@ const ProfileSettings = () => (
       <p className="text-muted-foreground">
         Aqui você poderia editar informações pessoais, alterar senha e gerenciar preferências de notificação.
       </p>
-      <Button variant="outline" disabled>Editar Perfil (Simulado)</Button>
+      <Button variant="outline" disabled>Alterar Senha (Simulado)</Button>
       <Button variant="destructive" disabled>Deletar Conta (Simulado)</Button>
     </CardContent>
   </Card>
@@ -193,7 +282,9 @@ const ProfileSupport = () => (
       <p className="text-muted-foreground">
         Precisa de ajuda com um pedido ou produto? Entre em contato.
       </p>
-      <Button disabled>Abrir Chat de Suporte (Simulado)</Button>
+      <Link to="/support">
+        <Button>Abrir Central de Suporte</Button>
+      </Link>
       <Separator />
       <h4 className="font-semibold">FAQ Rápido</h4>
       <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">

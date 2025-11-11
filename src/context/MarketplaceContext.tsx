@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
-import { PRODUCTS, CATEGORIES, USERS, ORDERS, REVIEWS, Product, Category, User, Order, Review } from "@/data/mockData";
+import { PRODUCTS, CATEGORIES, USERS, ORDERS, REVIEWS, REFUNDS, Product, Category, User, Order, Review, Refund } from "@/data/mockData";
 import { toast } from "sonner";
 
 // --- Tipos ---
@@ -11,6 +11,7 @@ interface MarketplaceContextType {
   users: User[];
   orders: Order[];
   reviews: Review[];
+  refunds: Refund[]; // Adicionado
   cart: CartItem[];
   currentUser: User | null;
   login: (email: string) => void;
@@ -18,8 +19,9 @@ interface MarketplaceContextType {
   addToCart: (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
-  checkout: () => void;
+  checkout: (paymentMethod: string) => void; // Atualizado para incluir método de pagamento
   toggleFavorite: (productId: string) => void;
+  updateUser: (updatedFields: Partial<User>) => void; // Adicionado
   favorites: string[];
   isAdmin: boolean;
 }
@@ -35,6 +37,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [users, setUsers] = useState<User[]>(USERS);
   const [orders, setOrders] = useState<Order[]>(ORDERS);
   const [reviews, setReviews] = useState<Review[]>(REVIEWS);
+  const [refunds, setRefunds] = useState<Refund[]>(REFUNDS); // Novo estado
   const [cart, setCart] = useState<CartItem[]>(() => {
     const savedCart = localStorage.getItem(STORAGE_KEY_CART);
     return savedCart ? JSON.parse(savedCart) : [];
@@ -75,6 +78,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         name: email.split("@")[0],
         role: "user",
         isActive: true,
+        phone: "",
+        paymentNumber: "",
+        profileImageUrl: "https://i.pravatar.cc/150?img=3",
       };
       setUsers([...users, newUser]);
       setCurrentUser(newUser);
@@ -85,6 +91,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const logout = () => {
     setCurrentUser(null);
     toast.info("Você saiu da sua conta.");
+  };
+  
+  const updateUser = (updatedFields: Partial<User>) => {
+    if (currentUser) {
+      const updatedUser = { ...currentUser, ...updatedFields };
+      setCurrentUser(updatedUser);
+      setUsers(prevUsers => prevUsers.map(u => u.id === currentUser.id ? updatedUser : u));
+      toast.success("Perfil atualizado com sucesso!");
+    }
   };
 
   const addToCart = (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => {
@@ -116,7 +131,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     );
   };
 
-  const checkout = () => {
+  const checkout = (paymentMethod: string) => {
     if (!currentUser) {
       toast.error("Você precisa estar logado para finalizar a compra.");
       return;
@@ -140,12 +155,22 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         price: item.planPrice || item.price,
         quantity: item.quantity,
       })),
-      status: "Completed",
+      status: "Pending", // Começa como Pendente para simular processamento
     };
 
     setOrders(prevOrders => [newOrder, ...prevOrders]);
     setCart([]);
-    toast.success("Compra realizada com sucesso! (Simulação)");
+    
+    // Simulação de processamento de pagamento
+    toast.loading(`Processando pagamento via ${paymentMethod}...`, { id: 'checkout-loading' });
+    
+    setTimeout(() => {
+        setOrders(prevOrders => prevOrders.map(o => o.id === newOrder.id ? { ...o, status: "Completed" } : o));
+        toast.dismiss('checkout-loading');
+        toast.success("Compra confirmada! ✅", {
+            description: "Seu pedido foi processado com sucesso. Verifique seu histórico de compras.",
+        });
+    }, 2000);
   };
   
   const toggleFavorite = (productId: string) => {
@@ -168,6 +193,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         users,
         orders,
         reviews,
+        refunds,
         cart,
         currentUser,
         login,
@@ -177,6 +203,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         updateCartQuantity,
         checkout,
         toggleFavorite,
+        updateUser,
         favorites,
         isAdmin,
       }}

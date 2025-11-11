@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { DollarSign, Users, Package, ShoppingCart } from 'lucide-react';
+import { DollarSign, Users, Package, ShoppingCart, RefreshCw, TrendingUp } from 'lucide-react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Separator } from '@/components/ui/separator';
 import { formatMetical } from '@/lib/formatters';
@@ -11,16 +11,17 @@ interface StatCardProps {
   value: string | number;
   icon: React.ElementType;
   description: string;
+  colorClass: string;
 }
 
-const StatCard: React.FC<StatCardProps> = ({ title, value, icon: Icon, description }) => (
-  <Card className="bg-sidebar-accent text-sidebar-foreground hover:scale-[1.02] transition-transform duration-200 shadow-lg border-sidebar-border">
+const StatCard: React.FC<StatCardProps> = ({ title, value, icon: Icon, description, colorClass }) => (
+  <Card className="hover:scale-[1.02] transition-transform duration-200 shadow-md">
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-      <CardTitle className="text-sm font-medium">{title}</CardTitle>
-      <Icon className="h-4 w-4 text-sidebar-primary" />
+      <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+      <Icon className={cn("h-4 w-4", colorClass)} />
     </CardHeader>
     <CardContent>
-      <div className="text-2xl font-bold text-sidebar-primary">{value}</div>
+      <div className="text-2xl font-bold text-foreground">{value}</div>
       <p className="text-xs text-muted-foreground mt-1">{description}</p>
     </CardContent>
   </Card>
@@ -28,25 +29,26 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon: Icon, descripti
 
 
 const AdminOverview = () => {
-  const { users, products, orders } = useMarketplace();
+  const { users, products, orders, refunds } = useMarketplace();
 
-  const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
-  const totalSales = orders.length;
-  const activeProducts = products.length;
+  const completedOrders = orders.filter(o => o.status === 'Completed');
+  const totalRevenue = completedOrders.reduce((sum, order) => sum + order.total, 0);
+  const activeProducts = products.filter(p => p.status === 'Active').length;
   const totalUsers = users.length;
+  const pendingRefunds = refunds.filter(r => r.status === 'Pending').length;
   
-  const recentOrders = orders.slice(0, 5); // Últimas 5 vendas
+  const recentOrders = [...orders].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
   const stats = [
-    { title: "Faturamento Simulado", value: formatMetical(totalRevenue), icon: DollarSign, description: "Baseado em pedidos concluídos." },
-    { title: "Total de Vendas", value: totalSales, icon: ShoppingCart, description: "Número total de pedidos." },
-    { title: "Produtos Ativos", value: activeProducts, icon: Package, description: "Itens disponíveis no marketplace." },
-    { title: "Usuários Registrados", value: totalUsers, icon: Users, description: "Total de contas criadas." },
+    { title: "Faturamento Total", value: formatMetical(totalRevenue), icon: DollarSign, description: "Receita total de vendas concluídas.", colorClass: "text-green-500" },
+    { title: "Produtos Ativos", value: activeProducts, icon: Package, description: "Itens disponíveis no marketplace.", colorClass: "text-blue-500" },
+    { title: "Usuários Registrados", value: totalUsers, icon: Users, description: "Total de contas criadas.", colorClass: "text-purple-500" },
+    { title: "Reembolsos Pendentes", value: pendingRefunds, icon: RefreshCw, description: "Solicitações aguardando aprovação.", colorClass: "text-red-500" },
   ];
 
   return (
     <div className="space-y-8">
-      <h2 className="text-3xl font-bold text-sidebar-foreground">Visão Geral do Marketplace</h2>
+      <h2 className="text-3xl font-bold text-foreground">Painel Principal</h2>
       
       {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -57,20 +59,20 @@ const AdminOverview = () => {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Vendas Recentes */}
-        <Card className="bg-sidebar-accent text-sidebar-foreground border-sidebar-border">
+        <Card>
           <CardHeader>
-            <CardTitle>Vendas Recentes (Simuladas)</CardTitle>
+            <CardTitle>Vendas Recentes ({recentOrders.length})</CardTitle>
           </CardHeader>
           <CardContent>
             {recentOrders.length > 0 ? (
               <div className="space-y-3">
                 {recentOrders.map(order => (
-                  <div key={order.id} className="flex justify-between items-center border-b border-sidebar-border pb-2 last:border-b-0 last:pb-0">
+                  <div key={order.id} className="flex justify-between items-center border-b pb-2 last:border-b-0 last:pb-0">
                     <div>
                       <p className="font-medium text-sm">{order.userName}</p>
                       <p className="text-xs text-muted-foreground">{order.date}</p>
                     </div>
-                    <span className="font-bold text-sidebar-primary">{formatMetical(order.total)}</span>
+                    <span className="font-bold text-primary">{formatMetical(order.total)}</span>
                   </div>
                 ))}
               </div>
@@ -80,8 +82,8 @@ const AdminOverview = () => {
           </CardContent>
         </Card>
         
-        {/* Produtos Mais Vendidos */}
-        <Card className="bg-sidebar-accent text-sidebar-foreground border-sidebar-border">
+        {/* Produtos Mais Vendidos (Simulado) */}
+        <Card>
           <CardHeader>
             <CardTitle>Produtos Mais Vendidos</CardTitle>
           </CardHeader>

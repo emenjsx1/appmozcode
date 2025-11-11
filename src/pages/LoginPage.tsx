@@ -14,9 +14,9 @@ const LoginPage = () => {
   React.useEffect(() => {
     if (currentUser) {
       if (currentUser.role === "admin") {
-        navigate("/admin/dashboard");
+        navigate("/admin/dashboard", { replace: true });
       } else {
-        navigate("/");
+        navigate("/", { replace: true });
       }
     }
   }, [currentUser, navigate]);

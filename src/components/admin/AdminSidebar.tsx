@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap } from 'lucide-react';
+import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -13,13 +13,12 @@ interface AdminSidebarProps {
 
 const navItems = [
   { name: 'Visão Geral', path: '/admin/dashboard', icon: LayoutDashboard },
-  { name: 'Pedidos', path: '/admin/orders', icon: ShoppingBag },
+  { name: 'Pedidos e Vendas', path: '/admin/orders', icon: ShoppingBag },
   { name: 'Produtos', path: '/admin/products', icon: Package },
   { name: 'Usuários', path: '/admin/users', icon: Users },
   { name: 'Reviews', path: '/admin/reviews', icon: ListChecks },
+  { name: 'Faturamento/Reembolsos', path: '/admin/refunds', icon: DollarSign }, // Novo item
   { name: 'Relatórios', path: '/admin/reports', icon: BarChart3 },
-  { name: 'Vendedores', path: '/admin/vendors', icon: DollarSign },
-  { name: 'Afiliados', path: '/admin/affiliates', icon: Zap },
   { name: 'Configurações', path: '/admin/settings', icon: Settings },
 ];
 
@@ -36,7 +35,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ isCollapsed, toggleCollapse
   return (
     <div 
       className={cn(
-        "flex flex-col h-screen transition-all duration-300 ease-in-out bg-sidebar text-sidebar-foreground border-r border-sidebar-border fixed lg:relative z-50",
+        "flex flex-col h-screen transition-all duration-300 ease-in-out bg-sidebar-background text-sidebar-foreground border-r border-sidebar-border fixed lg:relative z-50 shadow-xl",
         isCollapsed ? "w-16" : "w-64",
         // Mobile: Hidden by default, shown via Sheet/Drawer logic in AdminDashboard
         "hidden lg:flex" 

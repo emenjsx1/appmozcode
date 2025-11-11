@@ -20,6 +20,7 @@ export type Product = {
   rating: number;
   reviewsCount: number;
   isFeatured: boolean;
+  status: "Active" | "Inactive"; // Novo campo
   plans?: { name: string; price: number }[];
 };
 
@@ -40,6 +41,9 @@ export type User = {
   name: string;
   role: "user" | "admin";
   isActive: boolean;
+  phone?: string; // Novo campo
+  paymentNumber?: string; // Novo campo
+  profileImageUrl?: string; // Novo campo
 };
 
 export type Order = {
@@ -50,6 +54,16 @@ export type Order = {
   total: number;
   items: { productId: string; name: string; price: number; quantity: number }[];
   status: "Completed" | "Pending" | "Cancelled";
+};
+
+export type Refund = {
+  id: string;
+  orderId: string;
+  userId: string;
+  amount: number;
+  reason: string;
+  status: "Pending" | "Approved" | "Rejected";
+  date: string;
 };
 
 // --- Dados Simulados ---
@@ -73,6 +87,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.8,
     reviewsCount: 120,
     isFeatured: true,
+    status: "Active",
     plans: [
       { name: "1 Mês", price: 950.00 },
       { name: "3 Meses", price: 2700.00 },
@@ -89,6 +104,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.9,
     reviewsCount: 85,
     isFeatured: true,
+    status: "Active",
   },
   {
     id: "p3",
@@ -101,6 +117,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.5,
     reviewsCount: 50,
     isFeatured: false,
+    status: "Active",
   },
   {
     id: "p4",
@@ -113,6 +130,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.7,
     reviewsCount: 30,
     isFeatured: true,
+    status: "Active",
   },
   {
     id: "p5",
@@ -125,12 +143,13 @@ export const PRODUCTS: Product[] = [
     rating: 4.6,
     reviewsCount: 60,
     isFeatured: false,
+    status: "Active",
   },
 ];
 
 export const USERS: User[] = [
-  { id: "u1", email: "user@mozzcodes.com", name: "Cliente Teste", role: "user", isActive: true },
-  { id: "u2", email: "admin@mozzcodes.com", name: "Admin MozCodes", role: "admin", isActive: true },
+  { id: "u1", email: "user@mozzcodes.com", name: "Cliente Teste", role: "user", isActive: true, phone: "841234567", paymentNumber: "841234567", profileImageUrl: "https://i.pravatar.cc/150?img=1" },
+  { id: "u2", email: "admin@mozzcodes.com", name: "Admin MozCodes", role: "admin", isActive: true, phone: "829876543", paymentNumber: "829876543", profileImageUrl: "https://i.pravatar.cc/150?img=2" },
 ];
 
 export const REVIEWS: Review[] = [
@@ -165,5 +184,35 @@ export const ORDERS: Order[] = [
     total: 950.00,
     items: [{ productId: "p1", name: "Netflix Premium (1 Mês)", price: 950.00, quantity: 1 }],
     status: "Completed",
+  },
+  {
+    id: "o2",
+    userId: "u1",
+    userName: "Cliente Teste",
+    date: "2024-03-10",
+    total: 1500.00,
+    items: [{ productId: "p4", name: "Midjourney Credits (1000)", price: 1500.00, quantity: 1 }],
+    status: "Completed",
+  },
+  {
+    id: "o3",
+    userId: "u2",
+    userName: "Admin MozCodes",
+    date: "2024-04-05",
+    total: 3000.00,
+    items: [{ productId: "p3", name: "Gift Card Steam 3000 MT", price: 3000.00, quantity: 1 }],
+    status: "Pending",
+  },
+];
+
+export const REFUNDS: Refund[] = [
+  {
+    id: "rfd1",
+    orderId: "o3",
+    userId: "u2",
+    amount: 3000.00,
+    reason: "Compra duplicada por engano.",
+    status: "Pending",
+    date: "2024-04-06",
   },
 ];

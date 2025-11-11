@@ -8,8 +8,7 @@ import AdminUsers from '@/components/admin/AdminUsers';
 import AdminReviews from '@/components/admin/AdminReviews';
 import AdminReports from '@/components/admin/AdminReports';
 import AdminOrders from '@/components/admin/AdminOrders';
-import AdminVendors from '@/components/admin/AdminVendors';
-import AdminAffiliates from '@/components/admin/AdminAffiliates';
+import AdminRefunds from '@/components/admin/AdminRefunds'; // Novo Import
 import AdminSettings from '@/components/admin/AdminSettings';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import { Button } from '@/components/ui/button';
@@ -40,7 +39,7 @@ const AdminDashboard = () => {
       case 'dashboard':
         return 'Visão Geral';
       case 'orders':
-        return 'Gerenciamento de Pedidos';
+        return 'Pedidos e Vendas';
       case 'products':
         return 'Gerenciamento de Produtos';
       case 'users':
@@ -49,10 +48,8 @@ const AdminDashboard = () => {
         return 'Moderação de Reviews';
       case 'reports':
         return 'Relatórios e Estatísticas';
-      case 'vendors':
-        return 'Gerenciamento de Vendedores';
-      case 'affiliates':
-        return 'Gerenciamento de Afiliados';
+      case 'refunds':
+        return 'Faturamento e Reembolsos';
       case 'settings':
         return 'Configurações do Sistema';
       default:
@@ -79,7 +76,7 @@ const AdminDashboard = () => {
                   <Menu className="h-6 w-6" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-0 bg-sidebar border-r-sidebar-border">
+              <SheetContent side="left" className="w-64 p-0 bg-sidebar-background border-r-sidebar-border">
                 {/* Reutiliza a sidebar, mas forçada a ser expandida no mobile */}
                 <AdminSidebar isCollapsed={false} toggleCollapse={() => setIsMobileMenuOpen(false)} />
               </SheetContent>
@@ -108,9 +105,8 @@ const AdminDashboard = () => {
             <Route path="/products" element={<AdminProducts />} />
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
+            <Route path="/refunds" element={<AdminRefunds />} /> {/* Nova Rota */}
             <Route path="/reports" element={<AdminReports />} />
-            <Route path="/vendors" element={<AdminVendors />} />
-            <Route path="/affiliates" element={<AdminAffiliates />} />
             <Route path="/settings" element={<AdminSettings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
