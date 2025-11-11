@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import ProductCard from '@/components/ProductCard';
 import AddReviewForm from '@/components/AddReviewForm';
 import { formatMetical } from '@/lib/formatters';
+import ReviewSummary from '@/components/ReviewSummary';
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -37,6 +38,13 @@ const ProductPage = () => {
     }
     return product?.price || 0;
   }, [product, selectedPlan]);
+  
+  const averageRating = useMemo(() => {
+    if (productReviews.length === 0) return 0;
+    const total = productReviews.reduce((sum, r) => sum + r.rating, 0);
+    return total / productReviews.length;
+  }, [productReviews]);
+
 
   // Produtos Relacionados (mesma categoria, excluindo o produto atual)
   const relatedProducts = useMemo(() => {
@@ -80,11 +88,11 @@ const ProductPage = () => {
                 {[...Array(5)].map((_, i) => (
                   <Star
                     key={i}
-                    className={cn("h-5 w-5", i < Math.round(product.rating) ? "fill-yellow-400 text-yellow-400" : "text-gray-300")}
+                    className={cn("h-5 w-5", i < Math.round(averageRating) ? "fill-yellow-400 text-yellow-400" : "text-gray-300")}
                   />
                 ))}
               </div>
-              <span className="text-sm text-muted-foreground">({product.reviewsCount} avaliações)</span>
+              <span className="text-sm text-muted-foreground">({productReviews.length} avaliações)</span>
             </div>
             <p className="text-2xl font-extrabold text-primary mb-4">{formatMetical(currentPrice)}</p>
             <p className="text-muted-foreground">{product.description}</p>
@@ -155,6 +163,9 @@ const ProductPage = () => {
       {/* Reviews e Comentários */}
       <section>
         <h3 className="text-2xl font-bold mb-4">Avaliações de Clientes ({productReviews.length})</h3>
+        
+        <ReviewSummary reviews={productReviews} averageRating={averageRating} />
+        
         <AddReviewForm productId={product.id} />
         <div className="space-y-4 mt-6">
           {productReviews.length > 0 ? (

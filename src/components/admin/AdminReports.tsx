@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import BarChartCard from './BarChartCard';
+import PieChartCard from './PieChartCard';
 import { Button } from '@/components/ui/button';
 import { Download } from 'lucide-react';
 import { toast } from 'sonner';
@@ -53,6 +54,17 @@ const AdminReports = () => {
     ];
   }, [users]);
   
+  // 3. Relatório de Usuários por Função (Admin vs User)
+  const userRoleData = useMemo(() => {
+    const adminCount = users.filter(u => u.role === 'admin').length;
+    const userCount = users.filter(u => u.role === 'user').length;
+    
+    return [
+      { name: "Administradores", value: adminCount, color: 'hsl(var(--primary))' },
+      { name: "Clientes", value: userCount, color: 'hsl(var(--secondary))' },
+    ];
+  }, [users]);
+  
   const handleExport = (reportName: string) => {
     toast.success(`Relatório "${reportName}" exportado com sucesso! (Simulação)`);
   };
@@ -66,7 +78,7 @@ const AdminReports = () => {
         </Button>
       </div>
       
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
         {/* Gráfico de Vendas por Categoria */}
         <BarChartCard 
           title="Receita por Categoria (Simulado)"
@@ -81,6 +93,12 @@ const AdminReports = () => {
           data={userStatusData.map(d => ({ name: d.name, Contagem: d.value }))}
           dataKey="Contagem"
           barColor="hsl(var(--secondary))"
+        />
+        
+        {/* Gráfico de Função de Usuários (NOVO) */}
+        <PieChartCard
+          title="Usuários por Função"
+          data={userRoleData}
         />
       </div>
 
