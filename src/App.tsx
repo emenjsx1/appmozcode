@@ -60,7 +60,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <MarketplaceProvider>
-          <BrowserRouter>
+          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <AppContent />
           </BrowserRouter>
         </MarketplaceProvider>
