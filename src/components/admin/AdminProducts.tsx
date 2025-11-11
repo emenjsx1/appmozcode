@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, Edit, Trash2, Star } from 'lucide-react';
@@ -7,12 +7,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
+import ProductEditForm from './ProductEditForm';
+import { Product } from '@/data/mockData';
 
 const AdminProducts = () => {
-  const { products } = useMarketplace();
+  const { products, categories } = useMarketplace();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
-  const handleEdit = (productId: string) => {
-    toast.info(`Simulação: Abrir formulário de edição para o produto ${productId}`);
+  const handleEdit = (product: Product) => {
+    setSelectedProduct(product);
+    setIsModalOpen(true);
   };
 
   const handleRemove = (productId: string) => {
@@ -68,7 +73,7 @@ const AdminProducts = () => {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end space-x-2">
-                        <Button variant="outline" size="icon" onClick={() => handleEdit(product.id)}>
+                        <Button variant="outline" size="icon" onClick={() => handleEdit(product)}>
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button variant="destructive" size="icon" onClick={() => handleRemove(product.id)}>
@@ -83,6 +88,15 @@ const AdminProducts = () => {
           </div>
         </CardContent>
       </Card>
+      
+      {selectedProduct && (
+        <ProductEditForm
+          product={selectedProduct}
+          categories={categories}
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

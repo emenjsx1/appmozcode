@@ -2,12 +2,13 @@ import React from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { User, ShoppingBag, Settings, Heart, HelpCircle } from 'lucide-react';
+import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
 import { Button } from '@/components/ui/button';
 import { formatMetical } from '@/lib/formatters';
+import { toast } from 'sonner';
 
 // Sub-componentes do Perfil
 
@@ -59,6 +60,38 @@ const ProfileOverview = () => {
   );
 };
 
+const AccessButton: React.FC<{ itemName: string }> = ({ itemName }) => {
+  const handleAccess = () => {
+    if (itemName.includes("Gift Card") || itemName.includes("Credits")) {
+      toast.info(`Simulação: Chave/Código para "${itemName}" copiado para a área de transferência!`);
+    } else if (itemName.includes("Netflix") || itemName.includes("Disney")) {
+      toast.info(`Simulação: Detalhes de acesso para "${itemName}" enviados para ${useMarketplace().currentUser?.email}.`);
+    } else {
+      toast.info(`Simulação: Download do arquivo para "${itemName}" iniciado.`);
+    }
+  };
+
+  const getIcon = () => {
+    if (itemName.includes("Gift Card") || itemName.includes("Credits")) return <Key className="h-4 w-4 mr-2" />;
+    if (itemName.includes("Netflix") || itemName.includes("Disney")) return <ExternalLink className="h-4 w-4 mr-2" />;
+    return <Download className="h-4 w-4 mr-2" />;
+  };
+
+  const getLabel = () => {
+    if (itemName.includes("Gift Card") || itemName.includes("Credits")) return "Ver Chave/Código";
+    if (itemName.includes("Netflix") || itemName.includes("Disney")) return "Acessar Conta";
+    return "Fazer Download";
+  };
+
+  return (
+    <Button variant="secondary" size="sm" onClick={handleAccess}>
+      {getIcon()}
+      {getLabel()}
+    </Button>
+  );
+};
+
+
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
   
@@ -73,9 +106,9 @@ const OrderHistory = () => {
         {userOrders.length === 0 ? (
           <p className="text-muted-foreground">Você ainda não fez nenhuma compra.</p>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-6">
             {userOrders.map(order => (
-              <div key={order.id} className="border p-4 rounded-lg">
+              <div key={order.id} className="border p-4 rounded-lg shadow-sm">
                 <div className="flex justify-between items-center mb-2">
                   <span className="font-semibold">Pedido #{order.id}</span>
                   <span className={cn("px-2 py-1 text-xs font-medium rounded-full", 
@@ -86,10 +119,17 @@ const OrderHistory = () => {
                 </div>
                 <p className="text-sm text-muted-foreground">Data: {order.date}</p>
                 <p className="text-xl font-bold mt-1">Total: {formatMetical(order.total)}</p>
-                <ul className="text-sm mt-2 space-y-1">
+                
+                <Separator className="my-3" />
+
+                <h4 className="font-medium mb-2">Itens Comprados:</h4>
+                <ul className="text-sm space-y-2">
                   {order.items.map((item, index) => (
-                    <li key={index} className="text-muted-foreground">
-                      {item.quantity}x {item.name} ({formatMetical(item.price)})
+                    <li key={index} className="flex justify-between items-center">
+                      <span className="text-muted-foreground">
+                        {item.quantity}x {item.name}
+                      </span>
+                      <AccessButton itemName={item.name} />
                     </li>
                   ))}
                 </ul>

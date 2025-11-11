@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, Routes, Route, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, Settings, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Package, Users, ListChecks, Settings, BarChart3, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import AdminOverview from '@/components/admin/AdminOverview';
@@ -10,7 +10,7 @@ import AdminReviews from '@/components/admin/AdminReviews';
 import AdminReports from '@/components/admin/AdminReports';
 import { Button } from '@/components/ui/button';
 import { useMarketplace } from '@/context/MarketplaceContext';
-import NotFound from '@/pages/NotFound'; // Importando NotFound
+import NotFound from '@/pages/NotFound';
 
 const AdminSidebar = () => {
   const location = useLocation();
@@ -22,9 +22,17 @@ const AdminSidebar = () => {
     { name: 'Relatórios', path: '/admin/reports', icon: BarChart3 },
   ];
 
+  // Determina se o item está ativo, tratando /admin e /admin/dashboard como o mesmo
+  const isActive = (path: string) => {
+    if (path === '/admin/dashboard' && location.pathname === '/admin') return true;
+    return location.pathname.startsWith(path);
+  };
+
   return (
     <div className="flex flex-col space-y-2 p-4 border-r h-full bg-sidebar">
-      <h2 className="text-xl font-bold text-sidebar-foreground mb-4">Admin MozCodes</h2>
+      <Link to="/" className="text-xl font-bold text-sidebar-foreground mb-4 hover:text-sidebar-primary transition-colors">
+        MOZCODES
+      </Link>
       <Separator className="bg-sidebar-border" />
       <nav className="flex flex-col space-y-1 pt-4">
         {navItems.map((item) => (
@@ -33,9 +41,7 @@ const AdminSidebar = () => {
             to={item.path}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground transition-all hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              location.pathname.startsWith(item.path) && item.path !== '/admin/' && location.pathname !== '/admin'
-                ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
-                : location.pathname === '/admin' && item.path === '/admin/dashboard'
+              isActive(item.path)
                 ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
                 : ""
             )}
@@ -45,11 +51,6 @@ const AdminSidebar = () => {
           </Link>
         ))}
       </nav>
-      <div className="mt-auto pt-8">
-        <Link to="/">
-          <Button variant="outline" className="w-full">Voltar ao Site</Button>
-        </Link>
-      </div>
     </div>
   );
 };
@@ -62,8 +63,15 @@ const AdminDashboard = () => {
       <AdminSidebar />
       <div className="flex flex-col">
         <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b bg-background px-6 justify-between">
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
-          <Button onClick={logout} variant="destructive" size="sm">Sair Admin</Button>
+          <h1 className="text-2xl font-semibold">Painel de Administração</h1>
+          <div className="flex items-center space-x-4">
+            <Link to="/">
+              <Button variant="outline" size="sm">Voltar ao Site</Button>
+            </Link>
+            <Button onClick={logout} variant="destructive" size="sm">
+              <LogOut className="h-4 w-4 mr-2" /> Sair Admin
+            </Button>
+          </div>
         </header>
         <main className="flex-1 p-6 overflow-auto">
           <Routes>
