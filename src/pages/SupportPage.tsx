@@ -52,6 +52,9 @@ const VirtualAssistant = () => {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
+        // Tenta ler o corpo da resposta mesmo em caso de erro HTTP
+        const errorBody = await response.text();
+        console.error(`Webhook retornou status ${response.status}. Corpo da resposta:`, errorBody);
         throw new Error(`Webhook retornou status ${response.status}`);
       }
 
