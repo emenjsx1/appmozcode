@@ -139,7 +139,8 @@ const CheckoutPage = () => {
         await checkout(selectedPaymentMethod, orderId, 'Completed' as Order['status'], downloadLink || undefined); 
         
         // 3d. Envia notificações e rastreamento
-        await sendPushNotifications({ ...contactInfo, phone }, total, selectedPaymentMethod);
+        // CORRIGIDO: Passando productName em vez de selectedPaymentMethod
+        await sendPushNotifications({ ...contactInfo, phone }, total, productName); 
         trackFacebookPurchase(total, selectedPaymentMethod, productName);
         await sendToUtmify("paid", orderId, { ...contactInfo, phone }, total, utmData, productName);
         
@@ -163,7 +164,7 @@ const CheckoutPage = () => {
     } finally {
         setIsProcessing(false);
     }
-  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, getDownloadLink]);
+  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, getDownloadLink, products]);
 
   if (!currentUser || cart.length === 0) {
     return null; 

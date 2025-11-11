@@ -40,7 +40,7 @@ const AddReviewForm: React.FC<AddReviewFormProps> = ({ productId }) => {
         .from('reviews')
         .insert({
           product_id: productId,
-          user_id: currentUser.auth_uid,
+          user_id: currentUser.auth_uid as string, // Garantindo que o tipo seja string (UUID)
           rating: rating,
           comment: comment.trim(),
           status: 'Pending', // Novo status padrão
@@ -56,6 +56,7 @@ const AddReviewForm: React.FC<AddReviewFormProps> = ({ productId }) => {
       queryClient.invalidateQueries({ queryKey: ['reviews'] });
 
     } catch (error) {
+      console.error("Review submission error:", error);
       toast.error("Erro ao enviar review: " + (error as Error).message);
     } finally {
       setIsSubmitting(false);

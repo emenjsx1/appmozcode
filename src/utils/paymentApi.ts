@@ -159,8 +159,10 @@ export async function sendToUtmify(
 // 3. Integração Pushcut 
 // =============================
 
-export async function sendPushNotifications(customer: CustomerData, total: number, method: string) {
-    const text = `${customer.nome} pagou ${total.toFixed(2)} MZN via ${method.toUpperCase()}.`;
+// Função atualizada para receber productName em vez de method
+export async function sendPushNotifications(customer: CustomerData, total: number, productName: string) {
+    // Texto atualizado para incluir nome, valor e serviço (productName), removendo o método de pagamento.
+    const text = `${customer.nome} comprou ${productName} no valor de ${total.toFixed(2)} MZN.`;
     const title = 'Nova Venda Aprovada';
     
     const payload = { text, title };
