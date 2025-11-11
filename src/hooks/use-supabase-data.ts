@@ -11,7 +11,10 @@ const fetchCategories = async (): Promise<Category[]> => {
     .select('*')
     .order('name', { ascending: true });
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Supabase Error (Categories):", error.message);
+    throw new Error(error.message);
+  }
   
   // Map icon_name to actual React component
   return data.map(cat => ({
@@ -27,7 +30,10 @@ const fetchProducts = async (): Promise<Product[]> => {
     .eq('status', 'Active')
     .order('created_at', { ascending: false });
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Supabase Error (Products):", error.message);
+    throw new Error(error.message);
+  }
   return data as Product[];
 };
 
@@ -37,7 +43,10 @@ const fetchReviews = async (): Promise<Review[]> => {
     .select('*, users_profiles(full_name)') // Join with users_profiles to get user name
     .order('created_at', { ascending: false });
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Supabase Error (Reviews):", error.message);
+    throw new Error(error.message);
+  }
   return data as Review[];
 };
 
@@ -55,7 +64,10 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
 
   const { data, error } = await query;
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Supabase Error (Orders):", error.message);
+    throw new Error(error.message);
+  }
   return data as Order[];
 };
 
@@ -69,7 +81,10 @@ const fetchRefunds = async (userId: string | null, isAdmin: boolean): Promise<Re
 
   const { data, error } = await query;
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Supabase Error (Refunds):", error.message);
+    throw new Error(error.message);
+  }
   return data.map(r => ({
     ...r,
     user_id: r.orders?.user_id || 'unknown', // Extract user_id from joined order
@@ -84,8 +99,29 @@ const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
     .select('*')
     .order('created_at', { ascending: false });
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Supabase Error (All Users):", error.message);
+    throw new Error(error.message);
+  }
   return data as UserProfile[];
+};
+
+
+export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
+  const { data: profileData, error: profileError } = await supabase
+    .from('users_profiles')
+    .select('*')
+    .eq('auth_uid', auth_uid)
+    .single();
+
+  if (profileError && profileError.code !== 'PGRST116') { // Ignore 'No rows found'
+    console.error("Supabase Error (Single User Profile):", profileError.message);
+    throw new Error(profileError.message);
+  }
+  
+  if (!profileData) return null;
+
+  return profileData as UserProfile;
 };
 
 
@@ -140,20 +176,4 @@ export const useAllUsers = (isAdmin: boolean) => {
     enabled: isAdmin,
     staleTime: 1000 * 60 * 5,
   });
-};
-
-export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
-  const { data: profileData, error: profileError } = await supabase
-    .from('users_profiles')
-    .select('*')
-    .eq('auth_uid', auth_uid)
-    .single();
-
-  if (profileError && profileError.code !== 'PGRST116') { // Ignore 'No rows found'
-    throw new Error(profileError.message);
-  }
-  
-  if (!profileData) return null;
-
-  return profileData as UserProfile;
 };
