@@ -54,12 +54,10 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
   // Se o usuário não estiver logado, retorna vazio.
   if (!userId) return [];
   
-  // Se for admin, o RLS deve permitir ver todos.
-  // Se for usuário normal, o RLS filtra automaticamente pelo auth.uid() = user_id.
-  
+  // Agora que orders.user_id referencia users_profiles.auth_uid, o JOIN deve funcionar.
   let query = supabase
     .from('orders')
-    .select('*, users_profiles(full_name), order_items(*)')
+    .select('*, users_profiles!orders_user_id_fkey(full_name), order_items(*)') // Usando a nova FK explícita
     .order('created_at', { ascending: false });
 
   const { data, error } = await query;
