@@ -30,13 +30,13 @@ const AdminProducts = () => {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h2 className="text-3xl font-bold text-sidebar-foreground">Gerenciamento de Produtos</h2>
+        <h2 className="text-3xl font-bold text-foreground">Gerenciamento de Produtos</h2>
         <Button onClick={() => toast.info("Simulação: Abrir formulário de Adicionar Produto")} className="rounded-2xl">
           <PlusCircle className="mr-2 h-4 w-4" /> Adicionar Produto
         </Button>
       </div>
       
-      <Card className="bg-sidebar-accent text-sidebar-foreground border-sidebar-border">
+      <Card className="bg-card text-foreground border-border">
         <CardHeader>
           <CardTitle>Lista de Produtos ({products.length})</CardTitle>
         </CardHeader>
@@ -44,7 +44,7 @@ const AdminProducts = () => {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-sidebar-accent">
+                <TableRow className="hover:bg-accent">
                   <TableHead className="w-[80px]">Imagem</TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Categoria</TableHead>
@@ -55,7 +55,7 @@ const AdminProducts = () => {
               </TableHeader>
               <TableBody>
                 {products.map((product) => (
-                  <TableRow key={product.id} className="hover:bg-sidebar">
+                  <TableRow key={product.id} className="hover:bg-accent/50">
                     <TableCell>
                       <img src={product.imageUrl} alt={product.name} className="w-10 h-10 object-cover rounded" />
                     </TableCell>

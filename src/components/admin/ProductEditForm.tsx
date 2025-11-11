@@ -87,9 +87,9 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] bg-sidebar-accent text-sidebar-foreground border-sidebar-border">
+      <DialogContent className="sm:max-w-[600px] bg-card text-foreground border-border">
         <DialogHeader>
-          <DialogTitle className="text-sidebar-foreground">Editar Produto: {product.name}</DialogTitle>
+          <DialogTitle className="text-foreground">Editar Produto: {product.name}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-4">
           
@@ -97,7 +97,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
           <div className="space-y-2">
             <Label>Imagem do Produto</Label>
             <div className="flex items-center space-x-4">
-              <div className="w-24 h-24 border border-sidebar-border rounded-lg flex items-center justify-center overflow-hidden bg-sidebar">
+              <div className="w-24 h-24 border border-border rounded-lg flex items-center justify-center overflow-hidden bg-muted">
                 {imagePreview ? (
                   <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
                 ) : (
@@ -110,7 +110,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
                   type="file" 
                   accept="image/*" 
                   onChange={handleImageUpload} 
-                  className="file:text-sidebar-primary file:bg-sidebar-accent file:border-sidebar-border"
+                  className="file:text-primary file:bg-accent file:border-border"
                 />
                 <p className="text-xs text-muted-foreground mt-1">Upload com preview antes de salvar.</p>
               </div>
@@ -119,21 +119,21 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
           
           <div className="space-y-2">
             <Label htmlFor="name">Nome do Produto</Label>
-            <Input id="name" name="name" value={formData.name} onChange={handleChange} required className="bg-sidebar" />
+            <Input id="name" name="name" value={formData.name} onChange={handleChange} required className="bg-input" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="description">Descrição Curta</Label>
-            <Textarea id="description" name="description" value={formData.description} onChange={handleChange} required rows={2} className="bg-sidebar" />
+            <Textarea id="description" name="description" value={formData.description} onChange={handleChange} required rows={2} className="bg-input" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="longDescription">Descrição Detalhada</Label>
-            <Textarea id="longDescription" name="longDescription" value={formData.longDescription} onChange={handleChange} required rows={4} className="bg-sidebar" />
+            <Textarea id="longDescription" name="longDescription" value={formData.longDescription} onChange={handleChange} required rows={4} className="bg-input" />
           </div>
           
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="price">Preço (MT)</Label>
-              <Input id="price" name="price" type="number" step="0.01" value={formData.price} onChange={handleChange} required className="bg-sidebar" />
+              <Input id="price" name="price" type="number" step="0.01" value={formData.price} onChange={handleChange} required className="bg-input" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="categorySlug">Categoria</Label>
@@ -141,10 +141,10 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
                 value={formData.categorySlug} 
                 onValueChange={(value) => handleSelectChange('categorySlug', value)}
               >
-                <SelectTrigger className="bg-sidebar">
+                <SelectTrigger className="bg-input">
                   <SelectValue placeholder="Selecione a Categoria" />
                 </SelectTrigger>
-                <SelectContent className="bg-sidebar-accent">
+                <SelectContent className="bg-card">
                   {categories.map(cat => (
                     <SelectItem key={cat.slug} value={cat.slug}>{cat.name}</SelectItem>
                   ))}
@@ -160,10 +160,10 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
                 value={formData.type} 
                 onValueChange={(value) => handleSelectChange('type', value)}
               >
-                <SelectTrigger className="bg-sidebar">
+                <SelectTrigger className="bg-input">
                   <SelectValue placeholder="Selecione o Tipo" />
                 </SelectTrigger>
-                <SelectContent className="bg-sidebar-accent">
+                <SelectContent className="bg-card">
                   {PRODUCT_TYPES.map(type => (
                     <SelectItem key={type} value={type}>{type}</SelectItem>
                   ))}
@@ -172,7 +172,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
             </div>
             <div className="space-y-2">
               <Label htmlFor="deliveryUrl">Link de Entrega (URL)</Label>
-              <Input id="deliveryUrl" name="deliveryUrl" value={formData.deliveryUrl} onChange={handleChange} required className="bg-sidebar" />
+              <Input id="deliveryUrl" name="deliveryUrl" value={formData.deliveryUrl} onChange={handleChange} required className="bg-input" />
             </div>
           </div>
 
@@ -181,7 +181,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
               id="isFeatured"
               checked={formData.isFeatured}
               onCheckedChange={(checked) => handleCheckboxChange('isFeatured', checked as boolean)}
-              className="border-sidebar-border data-[state=checked]:bg-sidebar-primary data-[state=checked]:text-sidebar-primary-foreground"
+              className="border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
             />
             <Label htmlFor="isFeatured">Produto em Destaque</Label>
           </div>
