@@ -94,7 +94,7 @@ const ProductPage = () => {
               </div>
               <span className="text-sm text-muted-foreground">({productReviews.length} avaliações)</span>
             </div>
-            <p className="text-2xl font-extrabold text-primary mb-4">{formatMetical(currentPrice)}</p>
+            <p className="text-xl md:text-2xl font-extrabold text-primary mb-4">{formatMetical(currentPrice)}</p> {/* Ajustado para text-xl no mobile */}
             <p className="text-muted-foreground">{product.description}</p>
           </div>
         </div>

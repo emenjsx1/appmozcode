@@ -55,7 +55,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem] hidden sm:block">{product.description}</p>
       </CardContent>
       <CardFooter className="flex flex-col items-start p-3 pt-0 space-y-2 sm:p-4 sm:pt-0">
-        <span className="text-xl font-extrabold text-primary md:text-2xl"> {/* Reduzindo para text-xl no mobile, mantendo md:text-2xl no desktop */}
+        <span className="text-lg font-extrabold text-primary md:text-2xl"> {/* Alterado de text-xl para text-lg */}
           {formatMetical(product.price)}
         </span>
         <Button 

@@ -91,7 +91,7 @@ const CartPage = () => {
               </div>
 
               <div className="text-right min-w-[100px] mt-4 sm:mt-0 flex flex-col items-end">
-                <p className="font-bold text-xl">{formatMetical(item.quantity * (item.planPrice || item.price))}</p>
+                <p className="font-bold text-lg sm:text-xl">{formatMetical(item.quantity * (item.planPrice || item.price))}</p> {/* Ajustado para text-lg no mobile */}
                 <Button
                   variant="ghost"
                   size="sm"
