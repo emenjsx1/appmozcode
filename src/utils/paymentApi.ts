@@ -1,18 +1,17 @@
 import { toast } from "sonner";
 
 // =================================================================
-// ⚠️ AVISO DE SEGURANÇA: ESTAS FUNÇÕES SÃO MOCKADAS/SIMULADAS.
-// Para uso real, você deve substituir a lógica de simulação (setTimeout)
-// pela chamada real à API e configurar as variáveis de ambiente.
-// NUNCA armazene tokens de acesso diretamente no código fonte.
+// ⚠️ AVISO DE SEGURANÇA: ESTAS FUNÇÕES USAM VARIÁVEIS DE AMBIENTE.
+// Certifique-se de configurar:
+// VITE_MPESA_ACCESS_TOKEN, VITE_MPESA_CLIENT_ID, VITE_WALLET_ID_MPESA, VITE_WALLET_ID_EMOLA, VITE_UTMIFY_API_TOKEN
 // =================================================================
 
-// Variáveis de ambiente simuladas (DEVE SER CONFIGURADO PELO USUÁRIO)
-const ACCESS_TOKEN = "SEU_ACCESS_TOKEN_AQUI"; // Ex: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...
-const CLIENT_ID = "SEU_CLIENT_ID_AQUI"; // Ex: 9f903862-a780-440d-8ed5-b8d8090b180e
-const WALLET_ID_MPESA = "993607"; // ID da carteira M-Pesa
-const WALLET_ID_EMOLA = "993606"; // ID da carteira e-Mola
-const UTMIFY_API_TOKEN = "SEU_UTMIFY_API_TOKEN_AQUI"; // Ex: fpTt4bfdEyFqx4etWWYIKYadVUHGMIlHqcsZ
+// Variáveis de Ambiente (Acessadas via import.meta.env)
+const ACCESS_TOKEN = import.meta.env.VITE_MPESA_ACCESS_TOKEN || "SEU_ACCESS_TOKEN_AQUI";
+const CLIENT_ID = import.meta.env.VITE_MPESA_CLIENT_ID || "SEU_CLIENT_ID_AQUI";
+const WALLET_ID_MPESA = import.meta.env.VITE_WALLET_ID_MPESA || "993607";
+const WALLET_ID_EMOLA = import.meta.env.VITE_WALLET_ID_EMOLA || "993606";
+const UTMIFY_API_TOKEN = import.meta.env.VITE_UTMIFY_API_TOKEN || "SEU_UTMIFY_API_TOKEN_AQUI";
 const PUSH_CUT_URL_1 = "https://api.pushcut.io/QsggCCih4K4SGeZy3F37z/notifications/MinhaNotifica%C3%A7%C3%A3o";
 const PUSH_CUT_URL_2 = "https://api.pushcut.io/FGIMnjsUNYIAlFJ_OGbP8/notifications/MinhaNotifica%C3%A7%C3%A3o";
 const WHATSAPP_NUMBER = "258824342006"; // Número de suporte para WhatsApp
@@ -32,7 +31,7 @@ interface UtmifyData {
 }
 
 // =============================
-// 1. Integração M-Pesa / e-Mola (MOCKADA)
+// 1. Integração M-Pesa / e-Mola (Lógica de Chamada Real)
 // =============================
 
 export const processPaymentApi = async (
@@ -42,52 +41,49 @@ export const processPaymentApi = async (
     reference: string
 ): Promise<{ success: boolean; message: string }> => {
     
+    if (ACCESS_TOKEN === "SEU_ACCESS_TOKEN_AQUI" || CLIENT_ID === "SEU_CLIENT_ID_AQUI") {
+        toast.error("Erro de Configuração: Tokens de pagamento não definidos.");
+        throw new Error("Tokens de pagamento não configurados.");
+    }
+    
     const walletId = method === 'mpesa' ? WALLET_ID_MPESA : WALLET_ID_EMOLA;
     const endpoint = `https://mpesaemolatech.com/v1/c2b/${method}-payment/${walletId}`;
 
-    // --- SIMULAÇÃO DE CHAMADA API REAL ---
-    console.log(`[MOCK API] Enviando pagamento para ${method.toUpperCase()}...`);
+    console.log(`[API] Enviando pagamento para ${method.toUpperCase()} no endpoint: ${endpoint}`);
     
-    // Em um ambiente real, você faria:
-    /*
-    const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${ACCESS_TOKEN}`,
-            "Accept": "application/json",
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            client_id: CLIENT_ID,
-            amount: amount,
-            phone: phone,
-            reference: reference
-        })
-    });
+    try {
+        const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${ACCESS_TOKEN}`,
+                "Accept": "application/json",
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                client_id: CLIENT_ID,
+                amount: amount,
+                phone: phone,
+                reference: reference
+            })
+        });
 
-    if (response.status === 200) {
-        return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." };
-    } else {
-        const errorData = await response.json();
-        return { success: false, message: errorData.message || "Erro desconhecido na API de pagamento." };
+        const responseData = await response.json();
+
+        if (response.status === 200) {
+            // Sucesso na requisição, mas o pagamento ainda aguarda PIN
+            return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." };
+        } else {
+            // Erro na API (ex: telefone inválido, saldo insuficiente)
+            return { success: false, message: responseData.message || `Erro na API ${method.toUpperCase()}. Status: ${response.status}` };
+        }
+    } catch (error) {
+        console.error("Erro de rede/fetch:", error);
+        return { success: false, message: "Erro de conexão com o gateway de pagamento." };
     }
-    */
-
-    // Simulação de sucesso/falha após 3 segundos
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            // Simula sucesso na maioria das vezes
-            if (Math.random() > 0.1) { 
-                resolve({ success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." });
-            } else {
-                resolve({ success: false, message: "Falha na comunicação com o gateway. Tente novamente." });
-            }
-        }, 3000);
-    });
 };
 
 // =============================
-// 2. Integração Utmify (MOCKADA)
+// 2. Integração Utmify 
 // =============================
 
 export async function sendToUtmify(
@@ -150,7 +146,6 @@ export async function sendToUtmify(
     };
 
     try {
-        // --- SIMULAÇÃO DE CHAMADA API REAL ---
         const response = await fetch("https://api.utmify.com.br/api-credentials/orders", {
             method: "POST",
             headers: {
@@ -167,7 +162,7 @@ export async function sendToUtmify(
 }
 
 // =============================
-// 3. Integração Pushcut (MOCKADA)
+// 3. Integração Pushcut 
 // =============================
 
 export async function sendPushNotifications(customer: CustomerData, total: number, method: string) {
@@ -184,7 +179,6 @@ export async function sendPushNotifications(customer: CustomerData, total: numbe
             continue;
         }
         try {
-            // --- SIMULAÇÃO DE CHAMADA API REAL ---
             await fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -229,7 +223,7 @@ export const getUtmParameters = (): UtmifyData => {
         utm_source: urlParams.get("utm_source"),
         utm_medium: urlParams.get("utm_medium"),
         utm_campaign: urlParams.get("utm_campaign"),
-        utm_medium: urlParams.get("utm_medium"),
+        utm_term: urlParams.get("utm_term"),
         utm_content: urlParams.get("utm_content")
     };
 };

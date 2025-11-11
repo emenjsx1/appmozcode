@@ -115,7 +115,7 @@ const CheckoutPage = () => {
         // 1. Envia status WAITING_PAYMENT para Utmify
         await sendToUtmify("waiting_payment", orderId, { ...contactInfo, phone }, total, utmData, productName);
 
-        // 2. Tenta processar o pagamento via API externa (MOCKADO)
+        // 2. Tenta processar o pagamento via API externa (AGORA É UMA CHAMADA REAL)
         const paymentResult = await processPaymentApi(selectedPaymentMethod, total, phone, orderId);
 
         if (!paymentResult.success) {
@@ -125,7 +125,7 @@ const CheckoutPage = () => {
             return;
         }
         
-        // 3. Se a API externa retornar 200 (sucesso/aguardando PIN), consideramos APROVADO para o fluxo de entrega
+        // 3. Se a API externa retornar sucesso (aguardando PIN), consideramos APROVADO para o fluxo de entrega
         
         // 3a. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
@@ -139,17 +139,15 @@ const CheckoutPage = () => {
         trackFacebookPurchase(total, selectedPaymentMethod, productName);
         await sendToUtmify("paid", orderId, { ...contactInfo, phone }, total, utmData, productName);
         
-        // 4. Redireciona para o link do WhatsApp com a mensagem personalizada
-        const waLink = getWhatsAppLink({ ...contactInfo, phone }, selectedPaymentMethod, productName);
-        
+        // 4. Redireciona para o histórico de compras
         setPaymentStatus('success');
         toast.success("Pagamento Aprovado! ✅", {
-            description: "Você será redirecionado para o WhatsApp para receber seu produto.",
+            description: "Seu pedido foi criado. Verifique o histórico de compras para detalhes de entrega.",
             duration: 5000
         });
         
         setTimeout(() => {
-            window.location.href = waLink;
+            navigate('/profile/orders'); // Redireciona para o histórico de compras
         }, 5000);
 
     } catch (error) {
