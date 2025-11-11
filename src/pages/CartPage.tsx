@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,19 +10,20 @@ import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 
 const CartPage = () => {
-  const { cart, removeFromCart, updateCartQuantity, checkout, currentUser } = useMarketplace();
+  const { cart, removeFromCart, updateCartQuantity, currentUser } = useMarketplace();
+  const navigate = useNavigate();
 
   const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
   const shipping = 0.00; // Produtos digitais, frete zero
   const total = subtotal + shipping;
 
-  const handleCheckout = () => {
+  const handleProceedToCheckout = () => {
     if (!currentUser) {
       toast.error("Por favor, faça login para finalizar a compra.");
+      navigate('/login');
       return;
     }
-    // A função checkout já lida com a simulação de compra, atualização do histórico e feedback de sucesso (via toast)
-    checkout();
+    navigate('/checkout');
   };
 
   if (cart.length === 0) {
@@ -125,8 +126,8 @@ const CartPage = () => {
             </div>
           </CardContent>
           <CardFooter>
-            <Button onClick={handleCheckout} className="w-full" size="lg" disabled={!currentUser || cart.length === 0}>
-              {currentUser ? "Finalizar Compra (Simulado)" : "Faça Login para Finalizar"}
+            <Button onClick={handleProceedToCheckout} className="w-full" size="lg" disabled={cart.length === 0}>
+              {currentUser ? "Ir para o Checkout" : "Faça Login para Finalizar"}
             </Button>
           </CardFooter>
         </Card>

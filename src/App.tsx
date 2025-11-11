@@ -16,6 +16,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ContactPage from "./pages/ContactPage";
 import SupportPage from "./pages/SupportPage";
+import CheckoutPage from "./pages/CheckoutPage"; // Importando a nova página
 
 const queryClient = new QueryClient();
 
@@ -33,6 +34,7 @@ const App = () => (
             <Route path="/product/:id" element={<Layout><ProductPage /></Layout>} />
             <Route path="/category/:slug" element={<Layout><CategoryPage /></Layout>} />
             <Route path="/cart" element={<Layout><CartPage /></Layout>} />
+            <Route path="/checkout" element={<Layout><CheckoutPage /></Layout>} /> {/* Nova Rota */}
             <Route path="/contact" element={<Layout><ContactPage /></Layout>} />
             <Route path="/support" element={<Layout><SupportPage /></Layout>} />
             
