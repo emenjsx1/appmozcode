@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, Routes, Route, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, Settings, BarChart3, LogOut } from 'lucide-react';
+import { LayoutDashboard, Package, Users, ListChecks, Settings, BarChart3, LogOut, ShoppingBag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import AdminOverview from '@/components/admin/AdminOverview';
@@ -8,6 +8,7 @@ import AdminProducts from '@/components/admin/AdminProducts';
 import AdminUsers from '@/components/admin/AdminUsers';
 import AdminReviews from '@/components/admin/AdminReviews';
 import AdminReports from '@/components/admin/AdminReports';
+import AdminOrders from '@/components/admin/AdminOrders'; // Importando o novo componente
 import { Button } from '@/components/ui/button';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import NotFound from '@/pages/NotFound';
@@ -16,6 +17,7 @@ const AdminSidebar = () => {
   const location = useLocation();
   const navItems = [
     { name: 'Visão Geral', path: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Pedidos', path: '/admin/orders', icon: ShoppingBag }, // Novo item
     { name: 'Produtos', path: '/admin/products', icon: Package },
     { name: 'Usuários', path: '/admin/users', icon: Users },
     { name: 'Reviews', path: '/admin/reviews', icon: ListChecks },
@@ -77,6 +79,7 @@ const AdminDashboard = () => {
           <Routes>
             <Route path="/" element={<AdminOverview />} />
             <Route path="/dashboard" element={<AdminOverview />} />
+            <Route path="/orders" element={<AdminOrders />} /> {/* Nova Rota */}
             <Route path="/products" element={<AdminProducts />} />
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
