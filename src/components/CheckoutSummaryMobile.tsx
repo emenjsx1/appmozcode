@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 interface CheckoutSummaryMobileProps {
   total: number;
   isProcessing: boolean;
-  selectedPaymentMethod: string;
+  selectedPaymentMethod: 'mpesa' | 'emola';
   onSubmit: (e: React.FormEvent) => void;
 }
 
@@ -20,10 +20,10 @@ const CheckoutSummaryMobile: React.FC<CheckoutSummaryMobileProps> = ({ total, is
           <p className="text-2xl font-extrabold text-primary">{formatMetical(total)}</p>
         </div>
         <Button 
-          type="button" // Mudando para type="button" e usando onClick para chamar onSubmit, já que está fora do form
+          type="button" 
           size="lg" 
           className={cn(
-            "w-1/2 bg-destructive hover:bg-destructive/90", // Usando cor destrutiva (vermelho)
+            "w-1/2 bg-destructive hover:bg-destructive/90", 
             isProcessing && "opacity-70 cursor-not-allowed"
           )}
           disabled={isProcessing}
@@ -31,7 +31,7 @@ const CheckoutSummaryMobile: React.FC<CheckoutSummaryMobileProps> = ({ total, is
         >
           {isProcessing ? "Processando..." : (
             <>
-              Pagar <ArrowRight className="ml-2 h-4 w-4" />
+              Pagar ({selectedPaymentMethod.toUpperCase()}) <ArrowRight className="ml-2 h-4 w-4" />
             </>
           )}
         </Button>
