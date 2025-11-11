@@ -11,8 +11,10 @@ const CategoryPage = () => {
   const currentCategory = categories.find(c => c.slug === slug);
   
   const filteredProducts = useMemo(() => {
-    return products.filter(p => p.category_slug === slug);
-  }, [products, slug]);
+    if (!currentCategory) return [];
+    // Filtra produtos usando o category_id da categoria encontrada
+    return products.filter(p => p.category_id === currentCategory.id);
+  }, [products, currentCategory]);
 
   if (!currentCategory) {
     return <div className="text-center py-12">Categoria não encontrada.</div>;

@@ -20,7 +20,6 @@ export const PRODUCTS: Product[] = [
     price: 950.00,
     discount: 0,
     category_id: "c1", // Usando ID simulado
-    category_slug: "streaming", // Mantido para compatibilidade temporária
     thumbnail_url: "https://picsum.photos/seed/netflix/600/400",
     is_featured: true,
     status: "Active",
@@ -33,6 +32,7 @@ export const PRODUCTS: Product[] = [
       { name: "1 Mês", price: 950.00 },
       { name: "3 Meses", price: 2700.00 },
     ],
+    slug: 'netflix-premium-1-mes', // Adicionando slug para conformidade com o tipo Product
   },
 ];
 
@@ -41,6 +41,3 @@ export const USERS: UserProfile[] = [];
 export const ORDERS: Order[] = [];
 export const REVIEWS: Review[] = [];
 export const REFUNDS: Refund[] = [];
-
-// Removendo a reexportação redundante que causava o erro de exportação duplicada.
-// export { CATEGORIES, PRODUCTS, USERS, ORDERS, REVIEWS, REFUNDS };
