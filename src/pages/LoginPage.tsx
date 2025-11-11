@@ -1,26 +1,22 @@
 import React, { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { useMarketplace } from "@/context/MarketplaceContext";
 import { useNavigate } from "react-router-dom";
-import { loginWithEmail, signupWithEmail } from "@/utils/auth";
-import { toast } from "sonner";
+import LoginForm from "@/components/LoginForm";
+import SignupForm from "@/components/SignupForm";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { LogIn, UserPlus } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const LoginPage = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [isLogin, setIsLogin] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
-  
-  const { currentUser, loadingAuth, refetchAllData } = useMarketplace();
+  const [isLoginView, setIsLoginView] = useState(true);
+  const { currentUser, loadingAuth } = useMarketplace();
   const navigate = useNavigate();
 
+  // 1. Redirecionamento imediato se o usuário estiver logado
   React.useEffect(() => {
     if (currentUser) {
-      // Redirecionamento imediato após o login
       if (currentUser.role === "admin") {
         navigate("/admin/dashboard", { replace: true });
       } else {
@@ -29,98 +25,52 @@ const LoginPage = () => {
     }
   }, [currentUser, navigate]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    
-    try {
-      if (isLogin) {
-        await loginWithEmail(email, password);
-      } else {
-        if (!name) {
-          toast.error("Por favor, insira seu nome.");
-          setIsLoading(false);
-          return;
-        }
-        await signupWithEmail(email, password, name);
-      }
-      
-      // Força a revalidação dos dados do usuário no contexto após o sucesso da autenticação
-      // Isso garante que o currentUser seja atualizado rapidamente, acionando o useEffect.
-      refetchAllData(); 
-
-    } catch (error) {
-      // Error handled by auth.ts
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  if (loadingAuth || currentUser) {
-    // Evita que o formulário pisque enquanto o estado de autenticação está sendo resolvido
+  // 2. Exibir loader apenas se estiver carregando a autenticação inicial
+  if (loadingAuth) {
     return <div className="flex justify-center items-center min-h-[60vh]">Carregando...</div>;
   }
+  
+  // Se o usuário estiver logado, mas o useEffect ainda não redirecionou, não renderize o formulário.
+  if (currentUser) {
+    return null; 
+  }
+
+  const handleAuthSuccess = () => {
+    // Após o sucesso, o useEffect acima cuidará do redirecionamento.
+    // Não precisamos de lógica extra aqui, mas mantemos o onSuccess para clareza.
+  };
 
   return (
     <div className="flex justify-center items-center min-h-[60vh]">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl text-center">{isLogin ? "Acesse sua Conta" : "Crie sua Conta"}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {!isLogin && (
-              <div className="space-y-2">
-                <Label htmlFor="name">Nome Completo</Label>
-                <Input
-                  id="name"
-                  type="text"
-                  placeholder="Seu Nome"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="email">E-mail</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="seu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Senha</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="********"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (isLogin ? "Entrando..." : "Criando Conta...") : (isLogin ? "Entrar" : "Criar Conta")}
+      <div className="w-full max-w-md space-y-4">
+        
+        {/* Botões de Alternância (Login/Cadastro) */}
+        <Card>
+          <CardContent className="p-4 flex space-x-2">
+            <Button 
+              variant={isLoginView ? "default" : "outline"} 
+              className={cn("w-1/2", !isLoginView && "bg-secondary hover:bg-secondary/80")}
+              onClick={() => setIsLoginView(true)}
+            >
+              <LogIn className="h-4 w-4 mr-2" /> Login
             </Button>
-            <p className="text-sm text-center text-muted-foreground pt-2">
-              {isLogin ? "Não tem uma conta?" : "Já tem uma conta?"}{" "}
-              <Button 
-                type="button" 
-                variant="link" 
-                onClick={() => setIsLogin(!isLogin)}
-                className="p-0 h-auto"
-              >
-                {isLogin ? "Cadastre-se" : "Fazer Login"}
-              </Button>
-            </p>
-          </form>
-        </CardContent>
-      </Card>
+            <Button 
+              variant={!isLoginView ? "default" : "outline"} 
+              className={cn("w-1/2", isLoginView && "bg-secondary hover:bg-secondary/80")}
+              onClick={() => setIsLoginView(false)}
+            >
+              <UserPlus className="h-4 w-4 mr-2" /> Criar Conta
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Formulário Ativo */}
+        {isLoginView ? (
+          <LoginForm onSuccess={handleAuthSuccess} />
+        ) : (
+          <SignupForm onSuccess={handleAuthSuccess} />
+        )}
+      </div>
     </div>
   );
 };
