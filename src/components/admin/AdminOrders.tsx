@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, CheckCircle, XCircle, Clock, Download } from 'lucide-react';
+import { ArrowRight, CheckCircle, XCircle, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Order } from '@/types/data';
 import { supabase } from '@/integrations/supabase/client';
+import OrderDetailModal from './OrderDetailModal'; // Importado
 
 const getStatusBadge = (status: Order['status']) => {
   switch (status) {
@@ -27,6 +28,8 @@ const getStatusBadge = (status: Order['status']) => {
 
 const AdminOrders = () => {
   const { orders, refetchAllData } = useMarketplace();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   
   // Ordenar pedidos do mais recente para o mais antigo (usando created_at)
   const sortedOrders = [...orders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -69,6 +72,11 @@ const AdminOrders = () => {
     window.open(link, '_blank');
     toast.info("Download iniciado (Simulação).");
   };
+  
+  const handleViewDetails = (order: Order) => {
+    setSelectedOrder(order);
+    setIsModalOpen(true);
+  };
 
   return (
     <div className="space-y-6">
@@ -94,7 +102,7 @@ const AdminOrders = () => {
                 {sortedOrders.map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className="font-medium">{order.id.substring(0, 8)}...</TableCell>
-                    <TableCell>{order.user_full_name || 'N/A'}</TableCell> {/* USANDO user_full_name */}
+                    <TableCell>{order.user_full_name || 'N/A'}</TableCell>
                     <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
                     <TableCell className="text-right font-semibold">{formatMetical(order.total)}</TableCell>
                     <TableCell className="text-center">
@@ -129,7 +137,7 @@ const AdminOrders = () => {
                             <XCircle className="h-4 w-4 mr-1" /> Cancelar
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" onClick={() => toast.info(`Simulação: Ver detalhes do Pedido #${order.id.substring(0, 8)}`)}>
+                        <Button variant="ghost" size="icon" onClick={() => handleViewDetails(order)}>
                             <ArrowRight className="h-4 w-4" />
                         </Button>
                       </div>
@@ -141,6 +149,13 @@ const AdminOrders = () => {
           </div>
         </CardContent>
       </Card>
+      
+      {/* Modal de Detalhes do Pedido */}
+      <OrderDetailModal
+        order={selectedOrder}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+      />
     </div>
   );
 };
