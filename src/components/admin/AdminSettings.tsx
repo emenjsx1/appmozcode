@@ -4,12 +4,18 @@ import { Settings, DollarSign, RefreshCw, Bell, Zap, SlidersHorizontal } from 'l
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
+import { Link } from 'react-router-dom'; // Importado
 
 const GeneralSettings = () => (
   <div className="space-y-4">
     <h3 className="text-xl font-semibold">Geral</h3>
     <p className="text-muted-foreground">Configurações básicas do marketplace, como nome do site e moeda padrão.</p>
-    <Button variant="outline" disabled>Salvar Configurações Gerais</Button>
+    <div className="flex space-x-2">
+      <Button variant="outline" disabled>Salvar Configurações Gerais</Button>
+      <Link to="/">
+        <Button variant="secondary">Voltar ao Site</Button>
+      </Link>
+    </div>
   </div>
 );
 
