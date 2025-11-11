@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Category, ICON_MAP } from '@/types/data';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
+import CategoryEditForm from './CategoryEditForm'; // Importado
 
 // Lista de ícones disponíveis para seleção (simulação)
 const AVAILABLE_ICONS = ['Tv', 'Cpu', 'Gift', 'Zap', 'Tag'];
@@ -22,6 +23,9 @@ const AdminCategories = () => {
   const [newCategorySlug, setNewCategorySlug] = useState('');
   const [newCategoryIcon, setNewCategoryIcon] = useState(AVAILABLE_ICONS[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false); // Novo estado para modal de edição
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null); // Categoria selecionada
 
   const generateSlug = (name: string) => {
     return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -64,6 +68,11 @@ const AdminCategories = () => {
     } finally {
         setIsSubmitting(false);
     }
+  };
+  
+  const handleEdit = (category: Category) => {
+    setSelectedCategory(category);
+    setIsEditModalOpen(true);
   };
 
   const handleRemove = async (categoryId: string, categoryName: string) => {
@@ -160,7 +169,7 @@ const AdminCategories = () => {
                       <TableCell>{category.slug}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end space-x-2">
-                          <Button variant="outline" size="icon" onClick={() => toast.info(`Simulação: Editar ${category.name}`)}>
+                          <Button variant="outline" size="icon" onClick={() => handleEdit(category)}>
                             <Edit className="h-4 w-4" />
                           </Button>
                           <Button variant="destructive" size="icon" onClick={() => handleRemove(category.id, category.name)}>
@@ -176,6 +185,15 @@ const AdminCategories = () => {
           </div>
         </CardContent>
       </Card>
+      
+      {/* Modal de Edição de Categoria */}
+      {selectedCategory && (
+        <CategoryEditForm
+          category={selectedCategory}
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
+        />
+      )}
     </div>
   );
 };
