@@ -42,4 +42,5 @@ export const ORDERS: Order[] = [];
 export const REVIEWS: Review[] = [];
 export const REFUNDS: Refund[] = [];
 
-export { CATEGORIES, PRODUCTS, USERS, ORDERS, REVIEWS, REFUNDS };
+// Removendo a reexportação redundante que causava o erro de exportação duplicada.
+// export { CATEGORIES, PRODUCTS, USERS, ORDERS, REVIEWS, REFUNDS };
