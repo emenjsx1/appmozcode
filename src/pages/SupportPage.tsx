@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { MessageSquare, Ticket, Bot, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils'; // Importação adicionada
 
 // Simulação de Assistente Virtual
 const VirtualAssistant = () => {
