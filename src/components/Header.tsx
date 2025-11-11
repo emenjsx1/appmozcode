@@ -8,7 +8,7 @@ import { useMarketplace } from "@/context/MarketplaceContext";
 import { CATEGORIES } from "@/data/mockData";
 import SearchCommand from "./SearchCommand";
 import { cn } from "@/lib/utils";
-import ThemeToggle from "./ThemeToggle"; // Importado
+import ThemeToggle from "./ThemeToggle";
 
 const CategoryDropdown = () => (
   <DropdownMenu>
@@ -38,7 +38,7 @@ const Header = () => {
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const ActionIcons = () => (
-    <div className="flex items-center space-x-2">
+    <div className="flex items-center space-x-1 sm:space-x-2"> {/* Reduzindo espaço entre ícones no mobile */}
       
       {/* Theme Toggle */}
       <ThemeToggle />

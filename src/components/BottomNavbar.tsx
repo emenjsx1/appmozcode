@@ -36,7 +36,7 @@ const BottomNavbar = () => {
               key={item.name}
               to={targetPath}
               className={cn(
-                "flex flex-col items-center justify-center text-xs transition-colors duration-200 w-full",
+                "flex flex-col items-center justify-center text-xs transition-colors duration-200 w-full px-1", // Adicionando px-1 para reduzir padding horizontal
                 isActive ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
               )}
             >
