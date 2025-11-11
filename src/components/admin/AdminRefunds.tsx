@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Check, X, DollarSign, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
-import { Refund } from '@/data/mockData';
+import { Refund, Order } from '@/types/data';
+import { supabase } from '@/integrations/supabase/client';
 
 const getRefundStatusBadge = (status: Refund['status']) => {
   switch (status) {
@@ -15,27 +16,53 @@ const getRefundStatusBadge = (status: Refund['status']) => {
       return <Badge className="bg-green-500 hover:bg-green-500/90">Aprovado</Badge>;
     case 'Pending':
       return <Badge variant="secondary" className="bg-yellow-500 hover:bg-yellow-500/90 text-black">Pendente</Badge>;
-    case 'Rejected':
-      return <Badge variant="destructive">Rejeitado</Badge>;
+    case 'Denied':
+      return <Badge variant="destructive">Negado</Badge>;
     default:
       return <Badge variant="outline">Desconhecido</Badge>;
   }
 };
 
 const AdminRefunds = () => {
-  const { refunds, orders } = useMarketplace();
+  const { refunds, orders, users, refetchAllData } = useMarketplace();
 
   const pendingRefunds = refunds.filter(r => r.status === 'Pending');
-  const totalRefundsAmount = refunds.reduce((sum, r) => sum + r.amount, 0);
+  const totalRefundsAmount = refunds.filter(r => r.status === 'Approved').reduce((sum, r) => sum + r.amount, 0);
 
-  const handleApprove = (refundId: string) => {
-    toast.success(`Simulação: Reembolso ${refundId} aprovado e processado.`);
-    // Lógica real de atualização de status
+  const getRequesterName = (authUid: string) => {
+    return users.find(u => u.auth_uid === authUid)?.full_name || 'N/A';
   };
 
-  const handleReject = (refundId: string) => {
-    toast.warning(`Simulação: Reembolso ${refundId} rejeitado.`);
-    // Lógica real de rejeição
+  const handleUpdateStatus = async (refund: Refund, newStatus: 'Approved' | 'Denied') => {
+    const loadingToastId = toast.loading(`Processando reembolso #${refund.id.substring(0, 8)}...`);
+    
+    try {
+      // 1. Atualiza o status do reembolso
+      const { error: refundError } = await supabase
+        .from('refunds')
+        .update({ status: newStatus })
+        .eq('id', refund.id);
+
+      if (refundError) throw new Error(refundError.message);
+
+      // 2. Se aprovado, atualiza o status do pedido para 'Refunded'
+      if (newStatus === 'Approved') {
+        const { error: orderError } = await supabase
+          .from('orders')
+          .update({ status: 'Refunded' })
+          .eq('id', refund.order_id);
+          
+        if (orderError) throw new Error(orderError.message);
+      }
+
+      toast.dismiss(loadingToastId);
+      toast.success(`Reembolso #${refund.id.substring(0, 8)} ${newStatus === 'Approved' ? 'aprovado' : 'negado'}.`);
+      refetchAllData();
+
+    } catch (error) {
+      toast.dismiss(loadingToastId);
+      toast.error("Erro ao processar reembolso: " + (error as Error).message);
+    }
   };
 
   return (
@@ -45,12 +72,12 @@ const AdminRefunds = () => {
       <div className="grid md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Reembolsado (Simulado)</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Reembolsado</CardTitle>
             <DollarSign className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-red-500">{formatMetical(totalRefundsAmount)}</div>
-            <p className="text-xs text-muted-foreground">Valor total de reembolsos processados.</p>
+            <p className="text-xs text-muted-foreground">Valor total de reembolsos aprovados.</p>
           </CardContent>
         </Card>
         <Card>
@@ -88,16 +115,16 @@ const AdminRefunds = () => {
                 <TableBody>
                   {pendingRefunds.map((refund) => (
                     <TableRow key={refund.id}>
-                      <TableCell className="font-medium">{refund.orderId}</TableCell>
-                      <TableCell>{refund.userId}</TableCell>
+                      <TableCell className="font-medium">{refund.order_id.substring(0, 8)}...</TableCell>
+                      <TableCell>{getRequesterName(refund.requested_by)}</TableCell>
                       <TableCell className="text-right font-semibold text-red-500">{formatMetical(refund.amount)}</TableCell>
                       <TableCell className="max-w-[300px] truncate">{refund.reason}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end space-x-2">
-                          <Button size="icon" onClick={() => handleApprove(refund.id)}>
+                          <Button size="icon" onClick={() => handleUpdateStatus(refund, 'Approved')}>
                             <Check className="h-4 w-4" />
                           </Button>
-                          <Button variant="destructive" size="icon" onClick={() => handleReject(refund.id)}>
+                          <Button variant="destructive" size="icon" onClick={() => handleUpdateStatus(refund, 'Denied')}>
                             <X className="h-4 w-4" />
                           </Button>
                         </div>

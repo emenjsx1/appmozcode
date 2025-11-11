@@ -31,19 +31,17 @@ const AdminOrders = () => {
   // Ordenar pedidos do mais recente para o mais antigo (usando created_at)
   const sortedOrders = [...orders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-  const handleUpdateStatus = async (orderId: string, newStatus: Order['status']) => {
-    const loadingToastId = toast.loading(`Atualizando status do Pedido #${orderId.substring(0, 8)}...`);
+  const handleUpdateStatus = async (order: Order, newStatus: Order['status']) => {
+    const loadingToastId = toast.loading(`Atualizando status do Pedido #${order.id.substring(0, 8)}...`);
     
     try {
       const updatePayload: Partial<Order> = { status: newStatus };
       
-      // If completing, simulate adding a download link (in a real app, this would be the product file URL)
+      // Se concluindo, tenta buscar o file_url do primeiro item do pedido
       if (newStatus === 'Completed') {
-        // Fetch product file URL from order items (assuming single item per order for simplicity)
-        const { data: itemsData } = await supabase.from('order_items').select('product_id').eq('order_id', orderId).limit(1).single();
-        
-        if (itemsData?.product_id) {
-            const { data: productData } = await supabase.from('products').select('file_url').eq('id', itemsData.product_id).single();
+        const firstItem = order.order_items?.[0];
+        if (firstItem?.product_id) {
+            const { data: productData } = await supabase.from('products').select('file_url').eq('id', firstItem.product_id).single();
             if (productData?.file_url) {
                 updatePayload.download_link = productData.file_url;
             }
@@ -53,12 +51,12 @@ const AdminOrders = () => {
       const { error } = await supabase
         .from('orders')
         .update(updatePayload)
-        .eq('id', orderId);
+        .eq('id', order.id);
 
       if (error) throw new Error(error.message);
 
       toast.dismiss(loadingToastId);
-      toast.success(`Status do Pedido #${orderId.substring(0, 8)} alterado para ${newStatus}.`);
+      toast.success(`Status do Pedido #${order.id.substring(0, 8)} alterado para ${newStatus}.`);
       refetchAllData();
 
     } catch (error) {
@@ -96,7 +94,7 @@ const AdminOrders = () => {
                 {sortedOrders.map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className="font-medium">{order.id.substring(0, 8)}...</TableCell>
-                    <TableCell>{order.profiles?.name || 'N/A'}</TableCell>
+                    <TableCell>{order.users_profiles?.full_name || 'N/A'}</TableCell>
                     <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
                     <TableCell className="text-right font-semibold">{formatMetical(order.total)}</TableCell>
                     <TableCell className="text-center">
@@ -108,7 +106,7 @@ const AdminOrders = () => {
                           <Button 
                             variant="outline" 
                             size="sm" 
-                            onClick={() => handleUpdateStatus(order.id, 'Completed')}
+                            onClick={() => handleUpdateStatus(order, 'Completed')}
                           >
                             <CheckCircle className="h-4 w-4 mr-1" /> Concluir
                           </Button>
@@ -126,7 +124,7 @@ const AdminOrders = () => {
                           <Button 
                             variant="destructive" 
                             size="sm" 
-                            onClick={() => handleUpdateStatus(order.id, 'Cancelled')}
+                            onClick={() => handleUpdateStatus(order, 'Cancelled')}
                           >
                             <XCircle className="h-4 w-4 mr-1" /> Cancelar
                           </Button>

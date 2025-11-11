@@ -2,6 +2,7 @@ import React from "react";
 import Header from "./Header";
 import { MadeWithDyad } from "./made-with-dyad";
 import BottomNavbar from "./BottomNavbar";
+import QuickCheckoutCTA from "./QuickCheckoutCTA";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -15,6 +16,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <main className="flex-grow px-4 md:px-6 py-8 pb-20 lg:pb-8 max-w-screen-2xl mx-auto w-full">
         {children}
       </main>
+      <QuickCheckoutCTA />
       <footer className="border-t mt-12 hidden lg:block">
         <MadeWithDyad />
       </footer>

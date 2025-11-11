@@ -3,7 +3,7 @@ import { Product, Category, UserProfile, Order, Review, Refund, OrderItem } from
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useProducts, useReviews, useOrders, useRefunds, fetchUserProfile } from "@/hooks/use-supabase-data";
+import { useCategories, useProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 
@@ -16,6 +16,7 @@ interface MarketplaceContextType {
   orders: Order[];
   reviews: Review[];
   refunds: Refund[];
+  users: UserProfile[]; // Adicionado para AdminUsers
   cart: CartItem[];
   currentUser: UserProfile | null;
   session: Session | null;
@@ -23,13 +24,13 @@ interface MarketplaceContextType {
   addToCart: (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
-  checkout: (paymentMethod: string, paymentId: string) => Promise<void>;
+  checkout: (paymentMethod: string, paymentRef: string) => Promise<void>;
   toggleFavorite: (productId: string) => void;
   updateUserProfile: (updatedFields: Partial<UserProfile>) => Promise<void>;
   favorites: string[];
   isAdmin: boolean;
   refetchAllData: () => void;
-  logout: () => void; // Added back
+  logout: () => void;
 }
 
 const MarketplaceContext = createContext<MarketplaceContextType | undefined>(undefined);
@@ -56,13 +57,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   // --- Data Fetching Hooks ---
   const isAdmin = useMemo(() => currentUser?.role === "admin", [currentUser]);
-  const userId = supabaseUser?.id || null;
+  const authUid = supabaseUser?.id || null;
 
   const { data: products = [], isLoading: loadingProducts, refetch: refetchProducts } = useProducts();
   const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
   const { data: reviews = [], isLoading: loadingReviews, refetch: refetchReviews } = useReviews();
-  const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(userId, isAdmin);
-  const { data: refunds = [], isLoading: loadingRefunds, refetch: refetchRefunds } = useRefunds(userId, isAdmin);
+  const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(authUid, isAdmin);
+  const { data: refunds = [], isLoading: loadingRefunds, refetch: refetchRefunds } = useRefunds(authUid, isAdmin);
+  const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); // Fetch all users for admin
 
   // --- Auth State Management ---
   useEffect(() => {
@@ -77,15 +79,17 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           if (profile) {
             setCurrentUser({ ...profile, email: session.user.email || '' });
           } else {
-            // Fallback: If profile doesn't exist immediately after signup (rare due to trigger)
+            // Fallback: If profile doesn't exist immediately after trigger runs
             setCurrentUser({ 
-              id: session.user.id, 
-              name: session.user.email?.split('@')[0] || 'Usuário', 
+              id: 'temp', // Placeholder ID
+              auth_uid: session.user.id,
+              full_name: session.user.email?.split('@')[0] || 'Usuário', 
               email: session.user.email || '',
               role: 'user', 
               is_active: true, 
-              phone: '', 
-              avatar_url: '',
+              phone: null, 
+              avatar_url: null,
+              payment_number: null,
               created_at: new Date().toISOString(),
             });
           }
@@ -100,10 +104,19 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     });
 
     // Fetch initial session status
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
         if (session) {
             setSession(session);
             setSupabaseUser(session.user);
+            // Fetch profile immediately if session exists
+            try {
+                const profile = await fetchUserProfile(session.user.id);
+                if (profile) {
+                    setCurrentUser({ ...profile, email: session.user.email || '' });
+                }
+            } catch (e) {
+                console.error("Error fetching initial profile:", e);
+            }
         }
         setLoadingAuth(false);
     });
@@ -126,6 +139,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     refetchReviews();
     refetchOrders();
     refetchRefunds();
+    if (isAdmin) refetchUsers();
   };
 
   // --- User Actions ---
@@ -141,10 +155,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return;
     }
     
+    // We update the users_profiles table using the profile ID (id)
     const { error } = await supabase
-      .from('profiles')
+      .from('users_profiles')
       .update(updatedFields)
-      .eq('id', currentUser.id);
+      .eq('id', currentUser.id); // Use the primary key 'id' of the users_profiles table
 
     if (error) {
       toast.error("Erro ao atualizar perfil: " + error.message);
@@ -153,14 +168,19 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     
     setCurrentUser(prev => prev ? { ...prev, ...updatedFields } : null);
     toast.success("Perfil atualizado com sucesso!");
+    queryClient.invalidateQueries({ queryKey: ['users_profiles'] });
   };
 
   const addToCart = (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => {
     setCart(prevCart => {
-      const existingItem = prevCart.find(item => item.id === product.id && item.selectedPlan === selectedPlan);
+      // Use a combinação de ID do produto e plano para identificar itens únicos
+      const uniqueId = product.id + (selectedPlan || "");
+      
+      const existingItem = prevCart.find(item => item.id + (item.selectedPlan || "") === uniqueId);
+      
       if (existingItem) {
         return prevCart.map(item =>
-          item.id === product.id && item.selectedPlan === selectedPlan
+          item.id + (item.selectedPlan || "") === uniqueId
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
@@ -172,6 +192,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const removeFromCart = (productId: string) => {
+    // Note: This currently removes all items with the same product ID, regardless of plan.
+    // For full accuracy, we should pass the unique identifier (product ID + plan).
     setCart(prevCart => prevCart.filter(item => item.id !== productId));
     toast.info("Item removido do carrinho.");
   };
@@ -184,8 +206,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     );
   };
 
-  const checkout = async (paymentMethod: string, paymentId: string) => {
-    if (!currentUser || cart.length === 0) return;
+  const checkout = async (paymentMethod: string, paymentRef: string) => {
+    if (!currentUser || cart.length === 0 || !authUid) return;
 
     const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
     
@@ -196,12 +218,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const { data: orderData, error: orderError } = await supabase
         .from('orders')
         .insert({
-          user_id: currentUser.id,
+          user_id: authUid, // Usando auth_uid
           total,
           status: "Pending",
           payment_method: paymentMethod,
-          payment_id: paymentId,
-          download_link: null,
+          payment_ref: paymentRef, // Usando payment_ref
         })
         .select()
         .single();
@@ -214,8 +235,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const orderItemsPayload = cart.map(item => ({
         order_id: orderId,
         product_id: item.id,
-        product_name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
-        price: item.planPrice || item.price,
+        product_title: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
+        unit_price: item.planPrice || item.price, // Usando unit_price
         quantity: item.quantity,
         plan_details: item.selectedPlan || null,
       }));
@@ -263,6 +284,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         orders,
         reviews,
         refunds,
+        users, // Exportando usuários para AdminUsers
         cart,
         currentUser,
         session,

@@ -20,8 +20,8 @@ const ProductPage = () => {
   const { products, reviews, addToCart, toggleFavorite, favorites } = useMarketplace();
   
   const product = products.find(p => p.id === id);
-  // Filtra reviews aprovados para este produto
-  const productReviews = reviews.filter(r => r.product_id === id && r.is_approved);
+  // Filtra reviews APROVADOS para este produto
+  const productReviews = reviews.filter(r => r.product_id === id && r.status === 'Approved');
 
   const [selectedPlan, setSelectedPlan] = useState(product?.plans?.[0]?.name || "");
   const [quantity, setQuantity] = useState(1);
@@ -35,7 +35,7 @@ const ProductPage = () => {
   const currentPrice = useMemo(() => {
     if (product?.plans) {
       const plan = product.plans.find(p => p.name === selectedPlan);
-      return plan ? plan.price : product.price;
+      return plan ? plan.price : product?.price || 0;
     }
     return product?.price || 0;
   }, [product, selectedPlan]);
@@ -51,7 +51,7 @@ const ProductPage = () => {
   const relatedProducts = useMemo(() => {
     if (!product) return [];
     return products
-      .filter(p => p.category_slug === product.category_slug && p.id !== product.id)
+      .filter(p => p.category_id === product.category_id && p.id !== product.id) // Usando category_id
       .slice(0, 4);
   }, [products, product]);
 
@@ -78,7 +78,7 @@ const ProductPage = () => {
         {/* Coluna Esquerda: Imagem e Detalhes */}
         <div>
           <img
-            src={product.thumbnail_url}
+            src={product.thumbnail_url || '/placeholder.svg'}
             alt={product.title}
             className="w-full h-96 object-cover rounded-lg shadow-lg"
           />
@@ -175,7 +175,7 @@ const ProductPage = () => {
                 <CardContent className="p-4">
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex items-center space-x-2">
-                      <span className="font-semibold">{review.profiles?.name || 'Usuário'}</span>
+                      <span className="font-semibold">{review.users_profiles?.full_name || 'Usuário'}</span>
                       <div className="flex">
                         {[...Array(5)].map((_, i) => (
                           <Star
@@ -188,7 +188,7 @@ const ProductPage = () => {
                     <span className="text-xs text-muted-foreground">{new Date(review.created_at).toLocaleDateString()}</span>
                   </div>
                   <p className="text-sm">{review.comment}</p>
-                  {review.is_approved && (
+                  {review.status === 'Approved' && (
                     <div className="flex items-center text-xs text-green-600 mt-2">
                         <CheckCircle className="h-3 w-3 mr-1" /> Review Aprovado
                     </div>

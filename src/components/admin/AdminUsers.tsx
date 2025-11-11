@@ -6,13 +6,32 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Edit, Lock, Unlock } from 'lucide-react';
 import { toast } from 'sonner';
+import { UserProfile } from '@/types/data';
+import { supabase } from '@/integrations/supabase/client';
 
 const AdminUsers = () => {
-  const { users } = useMarketplace();
+  const { users, refetchAllData } = useMarketplace();
 
-  const handleToggleActive = (user) => {
-    toast.info(`Simulação: Usuário ${user.name} ${user.isActive ? 'desativado' : 'ativado'}.`);
-    // Lógica real de atualização de status
+  const handleToggleActive = async (user: UserProfile) => {
+    const newStatus = !user.is_active;
+    const loadingToastId = toast.loading(`Atualizando status de ${user.full_name}...`);
+    
+    try {
+      const { error } = await supabase
+        .from('users_profiles')
+        .update({ is_active: newStatus })
+        .eq('id', user.id);
+
+      if (error) throw new Error(error.message);
+
+      toast.dismiss(loadingToastId);
+      toast.success(`Usuário ${user.full_name} ${newStatus ? 'ativado' : 'bloqueado'}.`);
+      refetchAllData();
+      
+    } catch (error) {
+      toast.dismiss(loadingToastId);
+      toast.error("Erro ao atualizar status: " + (error as Error).message);
+    }
   };
 
   const handleEdit = (userId: string) => {
@@ -41,7 +60,7 @@ const AdminUsers = () => {
               <TableBody>
                 {users.map((user) => (
                   <TableRow key={user.id}>
-                    <TableCell className="font-medium">{user.name}</TableCell>
+                    <TableCell className="font-medium">{user.full_name}</TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>
                       <Badge variant={user.role === 'admin' ? 'default' : 'outline'}>
@@ -49,8 +68,8 @@ const AdminUsers = () => {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
-                      <Badge variant={user.isActive ? 'default' : 'destructive'}>
-                        {user.isActive ? 'Ativo' : 'Bloqueado'}
+                      <Badge variant={user.is_active ? 'default' : 'destructive'}>
+                        {user.is_active ? 'Ativo' : 'Bloqueado'}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -59,11 +78,12 @@ const AdminUsers = () => {
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button 
-                          variant={user.isActive ? 'secondary' : 'default'} 
+                          variant={user.is_active ? 'secondary' : 'default'} 
                           size="icon" 
                           onClick={() => handleToggleActive(user)}
+                          disabled={user.role === 'admin'} // Não permitir bloquear o próprio admin
                         >
-                          {user.isActive ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+                          {user.is_active ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
                         </Button>
                       </div>
                     </TableCell>

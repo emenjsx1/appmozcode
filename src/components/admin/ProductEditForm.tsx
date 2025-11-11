@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Product, Category } from '@/data/mockData';
+import { Product, Category } from '@/types/data';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { Upload, Image as ImageIcon } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface ProductEditFormProps {
   product: Product;
@@ -18,25 +20,40 @@ interface ProductEditFormProps {
 }
 
 // Tipos de produto simulados
-const PRODUCT_TYPES = ["Streaming", "Software", "AI", "Gift Card", "Credits"];
+const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "music", "course", "other"];
 
 const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, isOpen, onClose }) => {
+  const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
-    ...product,
-    type: PRODUCT_TYPES[0], // Simulação de campo 'type'
-    deliveryUrl: 'https://delivery.link/simulado', // Simulação de campo 'deliveryUrl'
+    title: product.title,
+    slug: product.slug,
+    description: product.description || '',
+    long_description: product.long_description || '',
+    price: product.price,
+    category_id: product.category_id || categories[0]?.id || '',
+    type: product.type || PRODUCT_TYPES[0],
+    file_url: product.file_url || '',
+    thumbnail_url: product.thumbnail_url || '',
+    is_featured: product.is_featured,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [imagePreview, setImagePreview] = useState(product.imageUrl);
+  const [imagePreview, setImagePreview] = useState(product.thumbnail_url);
 
   useEffect(() => {
     setFormData({
-      ...product,
-      type: PRODUCT_TYPES[0], 
-      deliveryUrl: 'https://delivery.link/simulado',
+      title: product.title,
+      slug: product.slug,
+      description: product.description || '',
+      long_description: product.long_description || '',
+      price: product.price,
+      category_id: product.category_id || categories[0]?.id || '',
+      type: product.type || PRODUCT_TYPES[0],
+      file_url: product.file_url || '',
+      thumbnail_url: product.thumbnail_url || '',
+      is_featured: product.is_featured,
     });
-    setImagePreview(product.imageUrl);
-  }, [product]);
+    setImagePreview(product.thumbnail_url);
+  }, [product, categories]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
@@ -46,7 +63,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
     }));
   };
 
-  const handleCheckboxChange = (name: keyof Product, checked: boolean) => {
+  const handleCheckboxChange = (name: keyof typeof formData, checked: boolean) => {
     setFormData(prev => ({
       ...prev,
       [name]: checked,
@@ -66,30 +83,54 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
-        // Em um cenário real, você faria o upload e obteria a URL final aqui.
+        // Simulação: Em um cenário real, você faria o upload e obteria a URL final aqui.
+        // Por enquanto, apenas atualizamos o preview.
         toast.info("Imagem carregada para pré-visualização.");
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     
-    // Simulação de salvamento
-    setTimeout(() => {
-      toast.success(`Produto "${formData.name}" atualizado com sucesso! (Simulação)`);
-      setIsSubmitting(false);
+    const payload = {
+      title: formData.title,
+      slug: formData.slug,
+      description: formData.description,
+      long_description: formData.long_description,
+      price: formData.price,
+      category_id: formData.category_id,
+      type: formData.type,
+      file_url: formData.file_url,
+      thumbnail_url: imagePreview, // Usamos o preview como URL final simulada
+      is_featured: formData.is_featured,
+    };
+
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update(payload)
+        .eq('id', product.id);
+
+      if (error) throw new Error(error.message);
+
+      toast.success(`Produto "${formData.title}" atualizado com sucesso!`);
+      queryClient.invalidateQueries({ queryKey: ['products'] });
       onClose();
-    }, 1000);
+    } catch (error) {
+      toast.error("Erro ao salvar produto: " + (error as Error).message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[600px] bg-card text-foreground border-border">
         <DialogHeader>
-          <DialogTitle className="text-foreground">Editar Produto: {product.name}</DialogTitle>
+          <DialogTitle className="text-foreground">Editar Produto: {product.title}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-4">
           
@@ -118,16 +159,16 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
           </div>
           
           <div className="space-y-2">
-            <Label htmlFor="name">Nome do Produto</Label>
-            <Input id="name" name="name" value={formData.name} onChange={handleChange} required className="bg-input" />
+            <Label htmlFor="title">Nome do Produto</Label>
+            <Input id="title" name="title" value={formData.title} onChange={handleChange} required className="bg-input" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="description">Descrição Curta</Label>
             <Textarea id="description" name="description" value={formData.description} onChange={handleChange} required rows={2} className="bg-input" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="longDescription">Descrição Detalhada</Label>
-            <Textarea id="longDescription" name="longDescription" value={formData.longDescription} onChange={handleChange} required rows={4} className="bg-input" />
+            <Label htmlFor="long_description">Descrição Detalhada</Label>
+            <Textarea id="long_description" name="long_description" value={formData.long_description} onChange={handleChange} required rows={4} className="bg-input" />
           </div>
           
           <div className="grid grid-cols-2 gap-4">
@@ -136,17 +177,17 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
               <Input id="price" name="price" type="number" step="0.01" value={formData.price} onChange={handleChange} required className="bg-input" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="categorySlug">Categoria</Label>
+              <Label htmlFor="category_id">Categoria</Label>
               <Select 
-                value={formData.categorySlug} 
-                onValueChange={(value) => handleSelectChange('categorySlug', value)}
+                value={formData.category_id} 
+                onValueChange={(value) => handleSelectChange('category_id', value)}
               >
                 <SelectTrigger className="bg-input">
                   <SelectValue placeholder="Selecione a Categoria" />
                 </SelectTrigger>
                 <SelectContent className="bg-card">
                   {categories.map(cat => (
-                    <SelectItem key={cat.slug} value={cat.slug}>{cat.name}</SelectItem>
+                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -171,19 +212,19 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="deliveryUrl">Link de Entrega (URL)</Label>
-              <Input id="deliveryUrl" name="deliveryUrl" value={formData.deliveryUrl} onChange={handleChange} required className="bg-input" />
+              <Label htmlFor="file_url">Link de Entrega (URL/Storage)</Label>
+              <Input id="file_url" name="file_url" value={formData.file_url} onChange={handleChange} required className="bg-input" />
             </div>
           </div>
 
           <div className="flex items-center space-x-2 pt-2">
             <Checkbox
-              id="isFeatured"
-              checked={formData.isFeatured}
-              onCheckedChange={(checked) => handleCheckboxChange('isFeatured', checked as boolean)}
+              id="is_featured"
+              checked={formData.is_featured}
+              onCheckedChange={(checked) => handleCheckboxChange('is_featured', checked as boolean)}
               className="border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
             />
-            <Label htmlFor="isFeatured">Produto em Destaque</Label>
+            <Label htmlFor="is_featured">Produto em Destaque</Label>
           </div>
 
           <DialogFooter className="pt-6">

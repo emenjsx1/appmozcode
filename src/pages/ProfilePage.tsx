@@ -20,14 +20,15 @@ const ProfileOverview = () => {
   if (!currentUser) return null;
 
   const [formData, setFormData] = useState({
-    name: currentUser.name,
+    full_name: currentUser.full_name,
     phone: currentUser.phone || '',
-    // paymentNumber is not stored in profiles table, removing it from state/update logic for now
+    payment_number: currentUser.payment_number || '',
   });
   const [isEditing, setIsEditing] = useState(false);
   const [profileImage, setProfileImage] = useState(currentUser.avatar_url || '');
 
-  const userOrders = orders.filter(o => o.user_id === currentUser.id);
+  // Filtra pedidos do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
+  const userOrders = orders.filter(o => o.user_id === currentUser.auth_uid);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -65,8 +66,8 @@ const ProfileOverview = () => {
           {/* Imagem de Perfil */}
           <div className="flex items-center space-x-4">
             <Avatar className="h-20 w-20">
-              <AvatarImage src={profileImage} alt={currentUser.name} />
-              <AvatarFallback>{currentUser.name.charAt(0)}</AvatarFallback>
+              <AvatarImage src={profileImage} alt={currentUser.full_name} />
+              <AvatarFallback>{currentUser.full_name.charAt(0)}</AvatarFallback>
             </Avatar>
             <div className="relative">
               <Button variant="outline" size="sm" onClick={() => document.getElementById('profileImageUpload')?.click()}>
@@ -87,8 +88,8 @@ const ProfileOverview = () => {
           <div className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Nome</Label>
-                <Input id="name" name="name" value={formData.name} onChange={handleChange} disabled={!isEditing} />
+                <Label htmlFor="full_name">Nome Completo</Label>
+                <Input id="full_name" name="full_name" value={formData.full_name} onChange={handleChange} disabled={!isEditing} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">E-mail</Label>
@@ -99,13 +100,17 @@ const ProfileOverview = () => {
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="phone">Telefone</Label>
-                <Input id="phone" name="phone" value={formData.phone} onChange={handleChange} disabled={!isEditing} placeholder="84 XXX XXXX" />
+                <Input id="phone" name="phone" type="tel" value={formData.phone} onChange={handleChange} disabled={!isEditing} placeholder="84 XXX XXXX" />
               </div>
-              {/* Payment Number is now handled in Checkout, not stored permanently in profile */}
               <div className="space-y-2">
-                <Label htmlFor="role">Função</Label>
-                <Input id="role" value={currentUser.role === 'admin' ? 'Administrador' : 'Cliente'} disabled />
+                <Label htmlFor="payment_number">Nº para Receber Pagamentos (Opcional)</Label>
+                <Input id="payment_number" name="payment_number" type="tel" value={formData.payment_number} onChange={handleChange} disabled={!isEditing} placeholder="84 XXX XXXX" />
               </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="role">Função</Label>
+              <Input id="role" value={currentUser.role === 'admin' ? 'Administrador' : 'Cliente'} disabled />
             </div>
           </div>
 
@@ -158,7 +163,7 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null }> 
     // Simulação de acesso/download
     if (itemName.includes("Gift Card") || itemName.includes("Credits")) {
       toast.info(`Simulação: Chave/Código para "${itemName}" copiado para a área de transferência! Link: ${downloadLink}`);
-    } else if (itemName.includes("Netflix") || itemName.includes("Disney")) {
+    } else if (itemName.includes("Netflix") || itemName.includes("Disney") || itemName.includes("Spotify")) {
       toast.info(`Simulação: Detalhes de acesso para "${itemName}" enviados. Link: ${downloadLink}`);
     } else {
       toast.success(`Download para "${itemName}" iniciado. Link: ${downloadLink}`);
@@ -169,13 +174,13 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null }> 
 
   const getIcon = () => {
     if (itemName.includes("Gift Card") || itemName.includes("Credits")) return <Key className="h-4 w-4 mr-2" />;
-    if (itemName.includes("Netflix") || itemName.includes("Disney")) return <ExternalLink className="h-4 w-4 mr-2" />;
+    if (itemName.includes("Netflix") || itemName.includes("Disney") || itemName.includes("Spotify")) return <ExternalLink className="h-4 w-4 mr-2" />;
     return <Download className="h-4 w-4 mr-2" />;
   };
 
   const getLabel = () => {
     if (itemName.includes("Gift Card") || itemName.includes("Credits")) return "Ver Chave/Código";
-    if (itemName.includes("Netflix") || itemName.includes("Disney")) return "Acessar Conta";
+    if (itemName.includes("Netflix") || itemName.includes("Disney") || itemName.includes("Spotify")) return "Acessar Conta";
     return "Fazer Download";
   };
 
@@ -191,7 +196,8 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null }> 
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
   
-  const userOrders = orders.filter(o => o.user_id === currentUser?.id).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  // Orders já vêm filtrados pelo hook useOrders se não for admin
+  const userOrders = orders.filter(o => o.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   return (
     <Card>
@@ -225,10 +231,10 @@ const OrderHistory = () => {
                   {order.order_items?.map((item, index) => (
                     <li key={index} className="flex justify-between items-center">
                       <span className="text-muted-foreground">
-                        {item.quantity}x {item.product_name}
+                        {item.quantity}x {item.product_title}
                       </span>
                       {order.status === "Completed" ? (
-                        <AccessButton itemName={item.product_name} downloadLink={order.download_link} />
+                        <AccessButton itemName={item.product_title} downloadLink={order.download_link} />
                       ) : (
                         <Button variant="outline" size="sm" disabled>Pendente</Button>
                       )}

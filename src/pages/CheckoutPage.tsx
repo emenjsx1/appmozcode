@@ -17,11 +17,11 @@ const CheckoutPage = () => {
   const navigate = useNavigate();
   
   const [contactInfo, setContactInfo] = useState({
-    name: currentUser?.name || '',
+    full_name: currentUser?.full_name || '',
     email: currentUser?.email || '',
     phone: currentUser?.phone || '',
   });
-  const [paymentId, setPaymentId] = useState(''); // Novo campo para ID da transação/comprovativo
+  const [paymentRef, setPaymentRef] = useState(''); // Novo campo para ID da transação/comprovativo
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('mpesa');
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -57,7 +57,7 @@ const CheckoutPage = () => {
         toast.error("Por favor, preencha o telefone.");
         return;
     }
-    if (!paymentId) {
+    if (!paymentRef) {
         toast.error("Por favor, insira o ID da Transação ou Comprovativo.");
         return;
     }
@@ -65,11 +65,11 @@ const CheckoutPage = () => {
     setIsProcessing(true);
     
     try {
-        // 1. Atualiza o telefone do usuário no perfil
-        await updateUserProfile({ phone: contactInfo.phone, name: contactInfo.name });
+        // 1. Atualiza o nome e telefone do usuário no perfil
+        await updateUserProfile({ phone: contactInfo.phone, full_name: contactInfo.full_name });
 
         // 2. Inicia o processo de checkout (cria a ordem no DB)
-        await checkout(selectedPaymentMethod, paymentId); 
+        await checkout(selectedPaymentMethod, paymentRef); // Usando paymentRef
         
         // Redireciona para o histórico de pedidos
         navigate('/profile/orders');
@@ -98,8 +98,8 @@ const CheckoutPage = () => {
             <form onSubmit={handleFinalizePurchase} className="space-y-6">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Nome Completo</Label>
-                  <Input id="name" name="name" value={contactInfo.name} onChange={handleInputChange} required />
+                  <Label htmlFor="full_name">Nome Completo</Label>
+                  <Input id="full_name" name="full_name" value={contactInfo.full_name} onChange={handleInputChange} required />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email (Entrega Digital)</Label>
@@ -134,13 +134,13 @@ const CheckoutPage = () => {
               </RadioGroup>
               
               <div className="space-y-2 pt-4">
-                <Label htmlFor="paymentId">ID da Transação / Comprovativo</Label>
+                <Label htmlFor="paymentRef">ID da Transação / Comprovativo</Label>
                 <Input 
-                    id="paymentId" 
-                    name="paymentId" 
+                    id="paymentRef" 
+                    name="paymentRef" 
                     placeholder="Ex: MP240710.1234.A12345" 
-                    value={paymentId} 
-                    onChange={(e) => setPaymentId(e.target.value)} 
+                    value={paymentRef} 
+                    onChange={(e) => setPaymentRef(e.target.value)} 
                     required 
                 />
                 <p className="text-xs text-muted-foreground">Insira o código de confirmação da transação para que o administrador possa verificar o pagamento.</p>
@@ -162,7 +162,7 @@ const CheckoutPage = () => {
         {/* Coluna 2: Resumo do Pedido (Desktop) */}
         <Card className="h-fit hidden lg:block">
           <CardHeader>
-            <CardTitle>Resumo do Pedido</CardTitle>
+            <CardTitle>Resumo do Pedide</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {cart.map(item => (

@@ -8,22 +8,45 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import ProductEditForm from './ProductEditForm';
-import { Product } from '@/data/mockData';
+import { Product } from '@/types/data';
+import { supabase } from '@/integrations/supabase/client';
 
 const AdminProducts = () => {
-  const { products, categories } = useMarketplace();
+  const { products, categories, refetchAllData } = useMarketplace();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  const getCategoryName = (categoryId: string | null) => {
+    return categories.find(c => c.id === categoryId)?.name || 'N/A';
+  };
 
   const handleEdit = (product: Product) => {
     setSelectedProduct(product);
     setIsModalOpen(true);
   };
 
-  const handleRemove = (productId: string) => {
-    if (window.confirm(`Tem certeza que deseja remover o produto ${productId}? (Simulação)`)) {
-      toast.success(`Simulação: Produto ${productId} removido.`);
-      // Em um app real, a lógica de remoção seria executada aqui.
+  const handleRemove = async (productId: string, productName: string) => {
+    if (!window.confirm(`Tem certeza que deseja remover o produto ${productName}?`)) {
+      return;
+    }
+    
+    const loadingToastId = toast.loading(`Removendo produto ${productName}...`);
+    
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ status: 'Removed' }) // Soft delete
+        .eq('id', productId);
+
+      if (error) throw new Error(error.message);
+
+      toast.dismiss(loadingToastId);
+      toast.success(`Produto ${productName} marcado como removido.`);
+      refetchAllData();
+      
+    } catch (error) {
+      toast.dismiss(loadingToastId);
+      toast.error("Erro ao remover produto: " + (error as Error).message);
     }
   };
 
@@ -57,13 +80,13 @@ const AdminProducts = () => {
                 {products.map((product) => (
                   <TableRow key={product.id} className="hover:bg-accent/50">
                     <TableCell>
-                      <img src={product.imageUrl} alt={product.name} className="w-10 h-10 object-cover rounded" />
+                      <img src={product.thumbnail_url || '/placeholder.svg'} alt={product.title} className="w-10 h-10 object-cover rounded" />
                     </TableCell>
-                    <TableCell className="font-medium">{product.name}</TableCell>
-                    <TableCell>{product.categorySlug}</TableCell>
+                    <TableCell className="font-medium">{product.title}</TableCell>
+                    <TableCell>{getCategoryName(product.category_id)}</TableCell>
                     <TableCell className="text-right">{formatMetical(product.price)}</TableCell>
                     <TableCell className="text-center">
-                      {product.isFeatured ? (
+                      {product.is_featured ? (
                         <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300">
                           <Star className="h-3 w-3 mr-1 fill-yellow-500 text-yellow-500" /> Sim
                         </Badge>
@@ -76,7 +99,7 @@ const AdminProducts = () => {
                         <Button variant="outline" size="icon" onClick={() => handleEdit(product)} className="rounded-2xl">
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button variant="destructive" size="icon" onClick={() => handleRemove(product.id)} className="rounded-2xl">
+                        <Button variant="destructive" size="icon" onClick={() => handleRemove(product.id, product.title)} className="rounded-2xl">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>

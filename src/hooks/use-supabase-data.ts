@@ -34,7 +34,7 @@ const fetchProducts = async (): Promise<Product[]> => {
 const fetchReviews = async (): Promise<Review[]> => {
   const { data, error } = await supabase
     .from('reviews')
-    .select('*, profiles(name)') // Join with profiles to get user name
+    .select('*, users_profiles(full_name)') // Join with users_profiles to get user name
     .order('created_at', { ascending: false });
 
   if (error) throw new Error(error.message);
@@ -46,13 +46,12 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
   
   let query = supabase
     .from('orders')
-    .select('*, profiles(name), order_items(*)')
+    .select('*, users_profiles(full_name), order_items(*)')
     .order('created_at', { ascending: false });
 
   // RLS should handle user filtering, but explicitly filter for clarity
-  if (!isAdmin) {
-    query = query.eq('user_id', userId);
-  }
+  // Note: If isAdmin is true, RLS policy 'Admins can manage all orders' should grant access to all.
+  // We rely on RLS here.
 
   const { data, error } = await query;
 
@@ -65,19 +64,30 @@ const fetchRefunds = async (userId: string | null, isAdmin: boolean): Promise<Re
   
   let query = supabase
     .from('refunds')
-    .select('*, orders(user_id)')
+    .select('*, orders(user_id), users_profiles(full_name)') // Added users_profiles join
     .order('created_at', { ascending: false });
 
-  // RLS should handle user filtering, but explicitly filter for clarity
-  
   const { data, error } = await query;
 
   if (error) throw new Error(error.message);
   return data.map(r => ({
     ...r,
     user_id: r.orders?.user_id || 'unknown', // Extract user_id from joined order
+    requested_by_name: r.users_profiles?.full_name || 'N/A' // Extract requester name
   })) as Refund[];
 };
+
+// Fetch all user profiles (Admin use case)
+const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
+  const { data, error } = await supabase
+    .from('users_profiles')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return data as UserProfile[];
+};
+
 
 // --- Hooks ---
 
@@ -109,7 +119,7 @@ export const useOrders = (userId: string | null, isAdmin: boolean) => {
   return useQuery({
     queryKey: ['orders', userId, isAdmin],
     queryFn: () => fetchOrders(userId, isAdmin),
-    enabled: !!userId || isAdmin,
+    enabled: !!userId, // Enable if user is logged in (admin or user)
     staleTime: 1000 * 30,
   });
 };
@@ -118,16 +128,25 @@ export const useRefunds = (userId: string | null, isAdmin: boolean) => {
   return useQuery({
     queryKey: ['refunds', userId, isAdmin],
     queryFn: () => fetchRefunds(userId, isAdmin),
-    enabled: !!userId || isAdmin,
+    enabled: !!userId,
     staleTime: 1000 * 30,
   });
 };
 
-export const fetchUserProfile = async (id: string): Promise<UserProfile | null> => {
+export const useAllUsers = (isAdmin: boolean) => {
+  return useQuery({
+    queryKey: ['users_profiles'],
+    queryFn: fetchAllUserProfiles,
+    enabled: isAdmin,
+    staleTime: 1000 * 60 * 5,
+  });
+};
+
+export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
-    .from('profiles')
+    .from('users_profiles')
     .select('*')
-    .eq('id', id)
+    .eq('auth_uid', auth_uid)
     .single();
 
   if (profileError && profileError.code !== 'PGRST116') { // Ignore 'No rows found'
@@ -136,8 +155,5 @@ export const fetchUserProfile = async (id: string): Promise<UserProfile | null> 
   
   if (!profileData) return null;
 
-  // Fetch email from auth.users (requires RLS on auth.users, which is usually restricted)
-  // We will rely on the session data for email if needed, but for now, just return profile data.
-  
   return profileData as UserProfile;
 };

@@ -16,8 +16,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { toggleFavorite, favorites, addToCart, reviews } = useMarketplace();
   const isFavorite = favorites.includes(product.id);
   
-  // Cálculo de rating e reviews count
-  const productReviews = reviews.filter(r => r.product_id === product.id && r.is_approved);
+  // Cálculo de rating e reviews count (apenas reviews APROVADOS)
+  const productReviews = reviews.filter(r => r.product_id === product.id && r.status === 'Approved');
   const reviewsCount = productReviews.length;
   const averageRating = reviewsCount > 0 
     ? productReviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount 
@@ -34,7 +34,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <CardHeader className="p-0 relative">
         <Link to={`/product/${product.id}`}>
           <img
-            src={product.thumbnail_url}
+            src={product.thumbnail_url || '/placeholder.svg'}
             alt={product.title}
             className="w-full h-48 object-cover"
           />

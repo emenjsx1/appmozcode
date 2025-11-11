@@ -15,11 +15,12 @@ const LoginPage = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   
-  const { currentUser } = useMarketplace();
+  const { currentUser, loadingAuth } = useMarketplace();
   const navigate = useNavigate();
 
   React.useEffect(() => {
     if (currentUser) {
+      // Redirecionamento imediato após o login
       if (currentUser.role === "admin") {
         navigate("/admin/dashboard", { replace: true });
       } else {
@@ -49,6 +50,11 @@ const LoginPage = () => {
       setIsLoading(false);
     }
   };
+
+  if (loadingAuth || currentUser) {
+    // Evita que o formulário pisque enquanto o estado de autenticação está sendo resolvido
+    return <div className="flex justify-center items-center min-h-[60vh]">Carregando...</div>;
+  }
 
   return (
     <div className="flex justify-center items-center min-h-[60vh]">

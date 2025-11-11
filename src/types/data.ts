@@ -9,22 +9,26 @@ export type Category = {
   id: string;
   name: string;
   slug: string;
-  icon_name: string;
+  description: string | null;
+  icon_name: string | null;
   icon: React.ElementType; // Adicionado para compatibilidade com componentes existentes
 };
 
 export type Product = {
   id: string;
-  title: string; // Renomeado de 'name' para 'title'
-  description: string;
-  long_description: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  long_description: string | null;
+  category_id: string | null; // Mudança: Referencia ID da categoria
   price: number;
-  discount: number;
-  category_slug: string;
-  file_url: string;
-  thumbnail_url: string; // Renomeado de 'image_url' para 'thumbnail_url'
+  currency: string;
+  vendor: string | null;
+  thumbnail_url: string | null;
+  file_url: string | null;
+  type: string | null;
+  status: "Active" | "Paused" | "Removed";
   is_featured: boolean;
-  status: "Active" | "Inactive" | "Paused";
   created_at: string;
   // Simulação de planos (mantido no frontend por enquanto, mas não no DB)
   plans?: { name: string; price: number }[]; 
@@ -35,55 +39,57 @@ export type Review = {
   product_id: string;
   user_id: string;
   rating: number;
-  comment: string;
-  is_approved: boolean;
+  comment: string | null;
+  status: "Pending" | "Approved" | "Rejected"; // Mudança: status em vez de is_approved
   created_at: string;
   // Dados de join (para exibir o nome do usuário)
-  profiles?: { name: string };
+  users_profiles?: { full_name: string }; // Mudança: nome da tabela de join
 };
 
 export type UserProfile = {
-  id: string;
-  name: string;
-  phone: string;
-  role: "user" | "admin";
-  is_active: boolean;
-  avatar_url: string;
+  id: string; // ID da tabela users_profiles
+  auth_uid: string; // ID do auth.users
+  full_name: string; // Mudança: name -> full_name
+  email: string;
+  phone: string | null;
+  role: "user" | "admin" | "seller"; // Mudança: user -> client/user
+  is_active: boolean; // Mantido para compatibilidade com AdminUsers
+  avatar_url: string | null;
+  payment_number: string | null;
   created_at: string;
-  email?: string; // Email vem de auth.users, mas é útil aqui
 };
 
 export type OrderItem = {
   id: string;
   order_id: string;
   product_id: string | null;
-  product_name: string;
-  price: number;
+  product_title: string;
+  unit_price: number; // Mudança: price -> unit_price
   quantity: number;
   plan_details: string | null;
 };
 
 export type Order = {
   id: string;
-  user_id: string;
+  user_id: string; // auth.uid
   total: number;
-  status: "Completed" | "Pending" | "Cancelled" | "Refunded";
-  payment_method: string;
-  payment_id: string;
+  status: "Pending" | "Completed" | "Cancelled" | "Refunded";
+  payment_method: string | null;
+  payment_ref: string | null; // Mudança: payment_id -> payment_ref
   download_link: string | null;
   created_at: string;
   // Dados de join
-  profiles?: { name: string };
+  users_profiles?: { full_name: string }; // Mudança: profiles -> users_profiles
   order_items?: OrderItem[];
 };
 
 export type Refund = {
   id: string;
   order_id: string;
-  user_id: string; // Adicionado para facilitar RLS/lookup
+  requested_by: string; // auth.uid
   amount: number;
-  reason: string;
-  status: "Pending" | "Approved" | "Rejected";
+  reason: string | null;
+  status: "Pending" | "Approved" | "Denied";
   created_at: string;
   // Dados de join
   orders?: { user_id: string };

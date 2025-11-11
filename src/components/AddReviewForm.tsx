@@ -8,6 +8,8 @@ import { toast } from 'sonner';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface AddReviewFormProps {
   productId: string;
@@ -15,13 +17,14 @@ interface AddReviewFormProps {
 
 const AddReviewForm: React.FC<AddReviewFormProps> = ({ productId }) => {
   const { currentUser } = useMarketplace();
+  const queryClient = useQueryClient();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser) {
+    if (!currentUser || !currentUser.auth_uid) {
       toast.error("Você precisa estar logado para enviar um review.");
       return;
     }
@@ -32,13 +35,31 @@ const AddReviewForm: React.FC<AddReviewFormProps> = ({ productId }) => {
 
     setIsSubmitting(true);
 
-    // Simulação de envio de review
-    setTimeout(() => {
+    try {
+      const { error } = await supabase
+        .from('reviews')
+        .insert({
+          product_id: productId,
+          user_id: currentUser.auth_uid,
+          rating: rating,
+          comment: comment.trim(),
+          status: 'Pending', // Novo status padrão
+        });
+
+      if (error) throw new Error(error.message);
+
       toast.success("Review enviado com sucesso! Ele será publicado após a aprovação do administrador.");
       setRating(0);
       setComment('');
+      
+      // Invalida a query de reviews para que o admin veja o novo review pendente
+      queryClient.invalidateQueries({ queryKey: ['reviews'] });
+
+    } catch (error) {
+      toast.error("Erro ao enviar review: " + (error as Error).message);
+    } finally {
       setIsSubmitting(false);
-    }, 1500);
+    }
   };
 
   return (
