@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { formatMetical } from '@/lib/formatters';
@@ -8,11 +8,22 @@ import { cn } from '@/lib/utils';
 
 const QuickCheckoutCTA: React.FC = () => {
   const { cart } = useMarketplace();
+  const location = useLocation();
   
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
 
-  if (cartItemCount === 0) {
+  // Condição de exibição:
+  // 1. Deve haver itens no carrinho.
+  // 2. Não deve estar nas páginas /cart, /checkout, /login, /profile ou /admin.
+  const shouldShow = cartItemCount > 0 && 
+                     !location.pathname.startsWith('/cart') &&
+                     !location.pathname.startsWith('/checkout') &&
+                     !location.pathname.startsWith('/login') &&
+                     !location.pathname.startsWith('/profile') &&
+                     !location.pathname.startsWith('/admin');
+
+  if (!shouldShow) {
     return null;
   }
 
