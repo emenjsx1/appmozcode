@@ -20,7 +20,7 @@ const CheckoutSummaryMobile: React.FC<CheckoutSummaryMobileProps> = ({ total, is
           <p className="text-2xl font-extrabold text-primary">{formatMetical(total)}</p>
         </div>
         <Button 
-          type="submit" 
+          type="button" // Mudando para type="button" e usando onClick para chamar onSubmit, já que está fora do form
           size="lg" 
           className={cn(
             "w-1/2 bg-destructive hover:bg-destructive/90", // Usando cor destrutiva (vermelho)

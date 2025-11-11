@@ -11,11 +11,12 @@ import AdminOrders from '@/components/admin/AdminOrders';
 import AdminRefunds from '@/components/admin/AdminRefunds';
 import AdminSettings from '@/components/admin/AdminSettings';
 import AdminSidebar from '@/components/admin/AdminSidebar';
+import AdminCategories from '@/components/admin/AdminCategories'; // Importado
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import NotFound from '@/pages/NotFound';
-import ThemeToggle from '@/components/ThemeToggle'; // Importado
+import ThemeToggle from '@/components/ThemeToggle';
 
 const AdminDashboard = () => {
   const { logout } = useMarketplace();
@@ -43,6 +44,8 @@ const AdminDashboard = () => {
         return 'Pedidos e Vendas';
       case 'products':
         return 'Gerenciamento de Produtos';
+      case 'categories': // NOVO
+        return 'Gerenciamento de Categorias';
       case 'users':
         return 'Gerenciamento de Usuários';
       case 'reviews':
@@ -117,6 +120,7 @@ const AdminDashboard = () => {
             <Route path="/dashboard" element={<AdminOverview />} />
             <Route path="/orders" element={<AdminOrders />} />
             <Route path="/products" element={<AdminProducts />} />
+            <Route path="/categories" element={<AdminCategories />} /> {/* NOVA ROTA */}
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
             <Route path="/refunds" element={<AdminRefunds />} />

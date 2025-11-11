@@ -48,7 +48,11 @@ const CheckoutPage = () => {
   };
 
   const handleFinalizePurchase = (e: React.FormEvent) => {
-    e.preventDefault();
+    // Previne o comportamento padrão apenas se for um evento de formulário (desktop)
+    if (e && 'preventDefault' in e) {
+        e.preventDefault();
+    }
+    
     if (!currentUser || cart.length === 0) return;
     if (!contactInfo.phone || !contactInfo.paymentNumber) {
         toast.error("Por favor, preencha o telefone e o número de pagamento.");
