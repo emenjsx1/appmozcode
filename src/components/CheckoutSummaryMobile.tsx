@@ -13,7 +13,7 @@ interface CheckoutSummaryMobileProps {
 
 const CheckoutSummaryMobile: React.FC<CheckoutSummaryMobileProps> = ({ total, isProcessing, selectedPaymentMethod, onSubmit }) => {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t shadow-2xl p-4 lg:hidden">
+    <div className="fixed bottom-0 left-0 right-0 z-[60] bg-card border-t shadow-2xl p-4 pb-6 lg:hidden">
       <div className="flex justify-between items-center">
         <div>
           <p className="text-sm text-muted-foreground">Total a Pagar:</p>

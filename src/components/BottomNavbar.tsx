@@ -16,8 +16,8 @@ const BottomNavbar = () => {
   const location = useLocation();
   const { currentUser } = useMarketplace();
 
-  // Hide search link if we are already on the search command dialog
-  if (location.pathname.startsWith('/admin')) return null;
+  // Ocultar se estiver no admin, checkout, ou se o QuickCheckoutCTA estiver ativo (embora o QuickCheckoutCTA se esconda no checkout)
+  if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/checkout')) return null;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t shadow-lg lg:hidden">
