@@ -9,6 +9,7 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { cn } from '@/lib/utils';
 import { ICON_MAP } from '@/types/data';
 import { Skeleton } from '@/components/ui/skeleton';
+import HeroBanner from '@/components/HeroBanner'; // Importado
 
 const CategorySkeleton = () => (
   <div className="pl-4 basis-1/3 sm:basis-1/4 lg:basis-1/6">
@@ -46,6 +47,16 @@ const Index = () => {
 
   return (
     <div className="space-y-12 p-4 md:p-0">
+      
+      {/* Hero Banner */}
+      <HeroBanner 
+        title="Super Promoção de Verão!"
+        subtitle="Descontos de até 50% em todos os softwares e créditos premium. Não perca!"
+        ctaText="Ver Ofertas"
+        ctaLink="/category/software" // Simulação de link para uma categoria
+        imageUrl="/placeholder.svg" // Usando placeholder.svg como imagem de fundo
+      />
+
       <h1 className="text-4xl font-bold text-center mb-8">
         Explore Nossos Produtos Digitais
       </h1>
