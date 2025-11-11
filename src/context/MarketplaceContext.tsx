@@ -68,10 +68,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   // --- Auth State Management ---
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const handleSession = async (session: Session | null) => {
       setSession(session);
       setSupabaseUser(session?.user || null);
-      setLoadingAuth(true);
       
       if (session?.user) {
         try {
@@ -79,7 +78,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           if (profile) {
             setCurrentUser({ ...profile, email: session.user.email || '' });
           } else {
-            // Fallback: If profile doesn't exist immediately after trigger runs
+            // Fallback if profile doesn't exist immediately
             setCurrentUser({ 
               id: 'temp', // Placeholder ID
               auth_uid: session.user.id,
@@ -101,23 +100,25 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setCurrentUser(null);
       }
       setLoadingAuth(false);
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        // Clear state on sign out
+        handleSession(null);
+      } else if (session) {
+        // Handle sign in, initial session, or token refresh
+        handleSession(session);
+      }
     });
 
-    // Fetch initial session status
+    // Fetch initial session status and set loadingAuth to false afterwards
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-        if (session) {
-            setSession(session);
-            setSupabaseUser(session.user);
-            // Fetch profile immediately if session exists
-            try {
-                const profile = await fetchUserProfile(session.user.id);
-                if (profile) {
-                    setCurrentUser({ ...profile, email: session.user.email || '' });
-                }
-            } catch (e) {
-                console.error("Error fetching initial profile:", e);
-            }
-        }
+        await handleSession(session);
+    }).catch((e) => {
+        console.error("Error fetching initial session:", e);
+        handleSession(null); // Ensure state is cleared on error
+    }).finally(() => {
         setLoadingAuth(false);
     });
 
