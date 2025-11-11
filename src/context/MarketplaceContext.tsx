@@ -239,8 +239,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const orderItemsPayload = cart.map(item => ({
         order_id: orderId,
         product_id: item.id,
-        product_name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""), // CORRIGIDO: product_title -> product_name
-        unit_price: item.planPrice || item.price, // Usando unit_price
+        product_name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""), // Usando product_name
+        price: item.planPrice || item.price, // CORRIGIDO: Usando price
         quantity: item.quantity,
         plan_details: item.selectedPlan || null,
       }));
