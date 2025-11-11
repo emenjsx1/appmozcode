@@ -74,9 +74,10 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
 const fetchRefunds = async (userId: string | null, isAdmin: boolean): Promise<Refund[]> => {
   if (!userId) return [];
   
+  // Usamos 'requested_by:users_profiles(full_name)' para fazer o JOIN através da nova FK
   let query = supabase
     .from('refunds')
-    .select('*, orders(user_id), users_profiles(full_name)') // Added users_profiles join
+    .select('*, orders(user_id), requested_by:users_profiles(full_name)') 
     .order('created_at', { ascending: false });
 
   const { data, error } = await query;
@@ -85,10 +86,12 @@ const fetchRefunds = async (userId: string | null, isAdmin: boolean): Promise<Re
     console.error("Supabase Error (Refunds):", error.message);
     throw new Error(error.message);
   }
+  
+  // Mapeamento para garantir que o nome do solicitante seja acessível
   return data.map(r => ({
     ...r,
     user_id: r.orders?.user_id || 'unknown', // Extract user_id from joined order
-    requested_by_name: r.users_profiles?.full_name || 'N/A' // Extract requester name
+    requested_by_name: Array.isArray(r.requested_by) ? r.requested_by[0]?.full_name : r.requested_by?.full_name || 'N/A' // Extract requester name
   })) as Refund[];
 };
 
