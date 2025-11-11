@@ -41,9 +41,13 @@ export const signupWithEmail = async (email: string, password: string, name: str
 
 export const logout = async () => {
   const { error } = await supabase.auth.signOut();
-  if (error) {
+  
+  // Ignoramos o erro 'Auth session missing!' (400) pois o objetivo é sair de qualquer forma.
+  if (error && !error.message.includes('Auth session missing!')) {
     toast.error("Erro ao sair: " + error.message);
     throw error;
   }
+  
+  // Se não houver erro ou se for o erro de sessão ausente, consideramos o logout bem-sucedido.
   toast.info("Você saiu da sua conta.");
 };
