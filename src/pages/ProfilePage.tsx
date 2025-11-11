@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera } from 'lucide-react';
+import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
@@ -231,10 +231,10 @@ const OrderHistory = () => {
                   {order.order_items?.map((item, index) => (
                     <li key={index} className="flex justify-between items-center">
                       <span className="text-muted-foreground">
-                        {item.quantity}x {item.product_title}
+                        {item.quantity}x {item.product_name}
                       </span>
                       {order.status === "Completed" ? (
-                        <AccessButton itemName={item.product_title} downloadLink={order.download_link} />
+                        <AccessButton itemName={item.product_name} downloadLink={order.download_link} />
                       ) : (
                         <Button variant="outline" size="sm" disabled>Pendente</Button>
                       )}
@@ -317,7 +317,7 @@ const ProfileSupport = () => (
 
 const ProfilePage = () => {
   const location = useLocation();
-  const { currentUser } = useMarketplace();
+  const { currentUser, isAdmin } = useMarketplace();
 
   if (!currentUser) return <Navigate to="/login" replace />;
 
@@ -328,6 +328,11 @@ const ProfilePage = () => {
     { name: 'Configurações', path: '/profile/settings', icon: Settings },
     { name: 'Suporte', path: '/profile/support', icon: HelpCircle },
   ];
+  
+  // Adiciona o link do Admin Dashboard se for administrador
+  if (isAdmin) {
+    navItems.push({ name: 'Painel Admin', path: '/admin/dashboard', icon: LayoutDashboard });
+  }
 
   return (
     <div className="space-y-8">
@@ -346,7 +351,9 @@ const ProfilePage = () => {
                     "flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:bg-accent",
                     location.pathname === item.path || (location.pathname === '/profile' && item.path === '/profile')
                       ? "bg-accent font-semibold text-primary"
-                      : "text-muted-foreground"
+                      : "text-muted-foreground",
+                    // Estilo especial para o link do Admin
+                    item.name === 'Painel Admin' && "mt-4 border-t pt-4 border-border text-primary hover:text-primary hover:bg-accent/50"
                   )}
                 >
                   <item.icon className="h-4 w-4" />
