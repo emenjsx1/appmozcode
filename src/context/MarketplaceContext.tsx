@@ -21,6 +21,8 @@ interface MarketplaceContextType {
   currentUser: UserProfile | null;
   session: Session | null;
   loadingAuth: boolean;
+  loadingProducts: boolean; // Adicionado
+  loadingCategories: boolean; // Adicionado
   addToCart: (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
@@ -285,11 +287,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         orders,
         reviews,
         refunds,
-        users, // Exportando usuários para AdminUsers
+        users,
         cart,
         currentUser,
         session,
         loadingAuth,
+        loadingProducts, // Exportado
+        loadingCategories, // Exportado
         addToCart,
         removeFromCart,
         updateCartQuantity,
