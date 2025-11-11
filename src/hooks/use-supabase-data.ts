@@ -69,9 +69,9 @@ const fetchOrderItems = async (orderIds: string[]): Promise<OrderItem[]> => {
 const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Order[]> => {
   if (!userId) return [];
   
-  // Consulta a View orders_with_profiles
+  // 1. Consulta a tabela orders original
   let query = supabase
-    .from('orders_with_profiles') // Usando a View
+    .from('orders')
     .select('*')
     .order('created_at', { ascending: false });
 
@@ -84,13 +84,40 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
   
   const orders = ordersData as Order[];
   
-  // Busca os itens de pedido separadamente
+  // 2. Busca os IDs de usuário únicos
+  const uniqueUserIds = Array.from(new Set(orders.map(o => o.user_id)));
+  
+  // 3. Busca os nomes completos dos usuários usando a função de lookup (ou fetchAllUserProfiles se for admin)
+  // Para simplificar e evitar chamadas individuais, vamos buscar todos os perfis se for admin, ou apenas os perfis necessários se for usuário.
+  
+  let userProfiles: UserProfile[] = [];
+  if (isAdmin) {
+      // Se for admin, buscamos todos os perfis (já feito pelo useAllUsers, mas fazemos aqui para garantir o mapeamento)
+      const { data: profilesData } = await supabase
+        .from('users_profiles')
+        .select('auth_uid, full_name')
+        .in('auth_uid', uniqueUserIds);
+      userProfiles = profilesData || [];
+  } else {
+      // Se for usuário, o RLS garante que ele só veja seus próprios pedidos, mas precisamos do nome.
+      // Vamos buscar os perfis necessários.
+      const { data: profilesData } = await supabase
+        .from('users_profiles')
+        .select('auth_uid, full_name')
+        .in('auth_uid', uniqueUserIds);
+      userProfiles = profilesData || [];
+  }
+  
+  const userMap = new Map(userProfiles.map(p => [p.auth_uid, p.full_name]));
+  
+  // 4. Busca os itens de pedido separadamente
   const orderIds = orders.map(o => o.id);
   const items = await fetchOrderItems(orderIds);
   
-  // Mapeia os itens de volta para os pedidos
+  // 5. Mapeia os itens e o nome do usuário de volta para os pedidos
   return orders.map(order => ({
       ...order,
+      user_full_name: userMap.get(order.user_id) || 'Usuário Desconhecido',
       order_items: items.filter(item => item.order_id === order.id)
   }));
 };
@@ -98,24 +125,38 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
 const fetchRefunds = async (userId: string | null, isAdmin: boolean): Promise<Refund[]> => {
   if (!userId) return [];
   
-  // Usamos 'requested_by:users_profiles(full_name)' para fazer o JOIN através da nova FK
+  // Revertendo o JOIN de refunds para usar a sintaxe simples, pois o JOIN complexo falhou.
+  // Vamos buscar o nome do solicitante separadamente no mapeamento.
   let query = supabase
     .from('refunds')
-    .select('*, orders(user_id), requested_by:users_profiles(full_name)') 
+    .select('*, orders(user_id)') 
     .order('created_at', { ascending: false });
 
-  const { data, error } = await query;
+  const { data: refundsData, error } = await query;
 
   if (error) {
     console.error("Supabase Error (Refunds):", error.message);
     throw new Error(error.message);
   }
   
+  const refunds = refundsData as Refund[];
+  
+  // Busca os IDs de usuário únicos
+  const uniqueRequesterIds = Array.from(new Set(refunds.map(r => r.requested_by)));
+  
+  // Busca os nomes completos dos solicitantes
+  const { data: profilesData } = await supabase
+    .from('users_profiles')
+    .select('auth_uid, full_name')
+    .in('auth_uid', uniqueRequesterIds);
+    
+  const requesterMap = new Map((profilesData || []).map(p => [p.auth_uid, p.full_name]));
+
   // Mapeamento para garantir que o nome do solicitante seja acessível
-  return data.map(r => ({
+  return refunds.map(r => ({
     ...r,
     user_id: r.orders?.user_id || 'unknown', // Extract user_id from joined order
-    requested_by_name: Array.isArray(r.requested_by) ? r.requested_by[0]?.full_name : r.requested_by?.full_name || 'N/A' // Extract requester name
+    requested_by_name: requesterMap.get(r.requested_by) || 'N/A'
   })) as Refund[];
 };
 
