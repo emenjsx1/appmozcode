@@ -16,18 +16,18 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 // Sub-componentes do Perfil
 
 const ProfileOverview = () => {
-  const { currentUser, orders, favorites, updateUser } = useMarketplace();
+  const { currentUser, orders, favorites, updateUserProfile } = useMarketplace();
   if (!currentUser) return null;
 
   const [formData, setFormData] = useState({
     name: currentUser.name,
     phone: currentUser.phone || '',
-    paymentNumber: currentUser.paymentNumber || '',
+    // paymentNumber is not stored in profiles table, removing it from state/update logic for now
   });
   const [isEditing, setIsEditing] = useState(false);
-  const [profileImage, setProfileImage] = useState(currentUser.profileImageUrl || '');
+  const [profileImage, setProfileImage] = useState(currentUser.avatar_url || '');
 
-  const userOrders = orders.filter(o => o.userId === currentUser.id);
+  const userOrders = orders.filter(o => o.user_id === currentUser.id);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -39,16 +39,18 @@ const ProfileOverview = () => {
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setProfileImage(reader.result as string);
-        updateUser({ profileImageUrl: reader.result as string });
-        toast.success("Imagem de perfil atualizada!");
+        const newImageUrl = reader.result as string;
+        setProfileImage(newImageUrl);
+        // In a real app, this would upload to Supabase Storage and get the URL
+        updateUserProfile({ avatar_url: newImageUrl });
+        toast.success("Imagem de perfil atualizada! (Simulação de Upload)");
       };
       reader.readAsDataURL(file);
     }
   };
 
   const handleSave = () => {
-    updateUser(formData);
+    updateUserProfile(formData);
     setIsEditing(false);
   };
 
@@ -99,9 +101,10 @@ const ProfileOverview = () => {
                 <Label htmlFor="phone">Telefone</Label>
                 <Input id="phone" name="phone" value={formData.phone} onChange={handleChange} disabled={!isEditing} placeholder="84 XXX XXXX" />
               </div>
+              {/* Payment Number is now handled in Checkout, not stored permanently in profile */}
               <div className="space-y-2">
-                <Label htmlFor="paymentNumber">Nº de Pagamento (M-Pesa/e-Mola)</Label>
-                <Input id="paymentNumber" name="paymentNumber" value={formData.paymentNumber} onChange={handleChange} disabled={!isEditing} placeholder="84/82 XXX XXXX" />
+                <Label htmlFor="role">Função</Label>
+                <Input id="role" value={currentUser.role === 'admin' ? 'Administrador' : 'Cliente'} disabled />
               </div>
             </div>
           </div>
@@ -145,15 +148,23 @@ const ProfileOverview = () => {
   );
 };
 
-const AccessButton: React.FC<{ itemName: string }> = ({ itemName }) => {
+const AccessButton: React.FC<{ itemName: string, downloadLink: string | null }> = ({ itemName, downloadLink }) => {
   const handleAccess = () => {
-    if (itemName.includes("Gift Card") || itemName.includes("Credits")) {
-      toast.info(`Simulação: Chave/Código para "${itemName}" copiado para a área de transferência!`);
-    } else if (itemName.includes("Netflix") || itemName.includes("Disney")) {
-      toast.info(`Simulação: Detalhes de acesso para "${itemName}" enviados para ${useMarketplace().currentUser?.email}.`);
-    } else {
-      toast.info(`Simulação: Download do arquivo para "${itemName}" iniciado.`);
+    if (!downloadLink) {
+      toast.error("Link de download não disponível. Contate o suporte.");
+      return;
     }
+    
+    // Simulação de acesso/download
+    if (itemName.includes("Gift Card") || itemName.includes("Credits")) {
+      toast.info(`Simulação: Chave/Código para "${itemName}" copiado para a área de transferência! Link: ${downloadLink}`);
+    } else if (itemName.includes("Netflix") || itemName.includes("Disney")) {
+      toast.info(`Simulação: Detalhes de acesso para "${itemName}" enviados. Link: ${downloadLink}`);
+    } else {
+      toast.success(`Download para "${itemName}" iniciado. Link: ${downloadLink}`);
+    }
+    
+    // Em um cenário real, você faria window.open(downloadLink)
   };
 
   const getIcon = () => {
@@ -169,7 +180,7 @@ const AccessButton: React.FC<{ itemName: string }> = ({ itemName }) => {
   };
 
   return (
-    <Button variant="secondary" size="sm" onClick={handleAccess}>
+    <Button variant="secondary" size="sm" onClick={handleAccess} disabled={!downloadLink}>
       {getIcon()}
       {getLabel()}
     </Button>
@@ -180,7 +191,7 @@ const AccessButton: React.FC<{ itemName: string }> = ({ itemName }) => {
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
   
-  const userOrders = orders.filter(o => o.userId === currentUser?.id).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const userOrders = orders.filter(o => o.user_id === currentUser?.id).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   return (
     <Card>
@@ -195,27 +206,29 @@ const OrderHistory = () => {
             {userOrders.map(order => (
               <div key={order.id} className="border p-4 rounded-lg shadow-sm">
                 <div className="flex justify-between items-center mb-2">
-                  <span className="font-semibold">Pedido #{order.id}</span>
+                  <span className="font-semibold">Pedido #{order.id.substring(0, 8)}...</span>
                   <span className={cn("px-2 py-1 text-xs font-medium rounded-full", 
-                    order.status === "Completed" ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300" : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300"
+                    order.status === "Completed" ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300" : 
+                    order.status === "Pending" ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300" :
+                    "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
                   )}>
                     {order.status}
                   </span>
                 </div>
-                <p className="text-sm text-muted-foreground">Data: {order.date}</p>
+                <p className="text-sm text-muted-foreground">Data: {new Date(order.created_at).toLocaleDateString()}</p>
                 <p className="text-xl font-bold mt-1">Total: {formatMetical(order.total)}</p>
                 
                 <Separator className="my-3" />
 
                 <h4 className="font-medium mb-2">Itens Comprados:</h4>
                 <ul className="text-sm space-y-2">
-                  {order.items.map((item, index) => (
+                  {order.order_items?.map((item, index) => (
                     <li key={index} className="flex justify-between items-center">
                       <span className="text-muted-foreground">
-                        {item.quantity}x {item.name}
+                        {item.quantity}x {item.product_name}
                       </span>
                       {order.status === "Completed" ? (
-                        <AccessButton itemName={item.name} />
+                        <AccessButton itemName={item.product_name} downloadLink={order.download_link} />
                       ) : (
                         <Button variant="outline" size="sm" disabled>Pendente</Button>
                       )}

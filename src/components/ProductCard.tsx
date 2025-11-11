@@ -16,7 +16,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { toggleFavorite, favorites, addToCart, reviews } = useMarketplace();
   const isFavorite = favorites.includes(product.id);
   
-  // Cálculo simulado de rating e reviews count (usando dados do contexto)
+  // Cálculo de rating e reviews count
   const productReviews = reviews.filter(r => r.product_id === product.id && r.is_approved);
   const reviewsCount = productReviews.length;
   const averageRating = reviewsCount > 0 
@@ -34,8 +34,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <CardHeader className="p-0 relative">
         <Link to={`/product/${product.id}`}>
           <img
-            src={product.image_url}
-            alt={product.name}
+            src={product.thumbnail_url}
+            alt={product.title}
             className="w-full h-48 object-cover"
           />
         </Link>
@@ -51,7 +51,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <CardContent className="flex-grow p-3 space-y-1 sm:p-4">
         <Link to={`/product/${product.id}`}>
           <CardTitle className="text-base font-semibold hover:text-primary transition-colors line-clamp-2 sm:text-lg">
-            {product.name}
+            {product.title}
           </CardTitle>
         </Link>
         <div className="flex items-center space-x-1 text-sm">
@@ -62,7 +62,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem] hidden sm:block">{product.description}</p>
       </CardContent>
       <CardFooter className="flex flex-col items-start p-3 pt-0 space-y-2 sm:p-4 sm:pt-0">
-        <span className="text-lg font-extrabold text-primary md:text-2xl"> {/* Alterado de text-xl para text-lg */}
+        <span className="text-lg font-extrabold text-primary md:text-2xl">
           {formatMetical(product.price)}
         </span>
         <Button 

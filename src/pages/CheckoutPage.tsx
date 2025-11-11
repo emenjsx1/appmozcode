@@ -10,18 +10,18 @@ import { formatMetical } from '@/lib/formatters';
 import { ShoppingCart, CheckCircle, Radio, Phone, Mail, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile'; // Importado
+import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
 
 const CheckoutPage = () => {
-  const { cart, currentUser, checkout, updateUser } = useMarketplace();
+  const { cart, currentUser, checkout, updateUserProfile } = useMarketplace();
   const navigate = useNavigate();
   
   const [contactInfo, setContactInfo] = useState({
     name: currentUser?.name || '',
     email: currentUser?.email || '',
     phone: currentUser?.phone || '',
-    paymentNumber: currentUser?.paymentNumber || '',
   });
+  const [paymentId, setPaymentId] = useState(''); // Novo campo para ID da transação/comprovativo
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('mpesa');
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -47,31 +47,37 @@ const CheckoutPage = () => {
     setContactInfo(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleFinalizePurchase = (e: React.FormEvent) => {
-    // Previne o comportamento padrão apenas se for um evento de formulário (desktop)
+  const handleFinalizePurchase = async (e: React.FormEvent) => {
     if (e && 'preventDefault' in e) {
         e.preventDefault();
     }
     
     if (!currentUser || cart.length === 0) return;
-    if (!contactInfo.phone || !contactInfo.paymentNumber) {
-        toast.error("Por favor, preencha o telefone e o número de pagamento.");
+    if (!contactInfo.phone) {
+        toast.error("Por favor, preencha o telefone.");
+        return;
+    }
+    if (!paymentId) {
+        toast.error("Por favor, insira o ID da Transação ou Comprovativo.");
         return;
     }
 
     setIsProcessing(true);
     
-    // 1. Atualiza os dados do usuário no contexto (simulação de salvamento)
-    updateUser({ phone: contactInfo.phone, paymentNumber: contactInfo.paymentNumber });
+    try {
+        // 1. Atualiza o telefone do usuário no perfil
+        await updateUserProfile({ phone: contactInfo.phone, name: contactInfo.name });
 
-    // 2. Inicia o processo de checkout (que inclui a simulação de pagamento)
-    checkout(selectedPaymentMethod); 
-    
-    // Redireciona para o histórico de pedidos após a simulação de processamento
-    setTimeout(() => {
-      setIsProcessing(false);
-      navigate('/profile/orders');
-    }, 2500); // Tempo maior para permitir que o toast de sucesso do checkout apareça
+        // 2. Inicia o processo de checkout (cria a ordem no DB)
+        await checkout(selectedPaymentMethod, paymentId); 
+        
+        // Redireciona para o histórico de pedidos
+        navigate('/profile/orders');
+    } catch (error) {
+        // Erro já tratado no contexto
+    } finally {
+        setIsProcessing(false);
+    }
   };
 
   if (!currentUser || cart.length === 0) {
@@ -79,14 +85,14 @@ const CheckoutPage = () => {
   }
 
   return (
-    <div className="space-y-8 pb-20 lg:pb-0"> {/* Adicionando padding inferior para o mobile summary bar */}
+    <div className="space-y-8 pb-20 lg:pb-0">
       <h1 className="text-4xl font-bold">Finalizar Compra</h1>
       
       <div className="grid lg:grid-cols-3 gap-8">
-        {/* Coluna 1: Informações de Contato e Entrega */}
+        {/* Coluna 1: Informações de Contato e Pagamento */}
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-2xl">1. Detalhes de Contato e Entrega</CardTitle>
+            <CardTitle className="text-2xl">1. Detalhes de Contato e Pagamento</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleFinalizePurchase} className="space-y-6">
@@ -102,15 +108,9 @@ const CheckoutPage = () => {
                 </div>
               </div>
               
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Telefone (Simulado)</Label>
-                  <Input id="phone" name="phone" type="tel" placeholder="84 XXX XXXX" value={contactInfo.phone} onChange={handleInputChange} required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="paymentNumber">Número de Pagamento (M-Pesa/e-Mola)</Label>
-                  <Input id="paymentNumber" name="paymentNumber" type="tel" placeholder="84/82 XXX XXXX" value={contactInfo.paymentNumber} onChange={handleInputChange} required />
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="phone">Telefone</Label>
+                <Input id="phone" name="phone" type="tel" placeholder="84 XXX XXXX" value={contactInfo.phone} onChange={handleInputChange} required />
               </div>
               
               <Separator />
@@ -132,11 +132,24 @@ const CheckoutPage = () => {
                   <span className="block text-sm font-medium">e-Mola</span>
                 </Label>
               </RadioGroup>
+              
+              <div className="space-y-2 pt-4">
+                <Label htmlFor="paymentId">ID da Transação / Comprovativo</Label>
+                <Input 
+                    id="paymentId" 
+                    name="paymentId" 
+                    placeholder="Ex: MP240710.1234.A12345" 
+                    value={paymentId} 
+                    onChange={(e) => setPaymentId(e.target.value)} 
+                    required 
+                />
+                <p className="text-xs text-muted-foreground">Insira o código de confirmação da transação para que o administrador possa verificar o pagamento.</p>
+              </div>
 
               {/* Botão de Pagamento Desktop */}
               <Button 
                 type="submit" 
-                className="w-full hidden lg:flex bg-destructive hover:bg-destructive/90" // Cor Destructive (Vermelho)
+                className="w-full hidden lg:flex bg-destructive hover:bg-destructive/90"
                 size="lg" 
                 disabled={isProcessing}
               >
@@ -154,7 +167,7 @@ const CheckoutPage = () => {
           <CardContent className="space-y-4">
             {cart.map(item => (
               <div key={item.id + (item.selectedPlan || "")} className="flex justify-between text-sm">
-                <span className="text-muted-foreground line-clamp-1">{item.quantity}x {item.name} ({item.selectedPlan || 'Padrão'})</span>
+                <span className="text-muted-foreground line-clamp-1">{item.quantity}x {item.title} ({item.selectedPlan || 'Padrão'})</span>
                 <span className="font-medium">{formatMetical(item.quantity * (item.planPrice || item.price))}</span>
               </div>
             ))}

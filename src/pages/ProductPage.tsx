@@ -78,12 +78,12 @@ const ProductPage = () => {
         {/* Coluna Esquerda: Imagem e Detalhes */}
         <div>
           <img
-            src={product.image_url}
-            alt={product.name}
+            src={product.thumbnail_url}
+            alt={product.title}
             className="w-full h-96 object-cover rounded-lg shadow-lg"
           />
           <div className="mt-6">
-            <h2 className="text-3xl font-bold mb-2">{product.name}</h2>
+            <h2 className="text-3xl font-bold mb-2">{product.title}</h2>
             <div className="flex items-center space-x-2 mb-4">
               <div className="flex items-center">
                 {[...Array(5)].map((_, i) => (
@@ -95,7 +95,7 @@ const ProductPage = () => {
               </div>
               <span className="text-sm text-muted-foreground">({productReviews.length} avaliações)</span>
             </div>
-            <p className="text-xl md:text-2xl font-extrabold text-primary mb-4">{formatMetical(currentPrice)}</p> {/* Ajustado para text-xl no mobile */}
+            <p className="text-xl md:text-2xl font-extrabold text-primary mb-4">{formatMetical(currentPrice)}</p>
             <p className="text-muted-foreground">{product.description}</p>
           </div>
         </div>
@@ -175,7 +175,7 @@ const ProductPage = () => {
                 <CardContent className="p-4">
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex items-center space-x-2">
-                      <span className="font-semibold">{review.profiles?.first_name || 'Usuário'}</span>
+                      <span className="font-semibold">{review.profiles?.name || 'Usuário'}</span>
                       <div className="flex">
                         {[...Array(5)].map((_, i) => (
                           <Star

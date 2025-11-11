@@ -5,10 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useMarketplace } from "@/context/MarketplaceContext";
 import { useNavigate } from "react-router-dom";
+import { loginWithEmail, signupWithEmail } from "@/utils/auth";
+import { toast } from "sonner";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
-  const { login, currentUser } = useMarketplace();
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [isLogin, setIsLogin] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const { currentUser } = useMarketplace();
   const navigate = useNavigate();
 
   React.useEffect(() => {
@@ -21,10 +28,25 @@ const LoginPage = () => {
     }
   }, [currentUser, navigate]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email) {
-      login(email);
+    setIsLoading(true);
+    
+    try {
+      if (isLogin) {
+        await loginWithEmail(email, password);
+      } else {
+        if (!name) {
+          toast.error("Por favor, insira seu nome.");
+          setIsLoading(false);
+          return;
+        }
+        await signupWithEmail(email, password, name);
+      }
+    } catch (error) {
+      // Error handled by auth.ts
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -32,12 +54,25 @@ const LoginPage = () => {
     <div className="flex justify-center items-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl text-center">Acesse MozCodes</CardTitle>
+          <CardTitle className="text-2xl text-center">{isLogin ? "Acesse sua Conta" : "Crie sua Conta"}</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            {!isLogin && (
+              <div className="space-y-2">
+                <Label htmlFor="name">Nome Completo</Label>
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="Seu Nome"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
+            )}
             <div className="space-y-2">
-              <Label htmlFor="email">E-mail ou Telefone (Simulado)</Label>
+              <Label htmlFor="email">E-mail</Label>
               <Input
                 id="email"
                 type="email"
@@ -47,11 +82,30 @@ const LoginPage = () => {
                 required
               />
             </div>
-            <Button type="submit" className="w-full">
-              Entrar / Criar Conta
+            <div className="space-y-2">
+              <Label htmlFor="password">Senha</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="********"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={isLoading}>
+              {isLoading ? (isLogin ? "Entrando..." : "Criando Conta...") : (isLogin ? "Entrar" : "Criar Conta")}
             </Button>
             <p className="text-sm text-center text-muted-foreground pt-2">
-              O login é simulado. Use "admin@mozzcodes.com" para acessar o painel de administrador.
+              {isLogin ? "Não tem uma conta?" : "Já tem uma conta?"}{" "}
+              <Button 
+                type="button" 
+                variant="link" 
+                onClick={() => setIsLogin(!isLogin)}
+                className="p-0 h-auto"
+              >
+                {isLogin ? "Cadastre-se" : "Fazer Login"}
+              </Button>
             </p>
           </form>
         </CardContent>

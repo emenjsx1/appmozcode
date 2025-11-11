@@ -4,10 +4,11 @@ import { useMarketplace } from '@/context/MarketplaceContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { ArrowRight, CheckCircle, XCircle, Clock, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
-import { Order } from '@/data/mockData';
+import { Order } from '@/types/data';
+import { supabase } from '@/integrations/supabase/client';
 
 const getStatusBadge = (status: Order['status']) => {
   switch (status) {
@@ -17,20 +18,58 @@ const getStatusBadge = (status: Order['status']) => {
       return <Badge variant="secondary" className="bg-yellow-500 hover:bg-yellow-500/90 text-black">Pendente</Badge>;
     case 'Cancelled':
       return <Badge variant="destructive">Cancelado</Badge>;
+    case 'Refunded':
+      return <Badge className="bg-red-700 hover:bg-red-700/90">Reembolsado</Badge>;
     default:
       return <Badge variant="outline">Desconhecido</Badge>;
   }
 };
 
 const AdminOrders = () => {
-  const { orders } = useMarketplace();
+  const { orders, refetchAllData } = useMarketplace();
   
-  // Ordenar pedidos do mais recente para o mais antigo
-  const sortedOrders = [...orders].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  // Ordenar pedidos do mais recente para o mais antigo (usando created_at)
+  const sortedOrders = [...orders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-  const handleUpdateStatus = (orderId: string, newStatus: Order['status']) => {
-    toast.info(`Simulação: Status do Pedido #${orderId} alterado para ${newStatus}.`);
-    // Lógica real de atualização de status seria implementada aqui.
+  const handleUpdateStatus = async (orderId: string, newStatus: Order['status']) => {
+    const loadingToastId = toast.loading(`Atualizando status do Pedido #${orderId.substring(0, 8)}...`);
+    
+    try {
+      const updatePayload: Partial<Order> = { status: newStatus };
+      
+      // If completing, simulate adding a download link (in a real app, this would be the product file URL)
+      if (newStatus === 'Completed') {
+        // Fetch product file URL from order items (assuming single item per order for simplicity)
+        const { data: itemsData } = await supabase.from('order_items').select('product_id').eq('order_id', orderId).limit(1).single();
+        
+        if (itemsData?.product_id) {
+            const { data: productData } = await supabase.from('products').select('file_url').eq('id', itemsData.product_id).single();
+            if (productData?.file_url) {
+                updatePayload.download_link = productData.file_url;
+            }
+        }
+      }
+
+      const { error } = await supabase
+        .from('orders')
+        .update(updatePayload)
+        .eq('id', orderId);
+
+      if (error) throw new Error(error.message);
+
+      toast.dismiss(loadingToastId);
+      toast.success(`Status do Pedido #${orderId.substring(0, 8)} alterado para ${newStatus}.`);
+      refetchAllData();
+
+    } catch (error) {
+      toast.dismiss(loadingToastId);
+      toast.error("Erro ao atualizar status: " + (error as Error).message);
+    }
+  };
+  
+  const handleDownloadLink = (link: string) => {
+    window.open(link, '_blank');
+    toast.info("Download iniciado (Simulação).");
   };
 
   return (
@@ -56,16 +95,16 @@ const AdminOrders = () => {
               <TableBody>
                 {sortedOrders.map((order) => (
                   <TableRow key={order.id}>
-                    <TableCell className="font-medium">{order.id}</TableCell>
-                    <TableCell>{order.userName}</TableCell>
-                    <TableCell>{order.date}</TableCell>
+                    <TableCell className="font-medium">{order.id.substring(0, 8)}...</TableCell>
+                    <TableCell>{order.profiles?.name || 'N/A'}</TableCell>
+                    <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
                     <TableCell className="text-right font-semibold">{formatMetical(order.total)}</TableCell>
                     <TableCell className="text-center">
                       {getStatusBadge(order.status)}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end space-x-2">
-                        {order.status !== 'Completed' && (
+                        {order.status === 'Pending' && (
                           <Button 
                             variant="outline" 
                             size="sm" 
@@ -74,7 +113,16 @@ const AdminOrders = () => {
                             <CheckCircle className="h-4 w-4 mr-1" /> Concluir
                           </Button>
                         )}
-                        {order.status !== 'Cancelled' && (
+                        {order.status === 'Completed' && order.download_link && (
+                          <Button 
+                            variant="secondary" 
+                            size="sm" 
+                            onClick={() => handleDownloadLink(order.download_link!)}
+                          >
+                            <Download className="h-4 w-4 mr-1" /> Link
+                          </Button>
+                        )}
+                        {order.status !== 'Cancelled' && order.status !== 'Refunded' && (
                           <Button 
                             variant="destructive" 
                             size="sm" 
@@ -83,7 +131,7 @@ const AdminOrders = () => {
                             <XCircle className="h-4 w-4 mr-1" /> Cancelar
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" onClick={() => toast.info(`Simulação: Ver detalhes do Pedido #${order.id}`)}>
+                        <Button variant="ghost" size="icon" onClick={() => toast.info(`Simulação: Ver detalhes do Pedido #${order.id.substring(0, 8)}`)}>
                             <ArrowRight className="h-4 w-4" />
                         </Button>
                       </div>
