@@ -93,3 +93,16 @@ export type Analytics = {
   top_product: string;
   last_update: string;
 };
+
+export type Ticket = {
+  id: string;
+  user_id: string; // auth.uid
+  subject: string;
+  description: string;
+  status: 'Open' | 'In Progress' | 'Closed';
+  priority: 'Low' | 'Medium' | 'High';
+  admin_response: string | null;
+  created_at: string;
+  // Dados de join
+  users_profiles?: { full_name: string; email: string };
+};

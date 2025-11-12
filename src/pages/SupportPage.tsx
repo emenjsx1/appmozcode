@@ -4,14 +4,27 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { MessageSquare, Ticket, Bot, Send } from 'lucide-react';
+import { MessageSquare, Ticket, Bot, Send, Lightbulb, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
+import { useMarketplace } from '@/context/MarketplaceContext';
+import { supabase } from '@/integrations/supabase/client';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Ticket as TicketType } from '@/types/data';
 
 // Webhook URL fornecida pelo usuário
 const WEBHOOK_URL = 'https://n8n.ejss.space/webhook/a24b851d-bdf7-4fde-8d8e-7a09bed6dc54';
 const USER_ID = 'Marketplace_User'; // Identificador simulado
+
+// Assuntos predefinidos
+const TICKET_SUBJECTS = [
+  { value: 'Problema com Login/Conta', label: 'Problema com Login/Conta' },
+  { value: 'Solicitação de Reembolso', label: 'Solicitação de Reembolso' },
+  { value: 'Erro no Download/Acesso', label: 'Erro no Download/Acesso' },
+  { value: 'Dúvida sobre Produto', label: 'Dúvida sobre Produto' },
+  { value: 'Outro Assunto', label: 'Outro Assunto' },
+];
 
 // Simulação de Assistente Virtual
 const VirtualAssistant = () => {
@@ -128,28 +141,65 @@ const VirtualAssistant = () => {
   );
 };
 
-// Simulação de Criação de Tickets
+// Criação de Tickets (Refatorado para Supabase)
 const TicketCreation = () => {
+  const { currentUser, refetchAllData } = useMarketplace();
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
+  const [priority, setPriority] = useState<TicketType['priority']>('Medium');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (subject.trim() === '' || description.trim() === '') {
-      toast.error("Preencha todos os campos.");
+    if (!currentUser || !currentUser.auth_uid) {
+      toast.error("Você precisa estar logado para abrir um ticket.");
       return;
     }
+    if (subject.trim() === '' || description.trim() === '') {
+      toast.error("Preencha o assunto e a descrição.");
+      return;
+    }
+    
     setIsSubmitting(true);
+    const loadingToastId = toast.loading("Criando ticket de suporte...");
 
-    // Simulação de envio de ticket
-    setTimeout(() => {
-      toast.success(`Ticket #${Math.floor(Math.random() * 1000)} criado com sucesso! Responderemos em 24h.`);
+    try {
+      const { error } = await supabase
+        .from('tickets')
+        .insert({
+          user_id: currentUser.auth_uid,
+          subject: subject,
+          description: description,
+          priority: priority,
+          status: 'Open',
+        });
+
+      if (error) throw new Error(error.message);
+
+      toast.dismiss(loadingToastId);
+      toast.success(`Ticket criado com sucesso! Responderemos em breve.`);
+      
       setSubject('');
       setDescription('');
+      setPriority('Medium');
+      refetchAllData(); // Atualiza a lista de tickets do usuário e do admin
+      
+    } catch (error) {
+      toast.dismiss(loadingToastId);
+      toast.error("Erro ao criar ticket: " + (error as Error).message);
+    } finally {
       setIsSubmitting(false);
-    }, 1500);
+    }
   };
+
+  if (!currentUser) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-xl">Abrir Novo Ticket</CardTitle></CardHeader>
+        <CardContent><p className="text-muted-foreground">Faça login para abrir um ticket de suporte.</p></CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -162,16 +212,139 @@ const TicketCreation = () => {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="subject">Assunto</Label>
-            <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} required />
+            <Select value={subject} onValueChange={setSubject} required disabled={isSubmitting}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione o Assunto" />
+              </SelectTrigger>
+              <SelectContent>
+                {TICKET_SUBJECTS.map(item => (
+                  <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
+          
+          <div className="space-y-2">
+            <Label htmlFor="priority">Prioridade Estimada</Label>
+            <Select value={priority} onValueChange={(value) => setPriority(value as TicketType['priority'])} required disabled={isSubmitting}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione a Prioridade" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Low">Baixa (Dúvidas gerais)</SelectItem>
+                <SelectItem value="Medium">Média (Problemas não urgentes)</SelectItem>
+                <SelectItem value="High">Alta (Problemas críticos de acesso/pagamento)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          
           <div className="space-y-2">
             <Label htmlFor="description">Descrição Detalhada</Label>
-            <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} required rows={6} />
+            <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} required rows={6} disabled={isSubmitting} />
           </div>
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? "Criando Ticket..." : "Criar Ticket"}
           </Button>
         </form>
+      </CardContent>
+    </Card>
+  );
+};
+
+// Seção de Recomendações
+const RecommendationBox = () => {
+  const { currentUser } = useMarketplace();
+  const [recommendation, setRecommendation] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) {
+      toast.error("Faça login para enviar uma recomendação.");
+      return;
+    }
+    if (recommendation.trim() === '') {
+      toast.error("A recomendação não pode estar vazia.");
+      return;
+    }
+    
+    setIsSubmitting(true);
+    
+    // Simulação de envio de recomendação (não salva no DB, apenas notifica)
+    setTimeout(() => {
+      toast.success("Obrigado pela sua sugestão! Valorizamos seu feedback.");
+      setRecommendation('');
+      setIsSubmitting(false);
+    }, 1500);
+  };
+  
+  if (!currentUser) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center text-xl">
+          <Lightbulb className="h-5 w-5 mr-2 text-yellow-500" /> Caixa de Sugestões
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Tem uma ideia de produto, melhoria ou parceria? Envie sua recomendação diretamente para a equipe.
+          </p>
+          <div className="space-y-2">
+            <Label htmlFor="recommendation">Sua Sugestão</Label>
+            <Textarea id="recommendation" value={recommendation} onChange={(e) => setRecommendation(e.target.value)} required rows={4} disabled={isSubmitting} />
+          </div>
+          <Button type="submit" variant="secondary" disabled={isSubmitting}>
+            {isSubmitting ? "Enviando..." : "Enviar Sugestão"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+};
+
+// Histórico de Tickets do Usuário
+const UserTicketHistory = () => {
+  const { tickets, currentUser } = useMarketplace();
+  
+  // Filtra tickets do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
+  const userTickets = tickets.filter(t => t.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  if (!currentUser) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-xl">Meus Tickets Abertos ({userTickets.length})</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {userTickets.length === 0 ? (
+          <p className="text-muted-foreground">Você não tem tickets de suporte abertos.</p>
+        ) : (
+          <div className="space-y-4">
+            {userTickets.map(ticket => (
+              <div key={ticket.id} className="border p-3 rounded-lg bg-muted/50">
+                <div className="flex justify-between items-center">
+                  <span className="font-semibold text-sm line-clamp-1">{ticket.subject}</span>
+                  {getStatusBadge(ticket.status)}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">Criado em: {new Date(ticket.created_at).toLocaleDateString()}</p>
+                <p className="text-sm mt-2 line-clamp-2">{ticket.description}</p>
+                
+                {ticket.admin_response && (
+                  <div className="mt-3 p-3 bg-card border-l-4 border-primary rounded-r-md">
+                    <p className="font-medium text-sm flex items-center text-primary">
+                      <CheckCircle className="h-4 w-4 mr-1" /> Resposta da Equipe:
+                    </p>
+                    <p className="text-sm whitespace-pre-wrap mt-1">{ticket.admin_response}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -190,21 +363,11 @@ const SupportPage = () => {
         {/* Assistente Virtual */}
         <VirtualAssistant />
 
-        {/* Criação de Tickets */}
+        {/* Criação de Tickets e Recomendações */}
         <div className="space-y-6">
           <TicketCreation />
-          
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Meus Tickets Abertos</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">
-                Aqui seria exibida a lista de tickets abertos e seus status. (Simulado)
-              </p>
-              <Button variant="outline" className="mt-4" disabled>Ver Histórico de Tickets</Button>
-            </CardContent>
-          </Card>
+          <UserTicketHistory />
+          <RecommendationBox />
         </div>
       </div>
     </div>

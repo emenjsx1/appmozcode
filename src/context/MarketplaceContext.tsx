@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket } from "@/types/data";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers } from "@/hooks/use-supabase-data";
+import { useCategories, useProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 
@@ -16,13 +16,14 @@ interface MarketplaceContextType {
   orders: Order[];
   reviews: Review[];
   refunds: Refund[];
-  users: UserProfile[]; // Adicionado para AdminUsers
+  tickets: Ticket[]; // Adicionado
+  users: UserProfile[]; 
   cart: CartItem[];
   currentUser: UserProfile | null;
   session: Session | null;
   loadingAuth: boolean;
-  loadingProducts: boolean; // Adicionado
-  loadingCategories: boolean; // Adicionado
+  loadingProducts: boolean; 
+  loadingCategories: boolean; 
   addToCart: (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
@@ -67,6 +68,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(authUid, isAdmin);
   const { data: refunds = [], isLoading: loadingRefunds, refetch: refetchRefunds } = useRefunds(authUid, isAdmin);
   const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); // Fetch all users for admin
+  const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); // Fetch tickets
 
   // --- Auth State Management ---
   useEffect(() => {
@@ -142,6 +144,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     refetchReviews();
     refetchOrders();
     refetchRefunds();
+    refetchTickets(); // Adicionado
     if (isAdmin) refetchUsers();
   };
 
@@ -287,13 +290,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         orders,
         reviews,
         refunds,
+        tickets, // Exportado
         users,
         cart,
         currentUser,
         session,
         loadingAuth,
-        loadingProducts, // Exportado
-        loadingCategories, // Exportado
+        loadingProducts, 
+        loadingCategories, 
         addToCart,
         removeFromCart,
         updateCartQuantity,

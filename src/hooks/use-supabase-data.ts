@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
 
 // --- Fetching Functions ---
@@ -160,6 +160,27 @@ const fetchRefunds = async (userId: string | null, isAdmin: boolean): Promise<Re
   })) as Refund[];
 };
 
+const fetchTickets = async (userId: string | null, isAdmin: boolean): Promise<Ticket[]> => {
+  if (!userId) return [];
+  
+  let query = supabase
+    .from('tickets')
+    .select('*, users_profiles(full_name, email)')
+    .order('created_at', { ascending: false });
+    
+  // Se não for admin, o RLS garante que ele só veja os seus, mas o hook precisa ser ativado.
+  // Se for admin, ele verá todos.
+
+  const { data, error } = await query;
+
+  if (error) {
+    console.error("Supabase Error (Tickets):", error.message);
+    throw new Error(error.message);
+  }
+  return data as Ticket[];
+};
+
+
 // Fetch all user profiles (Admin use case)
 const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
   const { data, error } = await supabase
@@ -232,6 +253,15 @@ export const useRefunds = (userId: string | null, isAdmin: boolean) => {
   return useQuery({
     queryKey: ['refunds', userId, isAdmin],
     queryFn: () => fetchRefunds(userId, isAdmin),
+    enabled: !!userId,
+    staleTime: 1000 * 30,
+  });
+};
+
+export const useTickets = (userId: string | null, isAdmin: boolean) => {
+  return useQuery({
+    queryKey: ['tickets', userId, isAdmin],
+    queryFn: () => fetchTickets(userId, isAdmin),
     enabled: !!userId,
     staleTime: 1000 * 30,
   });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag } from 'lucide-react';
+import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -15,9 +15,10 @@ const navItems = [
   { name: 'Visão Geral', path: '/admin/dashboard', icon: LayoutDashboard },
   { name: 'Pedidos e Vendas', path: '/admin/orders', icon: ShoppingBag },
   { name: 'Produtos', path: '/admin/products', icon: Package },
-  { name: 'Categorias', path: '/admin/categories', icon: Tag }, // NOVO ITEM
+  { name: 'Categorias', path: '/admin/categories', icon: Tag }, 
   { name: 'Usuários', path: '/admin/users', icon: Users },
   { name: 'Reviews', path: '/admin/reviews', icon: ListChecks },
+  { name: 'Tickets', path: '/admin/tickets', icon: MessageSquare }, // NOVO ITEM
   { name: 'Faturamento/Reembolsos', path: '/admin/refunds', icon: DollarSign },
   { name: 'Relatórios', path: '/admin/reports', icon: BarChart3 },
   { name: 'Configurações', path: '/admin/settings', icon: Settings },

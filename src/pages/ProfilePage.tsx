@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard } from 'lucide-react';
+import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
@@ -12,6 +12,8 @@ import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Ticket as TicketType } from '@/types/data';
+import { Badge } from '@/components/ui/badge';
 
 // Sub-componentes do Perfil
 
@@ -290,6 +292,67 @@ const ProfileFavorites = () => {
   );
 };
 
+const getStatusBadge = (status: TicketType['status']) => {
+  switch (status) {
+    case 'Open':
+      return <Badge variant="destructive">Aberto</Badge>;
+    case 'In Progress':
+      return <Badge className="bg-yellow-500 hover:bg-yellow-500/90 text-black">Em Progresso</Badge>;
+    case 'Closed':
+      return <Badge className="bg-green-500 hover:bg-green-500/90">Fechado</Badge>;
+    default:
+      return <Badge variant="outline">Desconhecido</Badge>;
+  }
+};
+
+const ProfileTickets = () => {
+  const { tickets, currentUser } = useMarketplace();
+  
+  // Filtra tickets do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
+  const userTickets = tickets.filter(t => t.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex justify-between items-center">
+          Histórico de Tickets
+          <Link to="/support">
+            <Button size="sm" variant="secondary">Abrir Novo Ticket</Button>
+          </Link>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {userTickets.length === 0 ? (
+          <p className="text-muted-foreground">Você não tem tickets de suporte abertos.</p>
+        ) : (
+          <div className="space-y-4">
+            {userTickets.map(ticket => (
+              <div key={ticket.id} className="border p-3 rounded-lg bg-muted/50">
+                <div className="flex justify-between items-center">
+                  <span className="font-semibold text-sm line-clamp-1">{ticket.subject}</span>
+                  {getStatusBadge(ticket.status)}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">Criado em: {new Date(ticket.created_at).toLocaleDateString()}</p>
+                <p className="text-sm mt-2 line-clamp-2">{ticket.description}</p>
+                
+                {ticket.admin_response && (
+                  <div className="mt-3 p-3 bg-card border-l-4 border-primary rounded-r-md">
+                    <p className="font-medium text-sm flex items-center text-primary">
+                      <CheckCircle className="h-4 w-4 mr-1" /> Resposta da Equipe:
+                    </p>
+                    <p className="text-sm whitespace-pre-wrap mt-1">{ticket.admin_response}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+
 const ProfileSettings = () => (
   <Card>
     <CardHeader>
@@ -305,28 +368,6 @@ const ProfileSettings = () => (
   </Card>
 );
 
-const ProfileSupport = () => (
-  <Card>
-    <CardHeader>
-      <CardTitle>Suporte e Ajuda</CardTitle>
-    </CardHeader>
-    <CardContent className="space-y-4">
-      <p className="text-muted-foreground">
-        Precisa de ajuda com um pedido ou produto? Entre em contato.
-      </p>
-      <Link to="/support">
-        <Button>Abrir Central de Suporte</Button>
-      </Link>
-      <Separator />
-      <h4 className="font-semibold">FAQ Rápido</h4>
-      <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
-        <li>Como recebo meu produto digital? (Resposta simulada: Enviado por e-mail após a confirmação do pagamento.)</li>
-        <li>Posso cancelar um pedido? (Resposta simulada: Apenas pedidos pendentes podem ser cancelados.)</li>
-      </ul>
-    </CardContent>
-  </Card>
-);
-
 
 const ProfilePage = () => {
   const location = useLocation();
@@ -338,8 +379,8 @@ const ProfilePage = () => {
     { name: 'Visão Geral', path: '/profile', icon: User },
     { name: 'Histórico de Compras', path: '/profile/orders', icon: ShoppingBag },
     { name: 'Favoritos', path: '/profile/favorites', icon: Heart },
+    { name: 'Tickets de Suporte', path: '/profile/tickets', icon: MessageSquare }, // NOVO LINK
     { name: 'Configurações', path: '/profile/settings', icon: Settings },
-    { name: 'Suporte', path: '/profile/support', icon: HelpCircle },
   ];
   
   // Adiciona o link do Admin Dashboard se for administrador
@@ -362,7 +403,7 @@ const ProfilePage = () => {
                   to={item.path}
                   className={cn(
                     "flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:bg-accent",
-                    location.pathname === item.path || (location.pathname === '/profile' && item.path === '/profile')
+                    location.pathname === item.path || (location.pathname === '/profile' && item.path === '/profile') || (item.path === '/profile/tickets' && location.pathname.startsWith('/profile/tickets'))
                       ? "bg-accent font-semibold text-primary"
                       : "text-muted-foreground",
                     // Estilo especial para o link do Admin
@@ -383,8 +424,8 @@ const ProfilePage = () => {
             <Route path="/" element={<ProfileOverview />} />
             <Route path="/orders" element={<OrderHistory />} />
             <Route path="/favorites" element={<ProfileFavorites />} />
+            <Route path="/tickets" element={<ProfileTickets />} /> {/* NOVA ROTA */}
             <Route path="/settings" element={<ProfileSettings />} />
-            <Route path="/support" element={<ProfileSupport />} />
             <Route path="*" element={<Navigate to="/profile" replace />} />
           </Routes>
         </div>
