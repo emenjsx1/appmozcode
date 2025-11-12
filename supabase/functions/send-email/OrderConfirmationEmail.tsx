@@ -1,4 +1,4 @@
-import * as React from 'react';
+import React from 'react'; // Adicionado
 import { Html, Head, Body, Container, Section, Text, Button, Hr, Img, Tailwind } from 'https://esm.sh/@react-email/components@0.0.21';
 
 interface OrderConfirmationEmailProps {
