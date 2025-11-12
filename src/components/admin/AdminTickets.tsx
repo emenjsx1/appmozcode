@@ -12,9 +12,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input'; // Importação adicionada
 import { cn } from '@/lib/utils';
-import { sendEmailNotification } from '@/utils/email'; // Importado
-import { Separator } from '@/components/ui/separator'; // CORREÇÃO: Importação adicionada
+import { sendEmailNotification } from '@/utils/email'; 
+import { Separator } from '@/components/ui/separator'; 
 
 const getStatusBadge = (status: Ticket['status']) => {
   switch (status) {
