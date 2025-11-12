@@ -30,7 +30,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   };
 
   return (
-    <Card className="flex flex-col hover:shadow-xl transition-all duration-300 rounded-2xl overflow-hidden">
+    <Card className="flex flex-col rounded-3xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:ring-2 hover:ring-primary/50">
       <CardHeader className="p-0 relative">
         <Link to={`/product/${product.id}`}>
           <img
