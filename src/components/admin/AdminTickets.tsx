@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { sendEmailNotification } from '@/utils/email'; 
 import { Separator } from '@/components/ui/separator'; 
-import TicketChat from '../TicketChat'; // Importado com caminho relativo
+import TicketChat from '@/components/TicketChat'; // Importado com alias
 
 const getStatusBadge = (status: Ticket['status']) => {
   switch (status) {
