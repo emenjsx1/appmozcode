@@ -3,7 +3,7 @@ import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticke
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 
@@ -62,7 +62,16 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const isAdmin = useMemo(() => currentUser?.role === "admin", [currentUser]);
   const authUid = supabaseUser?.id || null;
 
-  const { data: products = [], isLoading: loadingProducts, refetch: refetchProducts } = useProducts();
+  // Busca produtos ativos para o frontend
+  const { data: activeProducts = [], isLoading: loadingActiveProducts, refetch: refetchActiveProducts } = useActiveProducts();
+  // Busca todos os produtos para o Admin
+  const { data: allProducts = [], isLoading: loadingAllProducts, refetch: refetchAllProducts } = useAllProducts(isAdmin);
+  
+  // Define a lista de produtos visível no contexto (todos para admin, ativos para user)
+  const products = isAdmin ? allProducts : activeProducts;
+  const loadingProducts = isAdmin ? loadingAllProducts : loadingActiveProducts;
+
+
   const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
   const { data: reviews = [], isLoading: loadingReviews, refetch: refetchReviews } = useReviews();
   const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(authUid, isAdmin);
@@ -139,13 +148,16 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [favorites]);
   
   const refetchAllData = () => {
-    refetchProducts();
+    refetchActiveProducts();
     refetchCategories();
     refetchReviews();
     refetchOrders();
     refetchRefunds();
     refetchTickets(); // Adicionado
-    if (isAdmin) refetchUsers();
+    if (isAdmin) {
+        refetchUsers();
+        refetchAllProducts();
+    }
   };
 
   // --- User Actions ---

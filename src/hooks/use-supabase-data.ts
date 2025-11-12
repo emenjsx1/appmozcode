@@ -23,7 +23,8 @@ const fetchCategories = async (): Promise<Category[]> => {
   })) as Category[];
 };
 
-const fetchProducts = async (): Promise<Product[]> => {
+// NOVO: Busca apenas produtos ativos para o frontend
+const fetchActiveProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase
     .from('products')
     .select('*')
@@ -31,11 +32,26 @@ const fetchProducts = async (): Promise<Product[]> => {
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.error("Supabase Error (Products):", error.message);
+    console.error("Supabase Error (Active Products):", error.message);
     throw new Error(error.message);
   }
   return data as Product[];
 };
+
+// NOVO: Busca todos os produtos para o Admin
+const fetchAllProducts = async (): Promise<Product[]> => {
+  const { data, error } = await supabase
+    .from('products')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error("Supabase Error (All Products):", error.message);
+    throw new Error(error.message);
+  }
+  return data as Product[];
+};
+
 
 const fetchReviews = async (): Promise<Review[]> => {
   const { data, error } = await supabase
@@ -213,11 +229,22 @@ export const useCategories = () => {
   });
 };
 
-export const useProducts = () => {
+// Hook para produtos ativos (Frontend)
+export const useActiveProducts = () => {
   return useQuery({
-    queryKey: ['products'],
-    queryFn: fetchProducts,
+    queryKey: ['active_products'],
+    queryFn: fetchActiveProducts,
     staleTime: 1000 * 60 * 5,
+  });
+};
+
+// Hook para todos os produtos (Admin)
+export const useAllProducts = (isAdmin: boolean) => {
+  return useQuery({
+    queryKey: ['all_products'],
+    queryFn: fetchAllProducts,
+    enabled: isAdmin, // Só busca se for admin
+    staleTime: 1000 * 60 * 1,
   });
 };
 
