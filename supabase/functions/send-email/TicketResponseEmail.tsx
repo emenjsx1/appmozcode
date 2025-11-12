@@ -15,51 +15,55 @@ export const TicketResponseEmail: React.FC<TicketResponseEmailProps> = ({
   subject,
   status,
   adminResponse,
-}) => (
-  <Html>
-    <Head />
-    <Preview>Atualização do seu ticket de suporte #{ticketId.substring(0, 8)}</Preview>
-    <Tailwind>
-      <Body style={main}>
-        <Container style={container}>
-          <Section style={logoContainer}>
-            <Text style={logoText}>MOZCODES Suporte</Text>
-          </Section>
-          <Section style={content}>
-            <Text style={heading}>Atualização do seu Ticket de Suporte</Text>
-            <Text style={paragraph}>Olá {customerName},</Text>
-            
-            <Text style={paragraph}>
-              Seu ticket <span style={ticketIdStyle}>#{ticketId.substring(0, 8)}</span> com o assunto "{subject}" foi atualizado.
-            </Text>
-            
-            <Section style={statusBox}>
-                <Text style={statusText}>Novo Status: <span style={statusValue}>{status}</span></Text>
+}) => {
+  const shortTicketId = ticketId.substring(0, 8);
+  
+  return (
+    <Html>
+      <Head />
+      <Preview>Atualização do seu ticket de suporte #{shortTicketId}</Preview>
+      <Tailwind>
+        <Body style={main}>
+          <Container style={container}>
+            <Section style={logoContainer}>
+              <Text style={logoText}>MOZCODES Suporte</Text>
             </Section>
+            <Section style={content}>
+              <Text style={heading}>Atualização do seu Ticket de Suporte</Text>
+              <Text style={paragraph}>Olá {customerName},</Text>
+              
+              <Text style={paragraph}>
+                Seu ticket <span style={ticketIdStyle}>#{shortTicketId}</span> com o assunto "{subject}" foi atualizado.
+              </Text>
+              
+              <Section style={statusBox}>
+                  <Text style={statusText}>Novo Status: <span style={statusValue}>{status}</span></Text>
+              </Section>
 
-            <Text style={subHeading}>Resposta da Equipe:</Text>
-            <Section style={responseBox}>
-                <Text style={responseText}>{adminResponse}</Text>
+              <Text style={subHeading}>Resposta da Equipe:</Text>
+              <Section style={responseBox}>
+                  <Text style={responseText}>{adminResponse}</Text>
+              </Section>
+              
+              <Text style={paragraph}>
+                Se o problema persistir ou se precisar de mais ajuda, por favor, responda a este e-mail ou acesse sua área de perfil.
+              </Text>
+              
+              <Section style={buttonContainer}>
+                <Button style={button} href="[LINK_PARA_PERFIL_TICKETS]">
+                  Ver Histórico de Tickets
+                </Button>
+              </Section>
             </Section>
-            
-            <Text style={paragraph}>
-              Se o problema persistir ou se precisar de mais ajuda, por favor, responda a este e-mail ou acesse sua área de perfil.
-            </Text>
-            
-            <Section style={buttonContainer}>
-              <Button style={button} href="[LINK_PARA_PERFIL_TICKETS]">
-                Ver Histórico de Tickets
-              </Button>
+            <Section style={footer}>
+              <Text style={footerText}>© {new Date().getFullYear()} MozCodes. Central de Suporte.</Text>
             </Section>
-          </Section>
-          <Section style={footer}>
-            <Text style={footerText}>© {new Date().getFullYear()} MozCodes. Central de Suporte.</Text>
-          </Section>
-        </Container>
-      </Body>
-    </Tailwind>
-  </Html>
-);
+          </Container>
+        </Body>
+      </Tailwind>
+    </Html>
+  );
+};
 
 export default TicketResponseEmail;
 

@@ -18,6 +18,10 @@ serve(async (req) => {
   }
 
   try {
+    // A Edge Function não verifica o JWT automaticamente, mas para chamadas internas do app,
+    // o token é passado. Para este endpoint, vamos permitir chamadas sem autenticação
+    // (anon key) para simplificar a integração do checkout.
+
     const { type, data, recipientEmail } = await req.json();
 
     if (!RESEND_API_KEY) {
@@ -38,6 +42,11 @@ serve(async (req) => {
       case 'ticket_response':
         emailHtml = render(TicketResponseEmail(data));
         subject = `Atualização do Ticket #${data.ticketId.substring(0, 8)} - ${data.subject}`;
+        break;
+      case 'manual_email':
+        // Para e-mails manuais, esperamos { subject, body } em 'data'
+        emailHtml = data.body; // O corpo já deve ser HTML ou texto simples
+        subject = data.subject;
         break;
       default:
         return new Response(JSON.stringify({ error: 'Invalid email type' }), {

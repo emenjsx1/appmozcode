@@ -1,10 +1,11 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Settings, DollarSign, RefreshCw, Bell, Zap, SlidersHorizontal } from 'lucide-react';
+import { Settings, DollarSign, RefreshCw, Bell, Zap, SlidersHorizontal, Mail } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
-import { Link } from 'react-router-dom'; // Importado
+import { Link } from 'react-router-dom'; 
+import AdminEmailSender from './AdminEmailSender'; // Importado
 
 const GeneralSettings = () => (
   <div className="space-y-4">
@@ -51,6 +52,14 @@ const IntegrationSettings = () => (
   </div>
 );
 
+const CommunicationSettings = () => (
+  <div className="space-y-4">
+    <h3 className="text-xl font-semibold">Comunicação por E-mail</h3>
+    <p className="text-muted-foreground">Envie e-mails manuais para clientes específicos ou para toda a base de usuários.</p>
+    <AdminEmailSender />
+  </div>
+);
+
 
 const AdminSettings = () => {
   return (
@@ -75,6 +84,9 @@ const AdminSettings = () => {
               <TabsTrigger value="notifications" className="justify-start flex-shrink-0">
                 <Bell className="mr-2 h-4 w-4" /> Notificações
               </TabsTrigger>
+              <TabsTrigger value="communication" className="justify-start flex-shrink-0">
+                <Mail className="mr-2 h-4 w-4" /> Comunicação
+              </TabsTrigger>
               <TabsTrigger value="integrations" className="justify-start flex-shrink-0">
                 <Zap className="mr-2 h-4 w-4" /> Integrações
               </TabsTrigger>
@@ -93,6 +105,9 @@ const AdminSettings = () => {
               </TabsContent>
               <TabsContent value="notifications">
                 <NotificationSettings />
+              </TabsContent>
+              <TabsContent value="communication">
+                <CommunicationSettings />
               </TabsContent>
               <TabsContent value="integrations">
                 <IntegrationSettings />

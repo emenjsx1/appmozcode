@@ -17,63 +17,67 @@ export const OrderConfirmationEmail: React.FC<OrderConfirmationEmailProps> = ({
   total,
   downloadLink,
   items,
-}) => (
-  <Html>
-    <Head />
-    <Preview>Seu pedido #{orderId.substring(0, 8)} foi confirmado!</Preview>
-    <Tailwind>
-      <Body style={main}>
-        <Container style={container}>
-          <Section style={logoContainer}>
-            <Text style={logoText}>MOZCODES</Text>
-          </Section>
-          <Section style={content}>
-            <Text style={heading}>Obrigado pela sua compra, {customerName}!</Text>
-            <Text style={paragraph}>
-              Seu pedido <span style={orderIdStyle}>#{orderId.substring(0, 8)}</span> foi processado com sucesso.
-            </Text>
-            
-            <Hr style={hr} />
+}) => {
+  const shortOrderId = orderId.substring(0, 8);
+  
+  return (
+    <Html>
+      <Head />
+      <Preview>Seu pedido #{shortOrderId} foi confirmado!</Preview>
+      <Tailwind>
+        <Body style={main}>
+          <Container style={container}>
+            <Section style={logoContainer}>
+              <Text style={logoText}>MOZCODES</Text>
+            </Section>
+            <Section style={content}>
+              <Text style={heading}>Obrigado pela sua compra, {customerName}!</Text>
+              <Text style={paragraph}>
+                Seu pedido <span style={orderIdStyle}>#{shortOrderId}</span> foi processado com sucesso.
+              </Text>
+              
+              <Hr style={hr} />
 
-            <Text style={subHeading}>Detalhes do Pedido:</Text>
-            {items.map((item, index) => (
-              <div key={index} style={itemRow}>
-                <Text style={itemText}>{item.quantity}x {item.name}</Text>
-                <Text style={itemPrice}>{item.price}</Text>
+              <Text style={subHeading}>Detalhes do Pedido:</Text>
+              {items.map((item, index) => (
+                <div key={index} style={itemRow}>
+                  <Text style={itemText}>{item.quantity}x {item.name}</Text>
+                  <Text style={itemPrice}>{item.price}</Text>
+                </div>
+              ))}
+              
+              <Hr style={hr} />
+              
+              <div style={totalRow}>
+                <Text style={totalText}>Total Pago:</Text>
+                <Text style={totalPrice}>{total}</Text>
               </div>
-            ))}
-            
-            <Hr style={hr} />
-            
-            <div style={totalRow}>
-              <Text style={totalText}>Total Pago:</Text>
-              <Text style={totalPrice}>{total}</Text>
-            </div>
 
-            {downloadLink && (
-              <Section style={buttonContainer}>
-                <Button style={button} href={downloadLink}>
-                  Acessar/Baixar Produtos
-                </Button>
-              </Section>
-            )}
-            
-            <Text style={paragraph}>
-              Você pode ver o histórico completo e acessar seus produtos a qualquer momento na sua área de perfil.
-            </Text>
-            
-            <Text style={paragraph}>
-              Se tiver qualquer dúvida, responda a este e-mail ou visite nossa Central de Suporte.
-            </Text>
-          </Section>
-          <Section style={footer}>
-            <Text style={footerText}>© {new Date().getFullYear()} MozCodes. Todos os direitos reservados.</Text>
-          </Section>
-        </Container>
-      </Body>
-    </Tailwind>
-  </Html>
-);
+              {downloadLink && (
+                <Section style={buttonContainer}>
+                  <Button style={button} href={downloadLink}>
+                    Acessar/Baixar Produtos
+                  </Button>
+                </Section>
+              )}
+              
+              <Text style={paragraph}>
+                Você pode ver o histórico completo e acessar seus produtos a qualquer momento na sua área de perfil.
+              </Text>
+              
+              <Text style={paragraph}>
+                Se tiver qualquer dúvida, responda a este e-mail ou visite nossa Central de Suporte.
+              </Text>
+            </Section>
+            <Section style={footer}>
+              <Text style={footerText}>© {new Date().getFullYear()} MozCodes. Todos os direitos reservados.</Text>
+            </Section>
+          </Container>
+        </Body>
+      </Tailwind>
+    </Html>
+  );
+};
 
 export default OrderConfirmationEmail;
 
