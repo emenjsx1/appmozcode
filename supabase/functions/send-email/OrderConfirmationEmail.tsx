@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Html, Head, Body, Container, Section, Text, Button, Hr, Img, Preview, Tailwind } from 'https://esm.sh/@react-email/components@0.0.21';
+import { Html, Head, Body, Container, Section, Text, Button, Hr, Img, Tailwind } from 'https://esm.sh/@react-email/components@0.0.21';
 
 interface OrderConfirmationEmailProps {
   customerName: string;
@@ -23,7 +23,6 @@ export const OrderConfirmationEmail: React.FC<OrderConfirmationEmailProps> = ({
   return (
     <Html>
       <Head />
-      <Preview>Order Confirmation #{shortOrderId}</Preview>
       <Tailwind>
         <Body style={main}>
           <Container style={container}>

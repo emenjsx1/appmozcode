@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Html, Head, Body, Container, Section, Text, Button, Hr, Preview, Tailwind } from 'https://esm.sh/@react-email/components@0.0.21';
+import { Html, Head, Body, Container, Section, Text, Button, Hr, Tailwind } from 'https://esm.sh/@react-email/components@0.0.21';
 
 interface TicketResponseEmailProps {
   customerName: string;
@@ -21,7 +21,6 @@ export const TicketResponseEmail: React.FC<TicketResponseEmailProps> = ({
   return (
     <Html>
       <Head />
-      <Preview>Ticket Update #{shortTicketId}</Preview>
       <Tailwind>
         <Body style={main}>
           <Container style={container}>
