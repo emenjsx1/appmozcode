@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle } from 'lucide-react';
+import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
@@ -14,6 +14,8 @@ import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Ticket as TicketType } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import TicketChat from '@/components/TicketChat'; // Importado
 
 // Sub-componentes do Perfil
 
@@ -305,56 +307,100 @@ const getStatusBadge = (status: TicketType['status']) => {
   }
 };
 
+// Novo componente modal para visualizar o chat do ticket
+interface TicketViewModalProps {
+    ticket: TicketType | null;
+    isOpen: boolean;
+    onClose: () => void;
+    refetch: () => void;
+}
+
+const TicketViewModal: React.FC<TicketViewModalProps> = ({ ticket, isOpen, onClose, refetch }) => {
+    if (!ticket) return null;
+    
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col">
+                <DialogHeader>
+                    <DialogTitle>Ticket #{ticket.id.substring(0, 8)}: {ticket.subject}</DialogTitle>
+                </DialogHeader>
+                <div className="flex-grow overflow-hidden">
+                    <TicketChat 
+                        ticket={ticket} 
+                        onMessageSent={refetch} 
+                        isAdminView={false} 
+                    />
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
+
 const ProfileTickets = () => {
-  const { tickets, currentUser } = useMarketplace();
+  const { tickets, currentUser, refetchAllData } = useMarketplace();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState<TicketType | null>(null);
+  
+  // Se o usuário não estiver logado, não mostramos o histórico aqui.
+  if (!currentUser) return (
+    <Card>
+      <CardHeader><CardTitle className="text-xl">Histórico de Tickets</CardTitle></CardHeader>
+      <CardContent><p className="text-muted-foreground">Faça login para ver seu histórico de tickets.</p></CardContent>
+    </Card>
+  );
   
   // Filtra tickets do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
-  // Se currentUser for nulo, userTickets será vazio, o que é tratado abaixo.
   const userTickets = tickets.filter(t => t.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
+  const handleOpenChat = (ticket: TicketType) => {
+      setSelectedTicket(ticket);
+      setIsModalOpen(true);
+  };
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex justify-between items-center">
-          Histórico de Tickets
-          <Link to="/support">
-            <Button size="sm" variant="secondary">Abrir Novo Ticket</Button>
-          </Link>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {userTickets.length === 0 ? (
-          <p className="text-muted-foreground">Você não tem tickets de suporte abertos.</p>
-        ) : (
-          <div className="space-y-4">
-            {userTickets.map(ticket => (
-              <div key={ticket.id} className="border p-3 rounded-lg bg-muted/50">
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold text-sm line-clamp-1">{ticket.subject}</span>
-                  {getStatusBadge(ticket.status)}
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">Criado em: {new Date(ticket.created_at).toLocaleDateString()}</p>
-                <p className="text-sm mt-2 line-clamp-2">{ticket.description}</p>
-                
-                {/* Acesso seguro a users_profiles */}
-                {ticket.users_profiles?.full_name && (
-                    <p className="text-xs text-muted-foreground mt-1">Cliente: {ticket.users_profiles.full_name}</p>
-                )}
-                
-                {ticket.admin_response && (
-                  <div className="mt-3 p-3 bg-card border-l-4 border-primary rounded-r-md">
-                    <p className="font-medium text-sm flex items-center text-primary">
-                      <CheckCircle className="h-4 w-4 mr-1" /> Resposta da Equipe:
-                    </p>
-                    <p className="text-sm whitespace-pre-wrap mt-1">{ticket.admin_response}</p>
+    <>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex justify-between items-center">
+              Histórico de Tickets
+              <Link to="/support">
+                <Button size="sm" variant="secondary">Abrir Novo Ticket</Button>
+              </Link>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {userTickets.length === 0 ? (
+              <p className="text-muted-foreground">Você não tem tickets de suporte abertos.</p>
+            ) : (
+              <div className="space-y-4">
+                {userTickets.map(ticket => (
+                  <div key={ticket.id} className="border p-3 rounded-lg bg-muted/50 flex justify-between items-center">
+                    <div>
+                        <div className="flex items-center space-x-2">
+                            <span className="font-semibold text-sm line-clamp-1">{ticket.subject}</span>
+                            {getStatusBadge(ticket.status)}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">Criado em: {new Date(ticket.created_at).toLocaleDateString()}</p>
+                        <p className="text-sm mt-2 line-clamp-1">{ticket.description}</p>
+                    </div>
+                    <Button size="sm" onClick={() => handleOpenChat(ticket)}>
+                        <MessageSquare className="h-4 w-4 mr-1" /> Ver Chat
+                    </Button>
                   </div>
-                )}
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            )}
+          </CardContent>
+        </Card>
+        
+        <TicketViewModal 
+            ticket={selectedTicket}
+            isOpen={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+            refetch={refetchAllData}
+        />
+    </>
   );
 };
 

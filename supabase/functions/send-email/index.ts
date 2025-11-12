@@ -10,7 +10,7 @@ const resend = new Resend(RESEND_API_KEY);
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS', // Adicionado para clareza
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
 serve(async (req) => {
@@ -18,7 +18,7 @@ serve(async (req) => {
     // Responde ao preflight request com sucesso e headers CORS
     return new Response(null, { 
         headers: corsHeaders,
-        status: 204 // Status 204 (No Content) é o padrão para OPTIONS
+        status: 204 // Status 204 (No Content) é crucial para o preflight
     });
   }
 
@@ -49,7 +49,28 @@ serve(async (req) => {
         break;
       case 'manual_email':
         // Para e-mails manuais, esperamos { subject, body } em 'data'
-        emailHtml = data.body; // O corpo já deve ser HTML ou texto simples
+        // Envolve o corpo em um HTML básico para garantir formatação
+        emailHtml = `
+          <html>
+            <head>
+              <style>
+                body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+                .container { max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
+                .header { background-color: #6c63ff; color: white; padding: 10px; text-align: center; border-radius: 5px 5px 0 0; }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <div class="header">
+                  <h2>${subject}</h2>
+                </div>
+                <div style="padding: 20px;">
+                  ${data.body}
+                </div>
+              </div>
+            </body>
+          </html>
+        `;
         subject = data.subject;
         break;
       default:
