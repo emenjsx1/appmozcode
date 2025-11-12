@@ -27,13 +27,16 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
           className="absolute inset-0 w-full h-full object-cover"
         />
         
-        {/* Overlay de Conteúdo */}
-        <div className="absolute inset-0 bg-black/40 flex items-center p-6 sm:p-10 md:p-16">
+        {/* Overlay de Conteúdo com Gradiente */}
+        <div className={cn(
+            "absolute inset-0 flex items-center p-6 sm:p-10 md:p-16",
+            "bg-gradient-to-r from-black/60 to-transparent" // Gradiente escuro para legibilidade
+        )}>
           <div className="max-w-lg text-white space-y-3">
             <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight">
               {title}
             </h2>
-            <p className="text-base sm:text-lg hidden md:block">
+            <p className="text-base sm:text-lg">
               {subtitle}
             </p>
             <Link to={ctaLink}>
