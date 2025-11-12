@@ -87,26 +87,15 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
   // 2. Busca os IDs de usuário únicos
   const uniqueUserIds = Array.from(new Set(orders.map(o => o.user_id)));
   
-  // 3. Busca os nomes completos dos usuários usando a função de lookup (ou fetchAllUserProfiles se for admin)
-  // Para simplificar e evitar chamadas individuais, vamos buscar todos os perfis se for admin, ou apenas os perfis necessários se for usuário.
-  
+  // 3. Busca os nomes completos dos usuários
   let userProfiles: UserProfile[] = [];
-  if (isAdmin) {
-      // Se for admin, buscamos todos os perfis (já feito pelo useAllUsers, mas fazemos aqui para garantir o mapeamento)
-      const { data: profilesData } = await supabase
-        .from('users_profiles')
-        .select('auth_uid, full_name')
-        .in('auth_uid', uniqueUserIds);
-      userProfiles = profilesData || [];
-  } else {
-      // Se for usuário, o RLS garante que ele só veja seus próprios pedidos, mas precisamos do nome.
-      // Vamos buscar os perfis necessários.
-      const { data: profilesData } = await supabase
-        .from('users_profiles')
-        .select('auth_uid, full_name')
-        .in('auth_uid', uniqueUserIds);
-      userProfiles = profilesData || [];
-  }
+  // Se for admin, buscamos todos os perfis necessários para mapear todos os pedidos.
+  // Se for usuário, o RLS garante que ele só veja seus próprios pedidos, mas precisamos do nome.
+  const { data: profilesData } = await supabase
+    .from('users_profiles')
+    .select('auth_uid, full_name')
+    .in('auth_uid', uniqueUserIds);
+  userProfiles = profilesData || [];
   
   const userMap = new Map(userProfiles.map(p => [p.auth_uid, p.full_name]));
   
