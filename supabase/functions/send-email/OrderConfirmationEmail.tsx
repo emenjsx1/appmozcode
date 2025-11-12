@@ -1,4 +1,4 @@
-import React from 'react';
+import React from 'https://esm.sh/react@18.3.1'; // Importação explícita do React
 import { Html, Head, Body, Container, Section, Text, Button, Hr, Img, Tailwind } from 'https://esm.sh/@react-email/components@0.0.21';
 
 interface OrderConfirmationEmailProps {

@@ -14,21 +14,21 @@ const corsHeaders = {
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
+    // Responde ao preflight request com sucesso e headers CORS
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    // A Edge Function não verifica o JWT automaticamente, mas para chamadas internas do app,
-    // o token é passado. Para este endpoint, vamos permitir chamadas sem autenticação
-    // (anon key) para simplificar a integração do checkout.
-
     const { type, data, recipientEmail } = await req.json();
 
     if (!RESEND_API_KEY) {
         throw new Error("RESEND_API_KEY not configured.");
     }
     if (!recipientEmail || !type || !data) {
-        throw new Error("Missing required fields: recipientEmail, type, or data.");
+        return new Response(JSON.stringify({ error: 'Missing required fields: recipientEmail, type, or data.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
     }
 
     let emailHtml: string;
