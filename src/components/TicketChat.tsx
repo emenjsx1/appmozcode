@@ -23,40 +23,125 @@ interface TicketChatProps {
     onMessageSent: () => void;
 }
 
-// Por enquanto, o chat é simulado usando o campo admin_response
-// Em uma implementação real, usaríamos uma tabela 'ticket_messages'
+// Função utilitária para analisar o histórico de chat
+const parseChatHistory = (ticket: Ticket): ChatMessage[] => {
+    const history: ChatMessage[] = [];
+    
+    // 1. Adiciona a descrição inicial do ticket como a primeira mensagem do usuário
+    if (ticket.description) {
+        history.push({
+            id: 0,
+            sender: 'user',
+            content: ticket.description,
+            timestamp: new Date(ticket.created_at).toISOString(),
+        });
+    }
+    
+    // 2. Analisa o campo admin_response para mensagens subsequentes
+    if (ticket.admin_response) {
+        const lines = ticket.admin_response.split('\n').filter(line => line.trim() !== '');
+        
+        lines.forEach((line, index) => {
+            let sender: 'user' | 'admin' = 'user';
+            let content = line;
+            
+            if (line.startsWith('[ADMIN')) {
+                sender = 'admin';
+                content = line.replace(/\[ADMIN - .*?\]: /, '').trim();
+            } else if (line.startsWith('[CLIENTE')) {
+                sender = 'user';
+                content = line.replace(/\[CLIENTE - .*?\]: /, '').trim();
+            } else {
+                // Ignora linhas que não são mensagens formatadas, exceto a primeira (descrição)
+                if (index === 0 && history.length === 0) {
+                    // Se a descrição não foi adicionada acima, adiciona a primeira linha como user
+                    history.push({
+                        id: index,
+                        sender: 'user',
+                        content: line,
+                        timestamp: new Date(ticket.created_at).toISOString(),
+                    });
+                    return;
+                }
+                // Se a linha não for formatada e não for a descrição inicial, ignora
+                return;
+            }
+            
+            if (content) {
+                history.push({
+                    id: history.length,
+                    sender: sender,
+                    content: content,
+                    timestamp: new Date().toISOString(), // Simplificado
+                });
+            }
+        });
+    }
+    
+    // Remove a descrição inicial se ela foi duplicada ou se o admin_response já contém o histórico completo
+    // Para simplificar, vamos apenas garantir que a descrição inicial seja a primeira mensagem
+    const uniqueHistory = history.reduce((acc, current) => {
+        const x = acc.find(item => item.content === current.content && item.sender === current.sender);
+        if (!x) {
+            return acc.concat([current]);
+        }
+        return acc;
+    }, [] as ChatMessage[]);
+    
+    // Se o admin_response existe, ele é o histórico completo. Se não, a descrição é a única mensagem.
+    if (ticket.admin_response) {
+        // Se o admin_response existe, ele já contém a descrição inicial (ou deveria).
+        // Vamos usar a lógica de parsing mais simples que concatena.
+        
+        const lines = ticket.admin_response.split('\n').filter(line => line.trim() !== '');
+        
+        return lines.map((line, index) => {
+            let sender: 'user' | 'admin' = 'user';
+            let content = line;
+            
+            if (line.startsWith('[ADMIN')) {
+                sender = 'admin';
+                content = line.replace(/\[ADMIN - .*?\]: /, '').trim();
+            } else if (line.startsWith('[CLIENTE')) {
+                sender = 'user';
+                content = line.replace(/\[CLIENTE - .*?\]: /, '').trim();
+            } else if (index === 0) {
+                // A primeira linha não formatada é a descrição original
+                sender = 'user';
+            }
+            
+            return {
+                id: index,
+                sender: sender,
+                content: content,
+                timestamp: new Date(ticket.created_at).toISOString(), // Simplificado
+            };
+        });
+    }
+    
+    // Se não houver admin_response, apenas a descrição inicial
+    return [{
+        id: 0,
+        sender: 'user',
+        content: ticket.description,
+        timestamp: new Date(ticket.created_at).toISOString(),
+    }];
+};
+
+
 const TicketChat: React.FC<TicketChatProps> = ({ ticket, isAdminView, onMessageSent }) => {
     const { currentUser } = useMarketplace();
     const [message, setMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
     const chatEndRef = useRef<HTMLDivElement>(null);
 
-    // Simulação de histórico de chat:
-    // 1. Mensagem inicial do usuário (descrição do ticket)
-    // 2. Resposta do admin (se houver admin_response)
-    const chatHistory: ChatMessage[] = [
-        {
-            id: 1,
-            sender: 'user',
-            content: ticket.description,
-            timestamp: new Date(ticket.created_at).toISOString(),
-        }
-    ];
-    
-    if (ticket.admin_response) {
-        // Se houver resposta do admin, adicionamos como a segunda mensagem
-        chatHistory.push({
-            id: 2,
-            sender: 'admin',
-            content: ticket.admin_response,
-            timestamp: new Date().toISOString(), // Usamos a data atual como placeholder
-        });
-    }
+    // Recalcula o histórico sempre que o ticket mudar
+    const parsedHistory = React.useMemo(() => parseChatHistory(ticket), [ticket]);
     
     // Scroll para o final do chat
     useEffect(() => {
         chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [chatHistory]);
+    }, [parsedHistory]);
 
     const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -64,16 +149,21 @@ const TicketChat: React.FC<TicketChatProps> = ({ ticket, isAdminView, onMessageS
 
         setIsSending(true);
         
-        // Em vez de uma tabela de mensagens, atualizamos o campo admin_response
-        // com a nova mensagem concatenada.
-        
-        const senderName = isAdminView ? currentUser.full_name : (ticket.users_profiles?.full_name || 'Você');
+        const senderName = isAdminView ? currentUser.full_name : (ticket.users_profiles?.full_name || 'Cliente');
         const prefix = isAdminView ? `[ADMIN - ${senderName}]: ` : `[CLIENTE - ${senderName}]: `;
         
-        const newMessage = `${prefix}${message.trim()}\n`;
+        const newMessage = `${prefix}${message.trim()}`;
         
-        // Concatenamos a nova mensagem com a resposta existente (ou a descrição inicial)
-        const newAdminResponse = (ticket.admin_response || ticket.description) + '\n\n' + newMessage;
+        // Concatenamos a nova mensagem com o histórico existente (admin_response)
+        // Se admin_response for nulo, usamos a descrição inicial como ponto de partida.
+        let baseHistory = ticket.admin_response || ticket.description || '';
+        
+        // Se a baseHistory for apenas a descrição inicial, garantimos que ela seja a primeira linha
+        if (!ticket.admin_response && ticket.description) {
+            baseHistory = ticket.description;
+        }
+        
+        const newAdminResponse = baseHistory + '\n\n' + newMessage;
 
         try {
             const { error } = await supabase
@@ -98,32 +188,8 @@ const TicketChat: React.FC<TicketChatProps> = ({ ticket, isAdminView, onMessageS
         }
     };
     
-    // Se o ticket tiver sido atualizado, o histórico de chat precisa ser reconstruído
-    // Para fins de demonstração, vamos usar o campo admin_response como o histórico completo
-    const fullHistory = (ticket.admin_response || ticket.description || '').split('\n').filter(line => line.trim() !== '');
-    
-    const parsedHistory: ChatMessage[] = fullHistory.map((line, index) => {
-        let sender: 'user' | 'admin' = 'user';
-        let content = line;
-        
-        if (line.startsWith('[ADMIN')) {
-            sender = 'admin';
-            content = line.replace(/\[ADMIN - .*?\]: /, '');
-        } else if (line.startsWith('[CLIENTE')) {
-            sender = 'user';
-            content = line.replace(/\[CLIENTE - .*?\]: /, '');
-        } else if (index === 0 && !ticket.admin_response) {
-            // Primeira linha é a descrição original do ticket
-            sender = 'user';
-        }
-        
-        return {
-            id: index + 1,
-            sender: sender,
-            content: content,
-            timestamp: new Date(ticket.created_at).toISOString(), // Simplificado
-        };
-    });
+    // Determina se o chat está ativo para o usuário atual
+    const isChatActive = ticket.status !== 'Closed' || isAdminView;
 
 
     return (
@@ -160,13 +226,13 @@ const TicketChat: React.FC<TicketChatProps> = ({ ticket, isAdminView, onMessageS
             
             <form onSubmit={handleSendMessage} className="p-4 border-t flex space-x-2 flex-shrink-0">
                 <Input
-                    placeholder="Digite sua resposta..."
+                    placeholder={ticket.status === 'Closed' ? "Este ticket está fechado." : "Digite sua resposta..."}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    disabled={isSending || ticket.status === 'Closed'}
+                    disabled={isSending || !isChatActive}
                     className="flex-grow"
                 />
-                <Button type="submit" size="icon" disabled={isSending || message.trim() === '' || ticket.status === 'Closed'}>
+                <Button type="submit" size="icon" disabled={isSending || message.trim() === '' || !isChatActive}>
                     {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </Button>
             </form>

@@ -15,21 +15,22 @@ const AdminReports = () => {
   const salesByCategoryData = useMemo(() => {
     const categorySales: { [key: string]: number } = {};
 
-    orders.forEach(order => {
-      order.items.forEach(item => {
+    // Adicionando verificação de orders
+    (orders || []).forEach(order => {
+      // Adicionando verificação de order_items
+      (order.order_items || []).forEach(item => {
         // Simulação: Encontrar a categoria do produto (isso seria mais fácil com um lookup table real)
-        const product = categories.find(c => c.id === item.productId); // Usando ID do produto para simular lookup
+        // Nota: O item do pedido não tem category_id, então a simulação abaixo é mantida
+        // mas o lookup de categoria deve ser feito pelo product_id se possível.
         
-        // Como não temos o categorySlug no item do pedido, vamos simular a distribuição
-        // Usaremos um mapeamento simples baseado no nome do produto para fins de demonstração
         let categoryName = "Outros";
-        if (item.name.includes("Netflix") || item.name.includes("Disney")) {
+        if (item.product_name.includes("Netflix") || item.product_name.includes("Disney")) {
             categoryName = "Streaming";
-        } else if (item.name.includes("ChatGPT")) {
+        } else if (item.product_name.includes("ChatGPT")) {
             categoryName = "Softwares & IA";
-        } else if (item.name.includes("Gift Card")) {
+        } else if (item.product_name.includes("Gift Card")) {
             categoryName = "Gift Cards";
-        } else if (item.name.includes("Credits")) {
+        } else if (item.product_name.includes("Credits")) {
             categoryName = "Créditos Premium";
         }
 
@@ -45,8 +46,8 @@ const AdminReports = () => {
 
   // 2. Relatório de Usuários por Status (Simulado)
   const userStatusData = useMemo(() => {
-    const activeUsers = users.filter(u => u.isActive).length;
-    const inactiveUsers = users.filter(u => !u.isActive).length;
+    const activeUsers = users.filter(u => u.is_active).length;
+    const inactiveUsers = users.filter(u => !u.is_active).length;
     
     return [
       { name: "Ativos", value: activeUsers },
