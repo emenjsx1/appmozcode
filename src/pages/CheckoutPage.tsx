@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
 import { processPaymentApi, sendToUtmify, sendPushNotifications, trackFacebookPurchase, getUtmParameters } from '@/utils/paymentApi';
+import { sendEmailNotification } from '@/utils/email'; // Importado
 import { cn } from '@/lib/utils';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
@@ -143,6 +144,24 @@ const CheckoutPage = () => {
         await sendPushNotifications({ ...contactInfo, phone }, total, productName); 
         trackFacebookPurchase(total, selectedPaymentMethod, productName);
         await sendToUtmify("paid", orderId, { ...contactInfo, phone }, total, utmData, productName);
+        
+        // 3e. Envio de E-mail de Confirmação (NOVO)
+        const emailData = {
+            customerName: contactInfo.full_name,
+            orderId: orderId,
+            total: formatMetical(total),
+            downloadLink: downloadLink,
+            items: cart.map(item => ({
+                name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
+                quantity: item.quantity,
+                price: formatMetical(item.planPrice || item.price),
+            }))
+        };
+        await sendEmailNotification({
+            type: 'order_confirmation',
+            data: emailData,
+            recipientEmail: currentUser.email,
+        });
         
         // 4. Redireciona para o histórico de compras
         setPaymentStatus('success');

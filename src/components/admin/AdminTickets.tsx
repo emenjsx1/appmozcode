@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { sendEmailNotification } from '@/utils/email'; // Importado
 
 const getStatusBadge = (status: Ticket['status']) => {
   switch (status) {
@@ -48,28 +49,51 @@ interface ResponseModalProps {
 }
 
 const ResponseModal: React.FC<ResponseModalProps> = ({ ticket, isOpen, onClose, refetch }) => {
+  const { users } = useMarketplace();
   const [response, setResponse] = useState(ticket.admin_response || '');
   const [status, setStatus] = useState<Ticket['status']>(ticket.status);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // Determina o e-mail do destinatário
+  const recipient = users.find(u => u.auth_uid === ticket.user_id);
+  const recipientEmail = recipient?.email || ticket.users_profiles?.email; // Fallback para o email do join (se o ticket for de um usuário logado)
+  const customerName = recipient?.full_name || 'Cliente';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     
     const loadingToastId = toast.loading(`Atualizando Ticket #${ticket.id.substring(0, 8)}...`);
+    
+    const finalResponse = response || 'Seu ticket está sendo analisado pela nossa equipe.';
 
     try {
       const { error } = await supabase
         .from('tickets')
         .update({ 
-          admin_response: response,
+          admin_response: finalResponse,
           status: status,
-          // Se o status for alterado para 'In Progress' e não houver resposta, definimos uma resposta padrão
-          ...(status === 'In Progress' && !response && { admin_response: 'Seu ticket está sendo analisado pela nossa equipe.' })
         })
         .eq('id', ticket.id);
 
       if (error) throw new Error(error.message);
+      
+      // Envio de E-mail de Resposta (NOVO)
+      if (recipientEmail) {
+          await sendEmailNotification({
+              type: 'ticket_response',
+              data: {
+                  customerName: customerName,
+                  ticketId: ticket.id,
+                  subject: ticket.subject,
+                  status: status,
+                  adminResponse: finalResponse,
+              },
+              recipientEmail: recipientEmail,
+          });
+      } else {
+          toast.warning("E-mail do destinatário não encontrado. Resposta enviada, mas e-mail pulado.");
+      }
 
       toast.dismiss(loadingToastId);
       toast.success(`Ticket #${ticket.id.substring(0, 8)} atualizado e respondido.`);
@@ -94,7 +118,7 @@ const ResponseModal: React.FC<ResponseModalProps> = ({ ticket, isOpen, onClose, 
           {/* Detalhes do Ticket */}
           <Card className="bg-muted/50">
             <CardContent className="p-4 text-sm space-y-2">
-              <p><strong>Cliente:</strong> {ticket.users_profiles?.full_name || 'N/A'} ({ticket.users_profiles?.email})</p>
+              <p><strong>Cliente:</strong> {ticket.users_profiles?.full_name || 'N/A'} ({ticket.users_profiles?.email || 'E-mail não disponível'})</p>
               <p><strong>Criado em:</strong> {new Date(ticket.created_at).toLocaleString()}</p>
               <Separator />
               <p className="font-semibold">Descrição:</p>
