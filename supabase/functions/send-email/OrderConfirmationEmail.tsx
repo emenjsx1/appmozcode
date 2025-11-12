@@ -1,4 +1,4 @@
-import React from 'https://esm.sh/react@18.3.1'; // Importação explícita do React
+import React from 'https://esm.sh/react@18.3.1';
 import { Html, Head, Body, Container, Section, Text, Button, Hr, Img, Tailwind } from 'https://esm.sh/@react-email/components@0.0.21';
 
 interface OrderConfirmationEmailProps {
@@ -9,7 +9,7 @@ interface OrderConfirmationEmailProps {
   items: { name: string; quantity: number; price: string }[];
 }
 
-const baseUrl = 'https://weguvybnxlujnopqrvsd.supabase.co'; // Usando o URL do projeto Supabase
+const baseUrl = 'https://weguvybnxlujnopqrvsd.supabase.co';
 
 export const OrderConfirmationEmail: React.FC<OrderConfirmationEmailProps> = ({
   customerName,
