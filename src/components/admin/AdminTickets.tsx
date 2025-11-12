@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { sendEmailNotification } from '@/utils/email'; // Importado
+import { Separator } from '@/components/ui/separator'; // CORREÇÃO: Importação adicionada
 
 const getStatusBadge = (status: Ticket['status']) => {
   switch (status) {
@@ -33,7 +34,7 @@ const getPriorityBadge = (priority: Ticket['priority']) => {
     case 'High':
       return <Badge variant="destructive" className="bg-red-700 hover:bg-red-700/90">Alta</Badge>;
     case 'Medium':
-      return <Badge variant="secondary" className="bg-yellow-600 hover:bg-yellow-600/90 text-white">Média</Badge>;
+      return <Badge className="bg-yellow-600 hover:bg-yellow-600/90 text-white">Média</Badge>;
     case 'Low':
       return <Badge variant="secondary">Baixa</Badge>;
     default:
