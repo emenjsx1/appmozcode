@@ -20,6 +20,7 @@ interface ProductAddFormProps {
 
 // Tipos de produto simulados
 const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "music", "course", "other"];
+const PRODUCT_STATUSES = ["Active", "Paused", "Removed"];
 
 const initialFormData = {
   title: '',
@@ -27,6 +28,8 @@ const initialFormData = {
   description: '',
   long_description: '',
   price: 0,
+  stock: 0, // NOVO
+  status: 'Active' as Product['status'], // NOVO
   category_id: '',
   type: PRODUCT_TYPES[0],
   file_url: '',
@@ -116,12 +119,13 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       description: formData.description,
       long_description: formData.long_description,
       price: formData.price,
+      stock: formData.stock, // NOVO
+      status: formData.status, // NOVO
       category_id: formData.category_id,
       type: formData.type,
       file_url: formData.file_url,
       thumbnail_url: imagePreview || '/placeholder.svg', // Usamos o preview como URL final simulada
       is_featured: formData.is_featured,
-      status: 'Active',
       currency: 'MZN',
     };
 
@@ -187,11 +191,36 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
             <Textarea id="long_description" name="long_description" value={formData.long_description} onChange={handleChange} required rows={4} className="bg-input" />
           </div>
           
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label htmlFor="price">Preço (MT)</Label>
               <Input id="price" name="price" type="number" step="0.01" value={formData.price} onChange={handleChange} required className="bg-input" />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="stock">Estoque</Label>
+              <Input id="stock" name="stock" type="number" step="1" value={formData.stock} onChange={handleChange} required className="bg-input" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="status">Disponibilidade</Label>
+              <Select 
+                value={formData.status} 
+                onValueChange={(value) => handleSelectChange('status', value)}
+              >
+                <SelectTrigger className="bg-input">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent className="bg-card">
+                  {PRODUCT_STATUSES.map(status => (
+                    <SelectItem key={status} value={status}>
+                        {status === 'Active' ? 'Disponível' : status === 'Paused' ? 'Indisponível' : 'Removido'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="category_id">Categoria</Label>
               <Select 
@@ -208,9 +237,6 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
                 </SelectContent>
               </Select>
             </div>
-          </div>
-          
-          <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="type">Tipo de Produto</Label>
               <Select 
@@ -227,10 +253,11 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="file_url">Link de Entrega (URL/Storage)</Label>
-              <Input id="file_url" name="file_url" value={formData.file_url} onChange={handleChange} required className="bg-input" />
-            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="file_url">Link de Entrega (URL/Storage)</Label>
+            <Input id="file_url" name="file_url" value={formData.file_url} onChange={handleChange} required className="bg-input" />
           </div>
 
           <div className="flex items-center space-x-2 pt-2">

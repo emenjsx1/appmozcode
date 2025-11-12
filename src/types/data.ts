@@ -27,6 +27,7 @@ export type Product = {
   thumbnail_url: string | null;
   file_url: string | null;
   type: string | null;
+  stock: number; // NOVO: Quantidade em estoque
   status: "Active" | "Paused" | "Removed";
   is_featured: boolean;
   created_at: string;

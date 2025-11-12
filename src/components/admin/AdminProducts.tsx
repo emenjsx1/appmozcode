@@ -12,6 +12,19 @@ import ProductAddForm from './ProductAddForm'; // Importado
 import { Product } from '@/types/data';
 import { supabase } from '@/integrations/supabase/client';
 
+const getStatusBadge = (status: Product['status']) => {
+    switch (status) {
+        case 'Active':
+            return <Badge className="bg-green-500 hover:bg-green-500/90">Disponível</Badge>;
+        case 'Paused':
+            return <Badge variant="secondary" className="bg-yellow-500 hover:bg-yellow-500/90 text-black">Indisponível</Badge>;
+        case 'Removed':
+            return <Badge variant="destructive">Removido</Badge>;
+        default:
+            return <Badge variant="outline">N/A</Badge>;
+    }
+};
+
 const AdminProducts = () => {
   const { products, categories, refetchAllData } = useMarketplace();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -74,7 +87,8 @@ const AdminProducts = () => {
                   <TableHead>Nome</TableHead>
                   <TableHead>Categoria</TableHead>
                   <TableHead className="text-right">Preço</TableHead>
-                  <TableHead className="text-center">Destaque</TableHead>
+                  <TableHead className="text-center">Estoque</TableHead>
+                  <TableHead className="text-center">Status</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
@@ -87,14 +101,11 @@ const AdminProducts = () => {
                     <TableCell className="font-medium">{product.title}</TableCell>
                     <TableCell>{getCategoryName(product.category_id)}</TableCell>
                     <TableCell className="text-right">{formatMetical(product.price)}</TableCell>
+                    <TableCell className="text-center font-semibold">
+                        {product.stock}
+                    </TableCell>
                     <TableCell className="text-center">
-                      {product.is_featured ? (
-                        <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300">
-                          <Star className="h-3 w-3 mr-1 fill-yellow-500 text-yellow-500" /> Sim
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline">Não</Badge>
-                      )}
+                        {getStatusBadge(product.status)}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end space-x-2">
