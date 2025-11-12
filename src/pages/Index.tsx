@@ -53,7 +53,7 @@ const Index = () => {
         title="Super Promoção de Verão!"
         subtitle="Descontos de até 50% em todos os softwares e créditos premium. Não perca!"
         ctaText="Ver Ofertas"
-        ctaLink="/category/software" // Simulação de link para uma categoria
+        ctaLink="/category/destaques" // Aponta para a nova categoria 'destaques'
         imageUrl="/placeholder.svg" // Usando placeholder.svg como imagem de fundo
       />
 
