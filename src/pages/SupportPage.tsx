@@ -162,7 +162,7 @@ const TicketCreation = () => {
       toast.error("Preencha o assunto e a descrição.");
       return;
     }
-    if (email.trim() === '') {
+    if (email.trim() === '' && !currentUser) {
       toast.error("O e-mail é obrigatório para que possamos responder.");
       return;
     }
@@ -182,23 +182,18 @@ const TicketCreation = () => {
           description: description,
           priority: priority,
           status: 'Open',
-          // Para tickets anônimos, o email é crucial. Para logados, ele já está no perfil.
-          // Como a tabela 'tickets' não tem coluna 'email', vamos garantir que o admin possa ver o email
-          // através do join com users_profiles (se logado) ou pelo email no perfil (se logado).
-          // Para anônimos, o admin terá que responder pelo email fornecido.
-          // NOTA: Para anônimos, o email não é salvo na tabela 'tickets' (que não tem essa coluna),
-          // mas o admin pode inferir o contato pela descrição ou pelo fluxo de resposta.
-          // Para simplificar, vamos confiar que o admin usará o email do perfil se logado,
-          // ou o email fornecido na descrição se for anônimo (se o usuário incluir).
-          // Para garantir que o admin saiba o email, vamos forçar a inclusão do email na descrição para anônimos.
-          // No entanto, a melhor prática é adicionar a coluna 'contact_email' na tabela 'tickets'.
-          // Como não posso alterar a tabela novamente sem confirmação, vou apenas exigir o campo.
         });
 
       if (error) throw new Error(error.message);
 
       toast.dismiss(loadingToastId);
-      toast.success(`Ticket criado com sucesso! Responderemos em breve no e-mail: ${email}.`);
+      
+      // Mensagem de sucesso adaptada para anônimos
+      const successMessage = currentUser 
+        ? "Ticket criado com sucesso! Você pode acompanhar o status na sua área de perfil."
+        : `Ticket criado com sucesso! Responderemos em breve no e-mail: ${email}.`;
+        
+      toast.success(successMessage);
       
       setSubject('');
       setDescription('');
@@ -340,15 +335,16 @@ const RecommendationBox = () => {
 const UserTicketHistory = () => {
   const { tickets, currentUser } = useMarketplace();
   
-  // Filtra tickets do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
-  const userTickets = tickets.filter(t => t.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-
+  // Se o usuário não estiver logado, não mostramos o histórico aqui.
   if (!currentUser) return (
     <Card>
       <CardHeader><CardTitle className="text-xl">Histórico de Tickets</CardTitle></CardHeader>
       <CardContent><p className="text-muted-foreground">Faça login para ver seu histórico de tickets.</p></CardContent>
     </Card>
   );
+  
+  // Filtra tickets do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
+  const userTickets = tickets.filter(t => t.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   return (
     <Card>
@@ -368,6 +364,11 @@ const UserTicketHistory = () => {
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">Criado em: {new Date(ticket.created_at).toLocaleDateString()}</p>
                 <p className="text-sm mt-2 line-clamp-2">{ticket.description}</p>
+                
+                {/* Acesso seguro a users_profiles */}
+                {ticket.users_profiles?.full_name && (
+                    <p className="text-xs text-muted-foreground mt-1">Cliente: {ticket.users_profiles.full_name}</p>
+                )}
                 
                 {ticket.admin_response && (
                   <div className="mt-3 p-3 bg-card border-l-4 border-primary rounded-r-md">

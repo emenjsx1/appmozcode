@@ -309,6 +309,7 @@ const ProfileTickets = () => {
   const { tickets, currentUser } = useMarketplace();
   
   // Filtra tickets do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
+  // Se currentUser for nulo, userTickets será vazio, o que é tratado abaixo.
   const userTickets = tickets.filter(t => t.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   return (
@@ -334,6 +335,11 @@ const ProfileTickets = () => {
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">Criado em: {new Date(ticket.created_at).toLocaleDateString()}</p>
                 <p className="text-sm mt-2 line-clamp-2">{ticket.description}</p>
+                
+                {/* Acesso seguro a users_profiles */}
+                {ticket.users_profiles?.full_name && (
+                    <p className="text-xs text-muted-foreground mt-1">Cliente: {ticket.users_profiles.full_name}</p>
+                )}
                 
                 {ticket.admin_response && (
                   <div className="mt-3 p-3 bg-card border-l-4 border-primary rounded-r-md">
