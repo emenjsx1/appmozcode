@@ -22,6 +22,7 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage"; // Importado
 import UpdatePasswordPage from "./pages/UpdatePasswordPage"; // Importado
 import PageLoader from "./components/PageLoader";
 import { usePageTransition } from "./hooks/use-page-transition";
+import { SearchCommandProvider } from "./hooks/use-search-command"; // Importado
 
 const queryClient = new QueryClient();
 
@@ -66,9 +67,11 @@ const App = () => (
         <Toaster />
         <Sonner />
         <MarketplaceProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <AppContent />
-          </BrowserRouter>
+          <SearchCommandProvider> {/* NOVO PROVIDER */}
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <AppContent />
+            </BrowserRouter>
+          </SearchCommandProvider>
         </MarketplaceProvider>
       </TooltipProvider>
     </ThemeProvider>

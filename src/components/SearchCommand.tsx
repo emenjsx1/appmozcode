@@ -14,9 +14,10 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { formatMetical } from "@/lib/formatters";
 import { Input } from "@/components/ui/input";
+import { useSearchCommand } from "@/hooks/use-search-command"; // Importado
 
 const SearchCommand = () => {
-  const [open, setOpen] = useState(false);
+  const { isSearchOpen: open, setSearchOpen: setOpen } = useSearchCommand();
   const { products, categories } = useMarketplace();
   const navigate = useNavigate();
 
@@ -29,7 +30,7 @@ const SearchCommand = () => {
     };
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
-  }, []);
+  }, [setOpen]);
 
   const handleSelect = (path: string) => {
     setOpen(false);
