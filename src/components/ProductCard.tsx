@@ -59,7 +59,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           <span className="font-medium">{averageRating.toFixed(1)}</span>
           <span className="text-muted-foreground hidden sm:inline">({reviewsCount})</span>
         </div>
-        <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem] hidden sm:block">{product.description}</p>
+        {/* Descrição removida conforme solicitado */}
       </CardContent>
       <CardFooter className="flex flex-col items-start p-3 pt-0 space-y-2 sm:p-4 sm:pt-0">
         <span className="text-lg font-extrabold text-primary md:text-2xl">
