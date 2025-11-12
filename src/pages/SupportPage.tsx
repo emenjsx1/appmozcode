@@ -12,6 +12,7 @@ import { useMarketplace } from '@/context/MarketplaceContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Ticket as TicketType } from '@/types/data';
+import { Badge } from '@/components/ui/badge'; // Importado
 
 // Webhook URL fornecida pelo usuário
 const WEBHOOK_URL = 'https://n8n.ejss.space/webhook/a24b851d-bdf7-4fde-8d8e-7a09bed6dc54';
@@ -25,6 +26,21 @@ const TICKET_SUBJECTS = [
   { value: 'Dúvida sobre Produto', label: 'Dúvida sobre Produto' },
   { value: 'Outro Assunto', label: 'Outro Assunto' },
 ];
+
+// Função de Badge (Copiada de ProfilePage/AdminTickets)
+const getStatusBadge = (status: TicketType['status']) => {
+  switch (status) {
+    case 'Open':
+      return <Badge variant="destructive">Aberto</Badge>;
+    case 'In Progress':
+      return <Badge className="bg-yellow-500 hover:bg-yellow-500/90 text-black">Em Progresso</Badge>;
+    case 'Closed':
+      return <Badge className="bg-green-500 hover:bg-green-500/90">Fechado</Badge>;
+    default:
+      return <Badge variant="outline">Desconhecido</Badge>;
+  }
+};
+
 
 // Simulação de Assistente Virtual
 const VirtualAssistant = () => {
