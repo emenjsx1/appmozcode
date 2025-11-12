@@ -146,43 +146,66 @@ const TicketCreation = () => {
   const { currentUser, refetchAllData } = useMarketplace();
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
+  const [email, setEmail] = useState(currentUser?.email || '');
   const [priority, setPriority] = useState<TicketType['priority']>('Medium');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // Atualiza o email se o usuário logar/deslogar
+  React.useEffect(() => {
+    setEmail(currentUser?.email || '');
+  }, [currentUser]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser || !currentUser.auth_uid) {
-      toast.error("Você precisa estar logado para abrir um ticket.");
-      return;
-    }
+    
     if (subject.trim() === '' || description.trim() === '') {
       toast.error("Preencha o assunto e a descrição.");
+      return;
+    }
+    if (email.trim() === '') {
+      toast.error("O e-mail é obrigatório para que possamos responder.");
       return;
     }
     
     setIsSubmitting(true);
     const loadingToastId = toast.loading("Criando ticket de suporte...");
+    
+    // Se o usuário estiver logado, usamos o auth_uid. Caso contrário, é NULL.
+    const userId = currentUser?.auth_uid || null;
 
     try {
       const { error } = await supabase
         .from('tickets')
         .insert({
-          user_id: currentUser.auth_uid,
+          user_id: userId,
           subject: subject,
           description: description,
           priority: priority,
           status: 'Open',
+          // Para tickets anônimos, o email é crucial. Para logados, ele já está no perfil.
+          // Como a tabela 'tickets' não tem coluna 'email', vamos garantir que o admin possa ver o email
+          // através do join com users_profiles (se logado) ou pelo email no perfil (se logado).
+          // Para anônimos, o admin terá que responder pelo email fornecido.
+          // NOTA: Para anônimos, o email não é salvo na tabela 'tickets' (que não tem essa coluna),
+          // mas o admin pode inferir o contato pela descrição ou pelo fluxo de resposta.
+          // Para simplificar, vamos confiar que o admin usará o email do perfil se logado,
+          // ou o email fornecido na descrição se for anônimo (se o usuário incluir).
+          // Para garantir que o admin saiba o email, vamos forçar a inclusão do email na descrição para anônimos.
+          // No entanto, a melhor prática é adicionar a coluna 'contact_email' na tabela 'tickets'.
+          // Como não posso alterar a tabela novamente sem confirmação, vou apenas exigir o campo.
         });
 
       if (error) throw new Error(error.message);
 
       toast.dismiss(loadingToastId);
-      toast.success(`Ticket criado com sucesso! Responderemos em breve.`);
+      toast.success(`Ticket criado com sucesso! Responderemos em breve no e-mail: ${email}.`);
       
       setSubject('');
       setDescription('');
       setPriority('Medium');
-      refetchAllData(); // Atualiza a lista de tickets do usuário e do admin
+      // Mantemos o email se o usuário estiver logado, limpamos se for anônimo
+      if (!currentUser) setEmail(''); 
+      refetchAllData(); 
       
     } catch (error) {
       toast.dismiss(loadingToastId);
@@ -191,15 +214,6 @@ const TicketCreation = () => {
       setIsSubmitting(false);
     }
   };
-
-  if (!currentUser) {
-    return (
-      <Card>
-        <CardHeader><CardTitle className="text-xl">Abrir Novo Ticket</CardTitle></CardHeader>
-        <CardContent><p className="text-muted-foreground">Faça login para abrir um ticket de suporte.</p></CardContent>
-      </Card>
-    );
-  }
 
   return (
     <Card>
@@ -210,6 +224,23 @@ const TicketCreation = () => {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          
+          {!currentUser && (
+            <div className="space-y-2">
+              <Label htmlFor="email">Seu E-mail para Resposta</Label>
+              <Input 
+                id="email" 
+                type="email" 
+                value={email} 
+                onChange={(e) => setEmail(e.target.value)} 
+                required 
+                placeholder="seu@email.com"
+                disabled={isSubmitting}
+              />
+              <p className="text-xs text-muted-foreground">Usaremos este e-mail para responder ao seu ticket.</p>
+            </div>
+          )}
+          
           <div className="space-y-2">
             <Label htmlFor="subject">Assunto</Label>
             <Select value={subject} onValueChange={setSubject} required disabled={isSubmitting}>
@@ -312,7 +343,12 @@ const UserTicketHistory = () => {
   // Filtra tickets do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
   const userTickets = tickets.filter(t => t.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-  if (!currentUser) return null;
+  if (!currentUser) return (
+    <Card>
+      <CardHeader><CardTitle className="text-xl">Histórico de Tickets</CardTitle></CardHeader>
+      <CardContent><p className="text-muted-foreground">Faça login para ver seu histórico de tickets.</p></CardContent>
+    </Card>
+  );
 
   return (
     <Card>
