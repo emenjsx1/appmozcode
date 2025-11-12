@@ -23,7 +23,7 @@ export const OrderConfirmationEmail: React.FC<OrderConfirmationEmailProps> = ({
   return (
     <Html>
       <Head />
-      <Preview>Confirmação de Pedido #{shortOrderId}</Preview>
+      <Preview>Order Confirmation #{shortOrderId}</Preview>
       <Tailwind>
         <Body style={main}>
           <Container style={container}>

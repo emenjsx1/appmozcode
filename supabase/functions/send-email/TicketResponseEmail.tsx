@@ -21,7 +21,7 @@ export const TicketResponseEmail: React.FC<TicketResponseEmailProps> = ({
   return (
     <Html>
       <Head />
-      <Preview>Atualização do seu ticket de suporte #{shortTicketId}</Preview>
+      <Preview>Ticket Update #{shortTicketId}</Preview>
       <Tailwind>
         <Body style={main}>
           <Container style={container}>
