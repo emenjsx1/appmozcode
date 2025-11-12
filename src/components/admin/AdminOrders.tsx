@@ -11,9 +11,11 @@ import { Order } from '@/types/data';
 import { supabase } from '@/integrations/supabase/client';
 import OrderDetailModal from './OrderDetailModal';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { subDays, startOfDay, endOfDay } from 'date-fns';
+import { isWithinInterval } from 'date-fns';
+import { DateRange } from 'react-day-picker';
+import DateRangePicker from './DateRangePicker'; // Importado
 
-// Tipos de filtro de data
+// Tipos de filtro de data (mantido para o Select de Status)
 type DateFilter = 'all' | 'today' | 'yesterday' | 'last_7' | 'last_14' | 'last_30' | 'last_90';
 
 const getStatusBadge = (status: Order['status']) => {
@@ -35,10 +37,10 @@ const AdminOrders = () => {
   const { orders, refetchAllData } = useMarketplace();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [dateFilter, setDateFilter] = useState<DateFilter>('last_30');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined); // Usando DateRange
   const [statusFilter, setStatusFilter] = useState<'all' | Order['status']>('all');
 
-  // Lógica de Filtragem de Data
+  // Lógica de Filtragem
   const filteredOrders = useMemo(() => {
     let filtered = [...orders];
 
@@ -47,42 +49,21 @@ const AdminOrders = () => {
         filtered = filtered.filter(order => order.status === statusFilter);
     }
 
-    // 2. Filtragem por Data
-    const now = new Date();
-    let startDate: Date | null = null;
-    
-    switch (dateFilter) {
-      case 'today':
-        startDate = startOfDay(now);
-        break;
-      case 'yesterday':
-        startDate = startOfDay(subDays(now, 1));
-        break;
-      case 'last_7':
-        startDate = subDays(now, 7);
-        break;
-      case 'last_14':
-        startDate = subDays(now, 14);
-        break;
-      case 'last_30':
-        startDate = subDays(now, 30);
-        break;
-      case 'last_90':
-        startDate = subDays(now, 90);
-        break;
-      case 'all':
-      default:
-        startDate = null;
-        break;
-    }
-
-    if (startDate) {
-      filtered = filtered.filter(order => new Date(order.created_at) >= startDate!);
+    // 2. Filtragem por Intervalo de Data
+    if (dateRange?.from) {
+      const start = dateRange.from;
+      // Se 'to' não estiver definido, filtramos apenas a partir de 'from'
+      const end = dateRange.to || new Date(); 
+      
+      filtered = filtered.filter(order => {
+        const orderDate = new Date(order.created_at);
+        return isWithinInterval(orderDate, { start: start, end: end });
+      });
     }
 
     // 3. Ordenação (mais recente primeiro)
     return filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [orders, dateFilter, statusFilter]);
+  }, [orders, dateRange, statusFilter]);
 
   const handleUpdateStatus = async (order: Order, newStatus: Order['status']) => {
     const loadingToastId = toast.loading(`Atualizando status do Pedido #${order.id.substring(0, 8)}...`);
@@ -139,23 +120,10 @@ const AdminOrders = () => {
         <CardContent>
           
           {/* Filtros */}
-          <div className="flex flex-wrap gap-4 mb-6">
+          <div className="flex flex-wrap gap-4 mb-6 items-center">
             <div className="flex items-center space-x-2">
                 <Filter className="h-4 w-4 text-muted-foreground" />
-                <Select value={dateFilter} onValueChange={(value) => setDateFilter(value as DateFilter)}>
-                    <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder="Filtrar por Data" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todo o Período</SelectItem>
-                        <SelectItem value="today">Hoje</SelectItem>
-                        <SelectItem value="yesterday">Ontem</SelectItem>
-                        <SelectItem value="last_7">Últimos 7 Dias</SelectItem>
-                        <SelectItem value="last_14">Últimos 14 Dias</SelectItem>
-                        <SelectItem value="last_30">Últimos 30 Dias</SelectItem>
-                        <SelectItem value="last_90">Últimos 90 Dias</SelectItem>
-                    </SelectContent>
-                </Select>
+                <DateRangePicker date={dateRange} setDate={setDateRange} />
             </div>
             
             <div className="flex items-center space-x-2">
