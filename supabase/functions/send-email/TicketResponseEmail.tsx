@@ -1,4 +1,4 @@
-import React from 'react'; // Adicionado
+import * as React from 'react'; // Alterado para importação de namespace
 import { Html, Head, Body, Container, Section, Text, Button, Hr, Tailwind } from 'https://esm.sh/@react-email/components@0.0.21';
 
 interface TicketResponseEmailProps {
