@@ -162,7 +162,13 @@ const AdminOrders = () => {
         
         if (!downloadLink) {
             toast.dismiss(loadingToastId);
-            toast.error("Credenciais/Link de download não encontrados para este produto.");
+            
+            // Melhorando a mensagem de erro
+            if (isCredentialProduct) {
+                toast.error("Credenciais de entrega não configuradas para este produto. Verifique o Gerenciamento de Produtos.");
+            } else {
+                toast.error("Link de download não encontrado para este produto.");
+            }
             return;
         }
         
@@ -184,6 +190,18 @@ const AdminOrders = () => {
   };
   
   const handleDownloadLink = (link: string) => {
+    // Verifica se é JSON (credenciais) ou URL (download)
+    try {
+        const data = JSON.parse(link);
+        if (data && typeof data === 'object' && 'email' in data) {
+            // É JSON, não faz nada aqui, o cliente deve usar o modal no ProfilePage
+            toast.info("Este é um link de credenciais. O cliente deve visualizá-lo na área de perfil.");
+            return;
+        }
+    } catch (e) {
+        // Não é JSON, trata como URL
+    }
+    
     window.open(link, '_blank');
     toast.info("Download iniciado (Simulação).");
   };
