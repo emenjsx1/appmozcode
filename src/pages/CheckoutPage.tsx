@@ -126,7 +126,7 @@ const CheckoutPage = () => {
             .single();
             
         if (deliverableData) {
-            // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna (usando ID do pedido real depois)
+            // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
             return { status: 'Completed', link: 'internal_deliverable' };
         } else {
             // Credenciais NÃO encontradas: Pedido será 'Pending'
@@ -135,8 +135,9 @@ const CheckoutPage = () => {
         }
     }
     
-    // Se não for produto de credencial, retorna o file_url padrão (se existir). Pedido será 'Completed'.
-    return { status: 'Completed', link: productDetails.file_url || null };
+    // Se não for produto de credencial, retorna o download_link do produto (que deve ser um file_url ou null)
+    // Usamos o download_link do produto, que foi corrigido nos formulários Admin para ser a rota interna ou o file_url.
+    return { status: 'Completed', link: productDetails.download_link || productDetails.file_url || null };
   }, [products]);
 
 
