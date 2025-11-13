@@ -1,9 +1,9 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Resend } from 'https://esm.sh/resend@3.5.0';
 import { render } from 'https://esm.sh/@react-email/render@0.0.15';
-// Usando named imports para maior compatibilidade com o bundler Deno
-import { OrderConfirmationEmail } from './OrderConfirmationEmail.tsx';
-import { TicketResponseEmail } from './TicketResponseEmail.tsx';
+// Usando default imports para maior compatibilidade com o bundler Deno
+import OrderConfirmationEmail from './OrderConfirmationEmail.tsx';
+import TicketResponseEmail from './TicketResponseEmail.tsx';
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
 const resend = new Resend(RESEND_API_KEY);
@@ -41,12 +41,12 @@ serve(async (req) => {
 
     switch (type) {
       case 'order_confirmation':
-        // Usando o componente importado via named import
+        // Usando o componente importado via default import
         emailHtml = render(OrderConfirmationEmail(data));
         subject = `Confirmação de Pedido #${data.orderId.substring(0, 8)} - MozCodes`;
         break;
       case 'ticket_response':
-        // Usando o componente importado via named import
+        // Usando o componente importado via default import
         emailHtml = render(TicketResponseEmail(data));
         subject = `Atualização do Ticket #${data.ticketId.substring(0, 8)} - ${data.subject}`;
         break;
