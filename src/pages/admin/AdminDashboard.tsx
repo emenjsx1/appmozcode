@@ -12,7 +12,8 @@ import AdminRefunds from '@/components/admin/AdminRefunds';
 import AdminSettings from '@/components/admin/AdminSettings';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import AdminCategories from '@/components/admin/AdminCategories'; 
-import AdminTickets from '@/components/admin/AdminTickets'; // Importado
+import AdminTickets from '@/components/admin/AdminTickets'; 
+import AdminInbox from '@/components/admin/AdminInbox'; // Importado
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -48,6 +49,8 @@ const AdminDashboard = () => {
       case 'admin':
       case 'dashboard':
         return 'Visão Geral';
+      case 'inbox': // NOVO
+        return 'Caixa de Entrada';
       case 'orders':
         return 'Pedidos e Vendas';
       case 'products':
@@ -58,7 +61,7 @@ const AdminDashboard = () => {
         return 'Gerenciamento de Usuários';
       case 'reviews':
         return 'Moderação de Reviews';
-      case 'tickets': // NOVO
+      case 'tickets': 
         return 'Gerenciamento de Tickets';
       case 'reports':
         return 'Relatórios e Estatísticas';
@@ -128,12 +131,13 @@ const AdminDashboard = () => {
           <Routes>
             <Route path="/" element={<AdminOverview />} />
             <Route path="/dashboard" element={<AdminOverview />} />
+            <Route path="/inbox" element={<AdminInbox />} /> {/* NOVA ROTA */}
             <Route path="/orders" element={<AdminOrders />} />
             <Route path="/products" element={<AdminProducts />} />
             <Route path="/categories" element={<AdminCategories />} /> 
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
-            <Route path="/tickets" element={<AdminTickets />} /> {/* NOVA ROTA */}
+            <Route path="/tickets" element={<AdminTickets />} /> 
             <Route path="/refunds" element={<AdminRefunds />} />
             <Route path="/reports" element={<AdminReports />} />
             <Route path="/settings" element={<AdminSettings />} />

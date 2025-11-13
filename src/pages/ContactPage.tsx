@@ -45,7 +45,7 @@ const ContactPage = () => {
               <Mail className="h-5 w-5 text-primary" />
               <div>
                 <p className="font-medium">Email</p>
-                <p className="text-sm text-muted-foreground">suporte@mozcodes.com</p>
+                <p className="text-sm text-muted-foreground">suporte@mozcodes.space</p>
               </div>
             </div>
             <div className="flex items-center space-x-3">
