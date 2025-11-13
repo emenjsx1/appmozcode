@@ -46,13 +46,18 @@ serve(async (req) => {
     }
     
     const emailId = event.data.email_id;
+    console.log(`Processing inbound email with ID: ${emailId}`);
     
     // 1. Buscar o conteúdo completo do e-mail usando a API do Resend
     const emailData = await resend.emails.get({ id: emailId });
     
     if (!emailData || emailData.error) {
         console.error("Failed to fetch email content from Resend:", emailData.error);
-        throw new Error("Failed to fetch email content from Resend.");
+        // Retorna 200 para o Resend, mas loga o erro interno
+        return new Response(JSON.stringify({ error: "Failed to fetch email content from Resend." }), {
+            status: 200, 
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
     }
     
     const { from, subject, text } = emailData;
@@ -70,10 +75,14 @@ serve(async (req) => {
 
     if (insertError) {
         console.error("Failed to insert inbound email:", insertError);
-        throw new Error(insertError.message);
+        // Retorna 200 para o Resend, mas loga o erro interno
+        return new Response(JSON.stringify({ error: insertError.message }), {
+            status: 200, 
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
     }
     
-    // 3. Registrar uma notificação de Admin (opcional, mas útil)
+    // 3. Registrar uma notificação de Admin
     await supabaseAdmin
         .from('admin_notifications')
         .insert({
@@ -90,6 +99,7 @@ serve(async (req) => {
     });
   } catch (error) {
     console.error("Error processing inbound email:", error);
+    // Retorna 500 se for um erro de execução inesperado (parsing, etc.)
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
