@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2, Key, Calendar, Send } from 'lucide-react';
+import { Loader2, Key, Calendar, Send, RefreshCw } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { sendEmailNotification } from '@/utils/email';
 
@@ -160,7 +160,7 @@ const DeliverableEditModal: React.FC<DeliverableEditModalProps> = ({ deliverable
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Salvando..." : "Salvar Credenciais"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
