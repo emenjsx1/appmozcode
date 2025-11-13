@@ -3,12 +3,12 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowLeft } from 'lucide-react';
+import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowLeft, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Deliverable, Order } from '@/types/data';
 import { useMarketplace } from '@/context/MarketplaceContext';
-import { format } from 'date-fns';
+import { format, isPast } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -37,9 +37,10 @@ interface DetailItemProps {
     onCopy?: () => void;
     isMonospace?: boolean;
     isDate?: boolean;
+    isExpired?: boolean;
 }
 
-const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCopy, isMonospace, isDate }) => (
+const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCopy, isMonospace, isDate, isExpired }) => (
     <div className="space-y-2">
         <p className="text-sm font-medium text-muted-foreground flex items-center">
             <Icon className="h-4 w-4 mr-2" /> {label}
@@ -51,7 +52,7 @@ const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCop
                 className={cn(
                     "bg-muted font-semibold", 
                     isMonospace && "font-mono text-sm",
-                    isDate && "text-primary"
+                    isDate && (isExpired ? "text-destructive" : "text-primary")
                 )} 
             />
             {onCopy && (
@@ -67,10 +68,10 @@ const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCop
 const DeliverablePage: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
-  const { currentUser, orders } = useMarketplace();
+  const { currentUser, orders, products, addToCart } = useMarketplace();
   
   const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
-  const [productName, setProductName] = useState('Produto Digital');
+  const [product, setProduct] = useState<any>(null); // Usamos 'any' temporariamente para incluir planos
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -93,8 +94,6 @@ const DeliverablePage: React.FC = () => {
       return;
     }
     
-    setProductName(order.order_items![0].product_name);
-
     // 2. Buscar o Deliverable associado ao produto
     const { data, error: dbError } = await supabase
       .from('deliverables')
@@ -106,6 +105,10 @@ const DeliverablePage: React.FC = () => {
       setError("Erro ao carregar detalhes de entrega: " + dbError.message);
     }
     
+    // 3. Buscar detalhes completos do produto (para preço/planos de renovação)
+    const productDetails = products.find(p => p.id === productId);
+    setProduct(productDetails);
+    
     if (data) {
       setDeliverable(data as Deliverable);
     } else {
@@ -114,7 +117,7 @@ const DeliverablePage: React.FC = () => {
     }
     
     setIsLoading(false);
-  }, [orderId, currentUser, orders]);
+  }, [orderId, currentUser, orders, products]);
 
   useEffect(() => {
     fetchDeliverableData();
@@ -125,8 +128,22 @@ const DeliverablePage: React.FC = () => {
     toast.info(`${label} copiado!`);
   };
   
+  const handleRenew = () => {
+    if (!product) {
+        toast.error("Detalhes do produto não encontrados para renovação.");
+        return;
+    }
+    
+    // Adiciona o produto ao carrinho (quantidade 1, plano padrão)
+    addToCart(product, 1, product.plans?.[0]?.name, product.plans?.[0]?.price);
+    
+    // Redireciona para o checkout
+    navigate('/checkout');
+  };
+  
   // Suporte WhatsApp (Hardcoded no paymentApi.ts)
   const WHATSAPP_NUMBER = "258824342006"; 
+  const productName = product?.title || 'Produto Digital';
   const SUPPORT_LINK = getWhatsAppLink({ 
       full_name: currentUser?.full_name || 'Cliente', 
       email: currentUser?.email || '', 
@@ -134,10 +151,9 @@ const DeliverablePage: React.FC = () => {
   }, 'suporte', productName);
   
   // Lógica de cálculo de datas
-  const purchaseDate = deliverable?.created_at ? new Date(deliverable.created_at) : new Date(); 
-  const expiryDate = deliverable?.expiry_date ? new Date(deliverable.expiry_date) : new Date(purchaseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
-  
-  const formattedExpiryDate = format(expiryDate, 'dd MMMM yyyy', { locale: ptBR });
+  const expiryDate = deliverable?.expiry_date ? new Date(deliverable.expiry_date) : null;
+  const isExpired = expiryDate ? isPast(expiryDate) : false;
+  const formattedExpiryDate = expiryDate ? format(expiryDate, 'dd MMMM yyyy', { locale: ptBR }) : 'N/A';
   const rulesText = deliverable?.rules_text || DEFAULT_RULES;
 
   if (isLoading) {
@@ -178,7 +194,7 @@ const DeliverablePage: React.FC = () => {
             description={`Credenciais de acesso para o produto ${productName}.`}
         />
         
-        <div className="flex justify-between items-center">
+        <div className="flex justify-between items-center flex-wrap gap-4">
             <h1 className="text-4xl font-bold flex items-center">
                 <Key className="h-8 w-8 mr-3 text-primary" /> Acesso: {productName}
             </h1>
@@ -196,7 +212,13 @@ const DeliverablePage: React.FC = () => {
                         <DetailItem icon={Key} label="Plataforma" value={deliverable.platform} onCopy={() => handleCopy(deliverable.platform, 'Plataforma')} />
                         <DetailItem icon={Mail} label="E-mail" value={deliverable.email} onCopy={() => handleCopy(deliverable.email, 'E-mail')} isMonospace={true} />
                         <DetailItem icon={Key} label="Senha" value={deliverable.password} onCopy={() => handleCopy(deliverable.password, 'Senha')} isMonospace={true} />
-                        <DetailItem icon={Calendar} label="Renovação Prevista" value={formattedExpiryDate} isDate={true} />
+                        <DetailItem 
+                            icon={Calendar} 
+                            label="Renovação Prevista" 
+                            value={formattedExpiryDate} 
+                            isDate={true} 
+                            isExpired={isExpired}
+                        />
                     </div>
                     <Separator />
                     <div className="grid md:grid-cols-2 gap-4">
@@ -212,6 +234,34 @@ const DeliverablePage: React.FC = () => {
                     </div>
                 </CardContent>
             </Card>
+            
+            {/* Ação de Renovação */}
+            {product && (
+                <Card className={cn(
+                    "p-4 flex justify-between items-center",
+                    isExpired ? "bg-destructive/10 border-destructive" : "bg-yellow-100/50 dark:bg-yellow-900/20 border-yellow-500"
+                )}>
+                    <div>
+                        <p className="font-bold text-lg flex items-center">
+                            <RefreshCw className="h-5 w-5 mr-2" /> 
+                            {isExpired ? "Conta Expirada" : "Renovação Disponível"}
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-1">
+                            {isExpired 
+                                ? "Sua conta expirou. Renove agora para obter novas credenciais."
+                                : `Renove antes de ${formattedExpiryDate} para garantir a continuidade do serviço.`
+                            }
+                        </p>
+                    </div>
+                    <Button 
+                        onClick={handleRenew} 
+                        size="lg" 
+                        className="bg-primary hover:bg-primary/90"
+                    >
+                        Renovar Agora ({formatMetical(product.price)})
+                    </Button>
+                </Card>
+            )}
             
             {/* Regras e Penalidades */}
             <Card>
