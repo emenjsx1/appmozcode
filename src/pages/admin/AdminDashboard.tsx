@@ -13,7 +13,6 @@ import AdminSettings from '@/components/admin/AdminSettings';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import AdminCategories from '@/components/admin/AdminCategories'; 
 import AdminTickets from '@/components/admin/AdminTickets'; 
-import AdminInbox from '@/components/admin/AdminInbox'; 
 import AdminDeliverables from '@/components/admin/AdminDeliverables'; 
 import AdminNotificationsPage from '@/components/admin/AdminNotificationsPage'; 
 import AdminInboundEmails from '@/components/admin/AdminInboundEmails'; // Importado
