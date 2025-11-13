@@ -9,6 +9,26 @@ import { toast } from 'sonner';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { sendEmailNotification } from '@/utils/email';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+
+// Assuntos e Mensagens Pré-escritas
+const PRESET_EMAILS = [
+    { 
+        id: 'promo_geral', 
+        subject: '🎉 Grande Promoção: Descontos de até 50%!', 
+        body: 'Olá,\n\nEstamos com uma super promoção em todo o nosso catálogo! Não perca a chance de adquirir seus produtos digitais favoritos com até 50% de desconto.\n\nVisite o site e confira as ofertas!\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
+    { 
+        id: 'manutencao', 
+        subject: '⚠️ Aviso de Manutenção Programada', 
+        body: 'Prezado(a) cliente,\n\nInformamos que o marketplace passará por uma breve manutenção programada no dia [DATA] às [HORA]. O serviço pode ficar indisponível por [TEMPO].\n\nPedimos desculpas pelo inconveniente.\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
+    { 
+        id: 'novo_produto', 
+        subject: '✨ Novo Produto Exclusivo Chegou!', 
+        body: 'Olá,\n\nTemos o prazer de anunciar o lançamento de um novo produto exclusivo: [NOME DO PRODUTO].\n\nConfira os detalhes e garanta o seu!\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
+];
 
 const AdminEmailSender: React.FC = () => {
   const { users } = useMarketplace();
@@ -25,6 +45,14 @@ const AdminEmailSender: React.FC = () => {
   
   const handleSelectRecipient = (email: string) => {
     setRecipientEmail(email);
+  };
+  
+  const handleSelectPreset = (presetId: string) => {
+      const preset = PRESET_EMAILS.find(p => p.id === presetId);
+      if (preset) {
+          setSubject(preset.subject);
+          setBody(preset.body);
+      }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -104,10 +132,30 @@ const AdminEmailSender: React.FC = () => {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos os Clientes ({users.length})</SelectItem>
+                <Separator />
                 {userOptions.map(user => (
                   <SelectItem key={user.email} value={user.email}>
                     {user.name} ({user.email})
                   </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
+          <Separator className="my-4" />
+          
+          <div className="space-y-2">
+            <Label htmlFor="preset">Mensagens Pré-escritas</Label>
+            <Select 
+              onValueChange={handleSelectPreset} 
+              disabled={isSubmitting}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Carregar Modelo de Mensagem" />
+              </SelectTrigger>
+              <SelectContent>
+                {PRESET_EMAILS.map(preset => (
+                  <SelectItem key={preset.id} value={preset.id}>{preset.subject}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

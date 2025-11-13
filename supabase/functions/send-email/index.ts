@@ -47,6 +47,16 @@ const generateEmailHtml = (type: string, data: any): { html: string; subject: st
             subject = data.subject;
             bodyContent = data.body; // Assume que o corpo já é HTML ou texto com <br>
             break;
+        case 'welcome_signup': // NOVO TIPO
+            subject = `Bem-vindo(a) à MozCodes, ${data.customerName}!`;
+            bodyContent = `
+                <p>Olá ${data.customerName},</p>
+                <p>Sua conta foi criada com sucesso! Estamos muito felizes em tê-lo(a) em nosso marketplace.</p>
+                <p>Explore nosso catálogo de produtos digitais e comece a comprar hoje mesmo.</p>
+                <p><a href="${data.loginLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Começar a Comprar</a></p>
+                <p>Se precisar de ajuda, visite nossa Central de Suporte.</p>
+            `;
+            break;
     }
 
     const html = `
@@ -106,7 +116,7 @@ serve(async (req) => {
       const { html, subject } = generateEmailHtml(type, data);
 
       const sendResult = await resend.emails.send({
-        from: "MozCodes <onboarding@resend.dev>", // Usando o domínio padrão do Resend
+        from: "MozCodes <info@mozcodes.space>", // REMETENTE ATUALIZADO
         to: [recipientEmail],
         subject: subject,
         html: html,

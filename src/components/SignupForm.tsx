@@ -7,6 +7,7 @@ import { useMarketplace } from "@/context/MarketplaceContext";
 import { signupWithEmail } from "@/utils/auth";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { sendEmailNotification } from "@/utils/email"; // Importado
 
 interface SignupFormProps {
   onSuccess: (role: 'user' | 'admin') => void;
@@ -37,13 +38,21 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
       const { data: { session } } = await supabase.auth.getSession();
       
       if (session) {
+        // 1. Envio do E-mail de Boas-Vindas
+        await sendEmailNotification({
+            type: 'welcome_signup',
+            data: {
+                customerName: name,
+                loginLink: window.location.origin + '/login',
+            },
+            recipientEmail: email,
+        });
+        
         // O novo usuário é sempre 'user' por padrão (ver handle_new_user function)
         refetchAllData(); 
         onSuccess('user');
       } else {
         // Se for necessário confirmação por email, o usuário não estará logado imediatamente.
-        // Neste caso, o usuário deve ser redirecionado manualmente após a confirmação.
-        // Por enquanto, apenas chamamos onSuccess com 'user' e deixamos a LoginPage lidar com o redirecionamento.
         onSuccess('user');
       }
       
