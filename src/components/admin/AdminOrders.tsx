@@ -4,10 +4,10 @@ import { useMarketplace } from '@/context/MarketplaceContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, CheckCircle, XCircle, Download, Filter } from 'lucide-react';
+import { ArrowRight, CheckCircle, XCircle, Download, Filter, Key } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
-import { Order } from '@/types/data';
+import { Order, Deliverable } from '@/types/data';
 import { supabase } from '@/integrations/supabase/client';
 import OrderDetailModal from './OrderDetailModal';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -25,16 +25,42 @@ const getStatusBadge = (status: Order['status']) => {
     case 'Pending':
       return <Badge variant="secondary" className="bg-yellow-500 hover:bg-yellow-500/90 text-black">Pendente</Badge>;
     case 'Cancelled':
-      return <Badge variant="destructive">Cancelado</Badge>;
     case 'Refunded':
-      return <Badge className="bg-red-700 hover:bg-red-700/90">Reembolsado</Badge>;
+      return <Badge variant="destructive">Cancelado/Reembolsado</Badge>;
     default:
       return <Badge variant="outline">Desconhecido</Badge>;
   }
 };
 
+// Função auxiliar para buscar credenciais e formatar JSON
+const fetchAndFormatDeliverable = async (productId: string): Promise<string | null> => {
+    const { data: deliverableData, error } = await supabase
+        .from('deliverables')
+        .select('*')
+        .eq('product_id', productId)
+        .single();
+        
+    if (error && error.code !== 'PGRST116') {
+        throw new Error(`Falha ao buscar credenciais: ${error.message}`);
+    }
+    
+    if (deliverableData) {
+        const deliverable: Deliverable = deliverableData as Deliverable;
+        const credentials = {
+            platform: deliverable.platform,
+            email: deliverable.email,
+            password: deliverable.password,
+            rules_text: deliverable.rules_text,
+            expiry_date: deliverable.expiry_date,
+        };
+        return JSON.stringify(credentials);
+    }
+    return null;
+};
+
+
 const AdminOrders = () => {
-  const { orders, refetchAllData } = useMarketplace();
+  const { orders, refetchAllData, products } = useMarketplace();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined); // Usando DateRange
@@ -75,9 +101,23 @@ const AdminOrders = () => {
       if (newStatus === 'Completed') {
         const firstItem = order.order_items?.[0];
         if (firstItem?.product_id) {
-            const { data: productData } = await supabase.from('products').select('file_url').eq('id', firstItem.product_id).single();
-            if (productData?.file_url) {
-                updatePayload.download_link = productData.file_url;
+            const productDetails = products.find(p => p.id === firstItem.product_id);
+            const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails?.type || '');
+            
+            let downloadLink = null;
+            if (isCredentialProduct) {
+                // Busca credenciais e formata como JSON
+                downloadLink = await fetchAndFormatDeliverable(firstItem.product_id);
+            } else if (productDetails?.file_url) {
+                // Se for produto de download direto
+                downloadLink = productDetails.file_url;
+            }
+            
+            updatePayload.download_link = downloadLink;
+            
+            if (!downloadLink && isCredentialProduct) {
+                // Se for credencial mas não encontrou, mantém como Pending ou avisa
+                toast.warning("Credenciais de entrega não encontradas. O pedido foi marcado como Concluído, mas o link de acesso está vazio.");
             }
         }
       }
@@ -96,6 +136,50 @@ const AdminOrders = () => {
     } catch (error) {
       toast.dismiss(loadingToastId);
       toast.error("Erro ao atualizar status: " + (error as Error).message);
+    }
+  };
+  
+  // NOVO: Função para forçar a busca e inserção do link de download/credenciais
+  const handleForceDeliverable = async (order: Order) => {
+    const firstItem = order.order_items?.[0];
+    if (!firstItem?.product_id) {
+        toast.error("Pedido sem item de produto associado.");
+        return;
+    }
+    
+    const loadingToastId = toast.loading(`Buscando credenciais para ${firstItem.product_name}...`);
+    
+    try {
+        const productDetails = products.find(p => p.id === firstItem.product_id);
+        const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails?.type || '');
+        
+        let downloadLink = null;
+        if (isCredentialProduct) {
+            downloadLink = await fetchAndFormatDeliverable(firstItem.product_id);
+        } else if (productDetails?.file_url) {
+            downloadLink = productDetails.file_url;
+        }
+        
+        if (!downloadLink) {
+            toast.dismiss(loadingToastId);
+            toast.error("Credenciais/Link de download não encontrados para este produto.");
+            return;
+        }
+        
+        const { error } = await supabase
+            .from('orders')
+            .update({ download_link: downloadLink })
+            .eq('id', order.id);
+            
+        if (error) throw new Error(error.message);
+        
+        toast.dismiss(loadingToastId);
+        toast.success("Link de acesso/credenciais atualizados com sucesso!");
+        refetchAllData();
+        
+    } catch (error) {
+        toast.dismiss(loadingToastId);
+        toast.error("Erro ao forçar credenciais: " + (error as Error).message);
     }
   };
   
@@ -179,6 +263,19 @@ const AdminOrders = () => {
                             <CheckCircle className="h-4 w-4 mr-1" /> Concluir
                           </Button>
                         )}
+                        
+                        {/* NOVO BOTÃO: Forçar Credenciais/Link */}
+                        {order.status === 'Completed' && !order.download_link && (
+                            <Button 
+                                variant="secondary" 
+                                size="sm" 
+                                onClick={() => handleForceDeliverable(order)}
+                                title="Buscar credenciais e atualizar link de download"
+                            >
+                                <Key className="h-4 w-4 mr-1" /> Forçar Credenciais
+                            </Button>
+                        )}
+                        
                         {order.status === 'Completed' && order.download_link && (
                           <Button 
                             variant="secondary" 
