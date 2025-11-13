@@ -1,20 +1,18 @@
-"use client";
-
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, Phone, ArrowRight } from 'lucide-react';
+import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { Deliverable } from '@/types/data';
+import { Deliverable, Order } from '@/types/data';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { getWhatsAppLink } from '@/utils/paymentApi';
-import DeliverableDetailItem from './DeliverableDetailItem'; // Importado o novo componente
 
 interface DeliverableDisplayModalProps {
   orderId: string | null;
@@ -34,12 +32,45 @@ Divulgação ou partilha externa = banimento automático.
 O novo acesso será reenviado pelo entregador ou atualizado automaticamente na plataforma.
 `;
 
+// Componente auxiliar para exibir detalhes
+interface DetailItemProps {
+    icon: React.ElementType;
+    label: string;
+    value: string;
+    onCopy?: () => void;
+    isMonospace?: boolean;
+    isDate?: boolean;
+}
+
+const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCopy, isMonospace, isDate }) => (
+    <div className="space-y-2">
+        <p className="text-sm font-medium text-muted-foreground flex items-center">
+            <Icon className="h-4 w-4 mr-2" /> {label}
+        </p>
+        <div className="flex items-center space-x-2">
+            <Input 
+                value={value} 
+                readOnly 
+                className={cn(
+                    "bg-muted font-semibold", 
+                    isMonospace && "font-mono text-sm",
+                    isDate && "text-primary"
+                )} 
+            />
+            {onCopy && (
+                <Button size="icon" variant="secondary" type="button" onClick={onCopy}>
+                    <Copy className="h-4 w-4" />
+                </Button>
+            )}
+        </div>
+    </div>
+);
+
 
 const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ orderId, isOpen, onClose }) => {
   const { currentUser, orders } = useMarketplace();
   const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
   const [productName, setProductName] = useState('Produto Digital');
-  const [downloadLink, setDownloadLink] = useState<string | null>(null); 
   const [isLoading, setIsLoading] = useState(true);
   
   const fetchDeliverableData = useCallback(async () => {
@@ -49,8 +80,6 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     }
 
     setIsLoading(true);
-    setDeliverable(null);
-    setDownloadLink(null);
     
     // 1. Encontrar o pedido e o ID do produto
     const order = orders.find(o => o.id === orderId);
@@ -63,19 +92,22 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     }
     
     setProductName(order.order_items![0].product_name);
-    setDownloadLink(order.download_link); 
 
-    // 2. Tentar buscar o Deliverable associado ao produto
+    // 2. Buscar o Deliverable associado ao produto
     const { data, error } = await supabase
-        .from('deliverables')
-        .select('*, products(title)') 
-        .eq('product_id', productId)
-        .single();
+      .from('deliverables')
+      .select('*, products(title)') // Inclui o título do produto para fallback
+      .eq('product_id', productId)
+      .single();
 
+    if (error && error.code !== 'PGRST116') {
+      toast.error("Erro ao carregar detalhes de entrega: " + error.message);
+    }
+    
     if (data) {
-        setDeliverable(data as Deliverable);
-    } else if (error && error.code !== 'PGRST116') {
-        console.error("Erro ao carregar credenciais:", error);
+      setDeliverable(data as Deliverable);
+    } else {
+      setDeliverable(null);
     }
     
     setIsLoading(false);
@@ -85,9 +117,9 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     if (isOpen) {
         fetchDeliverableData();
     } else {
+        // Limpa o estado ao fechar
         setDeliverable(null);
         setProductName('Produto Digital');
-        setDownloadLink(null);
     }
   }, [isOpen, fetchDeliverableData]);
 
@@ -98,7 +130,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
   
   if (!isOpen) return null;
 
-  // Suporte WhatsApp
+  // Suporte WhatsApp (Hardcoded no paymentApi.ts)
   const WHATSAPP_NUMBER = "258824342006"; 
   const SUPPORT_LINK = getWhatsAppLink({ 
       full_name: currentUser?.full_name || 'Cliente', 
@@ -112,37 +144,38 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
             <DialogContent className="sm:max-w-[600px]">
                 <div className="flex justify-center items-center min-h-[30vh]">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" /> 
-                    <p className="ml-3">Carregando detalhes do produto...</p>
+                    <p className="ml-3">Carregando credenciais...</p>
                 </div>
             </DialogContent>
         </Dialog>
     );
   }
   
-  // --- Lógica de Fallback/Exibição ---
+  if (!deliverable) {
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="sm:max-w-[600px]">
+                <CardHeader><CardTitle className="text-destructive">Acesso Indisponível</CardTitle></CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground">O administrador ainda não configurou as credenciais de acesso para este produto.</p>
+                    <p className="mt-4">Por favor, entre em contato com o suporte:</p>
+                    <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
+                        <Button variant="secondary" className="mt-2">
+                            <Phone className="h-4 w-4 mr-2" /> Contactar Suporte
+                        </Button>
+                    </a>
+                </CardContent>
+            </DialogContent>
+        </Dialog>
+    );
+  }
   
-  // Se o deliverable não foi encontrado, criamos um objeto de fallback
-  const displayDeliverable = deliverable || {
-      platform: 'Download Direto / Acesso Manual',
-      email: downloadLink && !downloadLink.startsWith('/deliverable/') ? downloadLink : 'N/A (Link de Acesso)',
-      password: 'N/A (Credenciais não configuradas)',
-      expiry_date: null,
-      delivery_agent: 'MOZCODES',
-      rules_text: DEFAULT_RULES,
-  } as Partial<Deliverable> & { platform: string, email: string, password: string, rules_text: string };
-
-  // Lógica de cálculo de datas (usando fallback se necessário)
-  const purchaseDate = new Date(); 
-  const expiryDate = displayDeliverable.expiry_date ? new Date(displayDeliverable.expiry_date) : new Date(purchaseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+  // Lógica de cálculo de datas
+  const purchaseDate = new Date(deliverable.created_at); 
+  const expiryDate = deliverable.expiry_date ? new Date(deliverable.expiry_date) : new Date(purchaseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
   
-  const formattedExpiryDate = displayDeliverable.expiry_date 
-    ? format(expiryDate, 'dd MMMM yyyy', { locale: ptBR }) 
-    : 'N/A (Sem renovação automática)';
-  
-  const rulesText = displayDeliverable.rules_text || DEFAULT_RULES;
-  
-  // Determina se estamos exibindo credenciais reais ou fallback
-  const isRealDeliverable = !!deliverable;
+  const formattedExpiryDate = format(expiryDate, 'dd MMMM yyyy', { locale: ptBR });
+  const rulesText = deliverable.rules_text || DEFAULT_RULES;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -154,54 +187,19 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
         </DialogHeader>
         
         <div className="space-y-6 py-4 overflow-y-auto">
-            
-            {/* Aviso de Credenciais Faltando */}
-            {!isRealDeliverable && (
-                <div className="p-4 bg-yellow-100/50 border border-yellow-300 rounded-lg text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">
-                    <p className="font-bold flex items-center"><AlertTriangle className="h-5 w-5 mr-2" /> Informação de Acesso</p>
-                    <p className="text-sm mt-2">
-                        As credenciais de conta não foram configuradas pelo administrador. 
-                        O campo E-mail abaixo exibe o link de download direto (se disponível) ou um placeholder.
-                        Use o botão de suporte se precisar de ajuda.
-                    </p>
-                </div>
-            )}
-            
             {/* Credenciais */}
             <Card>
                 <CardHeader><CardTitle className="text-xl">Credenciais de Acesso</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid md:grid-cols-2 gap-4">
-                        <DeliverableDetailItem 
-                            icon={Key} 
-                            label="Plataforma" 
-                            value={displayDeliverable.platform} 
-                            onCopy={() => handleCopy(displayDeliverable.platform, 'Plataforma')} 
-                        />
-                        <DeliverableDetailItem 
-                            icon={Mail} 
-                            label={isRealDeliverable ? "E-mail da Conta" : "Link de Acesso / E-mail"} 
-                            value={displayDeliverable.email} 
-                            onCopy={() => handleCopy(displayDeliverable.email, 'E-mail')} 
-                            isMonospace={true} 
-                        />
-                        <DeliverableDetailItem 
-                            icon={Key} 
-                            label="Senha" 
-                            value={displayDeliverable.password} 
-                            onCopy={() => handleCopy(displayDeliverable.password, 'Senha')} 
-                            isMonospace={true} 
-                        />
-                        <DeliverableDetailItem 
-                            icon={Calendar} 
-                            label="Renovação" 
-                            value={formattedExpiryDate} 
-                            isDate={true} 
-                        />
+                        <DetailItem icon={Key} label="Plataforma" value={deliverable.platform} onCopy={() => handleCopy(deliverable.platform, 'Plataforma')} />
+                        <DetailItem icon={Mail} label="E-mail" value={deliverable.email} onCopy={() => handleCopy(deliverable.email, 'E-mail')} isMonospace={true} />
+                        <DetailItem icon={Key} label="Senha" value={deliverable.password} onCopy={() => handleCopy(deliverable.password, 'Senha')} isMonospace={true} />
+                        <DetailItem icon={Calendar} label="Renovação" value={formattedExpiryDate} isDate={true} />
                     </div>
                     <Separator />
                     <div className="grid md:grid-cols-2 gap-4">
-                        <DeliverableDetailItem icon={User} label="Entregador" value={displayDeliverable.delivery_agent || 'MOZCODES'} />
+                        <DetailItem icon={User} label="Entregador" value={deliverable.delivery_agent || 'MOZCODES'} />
                         <div className="space-y-2">
                             <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Suporte (WhatsApp)</p>
                             <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
@@ -218,7 +216,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
             <Card>
                 <CardHeader>
                     <CardTitle className="text-xl flex items-center text-destructive">
-                        <AlertTriangle className="h-5 w-5 mr-2" /> Regras e Penalidades (Nota B)
+                        <AlertTriangle className="h-5 w-5 mr-2" /> Regras e Penalidades
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -234,8 +232,9 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
                 <ArrowRight className="h-4 w-4 mr-2" /> Fechar
             </Button>
         </DialogFooter>
-      </Dialog>
-    );
+      </DialogContent>
+    </Dialog>
+  );
 };
 
 export default DeliverableDisplayModal;
