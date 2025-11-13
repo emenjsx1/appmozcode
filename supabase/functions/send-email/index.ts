@@ -62,7 +62,7 @@ serve(async (req) => {
             <body>
               <div class="container">
                 <div class="header">
-                  <h2>${subject}</h2>
+                  <h2>${data.subject}</h2>
                 </div>
                 <div style="padding: 20px;">
                   ${data.body}
