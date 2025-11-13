@@ -38,6 +38,8 @@ const CheckoutPage = () => {
   
   // NOVO ESTADO: Status final do pedido (Completed ou Pending)
   const [finalOrderStatus, setFinalOrderStatus] = useState<Order['status']>('Completed');
+  // NOVO ESTADO: Link de download/acesso (string ou null)
+  const [finalDownloadLink, setFinalDownloadLink] = useState<string | null>(null);
 
   const utmData = useMemo(() => getUtmParameters(), []);
 
@@ -108,18 +110,15 @@ const CheckoutPage = () => {
     return /^(84|85|86|87)\d{7}$/.test(phone);
   };
   
-  // Função para obter o link de download OU a rota interna
-  const getDownloadLink = useCallback(async (orderId: string): Promise<string | null> => {
-    const firstCartItem = cart[0];
-    if (!firstCartItem) return null;
-    
-    const productDetails = products.find(p => p.id === firstCartItem.id);
-    if (!productDetails) return null;
+  // Função para pré-determinar o status e o tipo de link
+  const determineDeliveryStatus = useCallback(async (productId: string): Promise<{ status: Order['status'], link: string | null }> => {
+    const productDetails = products.find(p => p.id === productId);
+    if (!productDetails) return { status: 'Pending', link: null };
     
     const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails.type || '');
 
     if (isCredentialProduct) {
-        // 1. Verifica se o deliverable existe (para definir o status)
+        // 1. Verifica se o deliverable existe
         const { data: deliverableData } = await supabase
             .from('deliverables')
             .select('id')
@@ -127,21 +126,18 @@ const CheckoutPage = () => {
             .single();
             
         if (deliverableData) {
-            // Credenciais configuradas: Pedido será 'Completed' e linka para a página interna
-            setFinalOrderStatus('Completed');
-            return `/deliverable/${orderId}`;
+            // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna (usando ID do pedido real depois)
+            return { status: 'Completed', link: 'internal_deliverable' };
         } else {
             // Credenciais NÃO encontradas: Pedido será 'Pending'
-            setFinalOrderStatus('Pending');
             toast.warning("Credenciais de entrega não configuradas. O pedido será marcado como Pendente para revisão do Admin.");
-            return null;
+            return { status: 'Pending', link: null };
         }
     }
     
     // Se não for produto de credencial, retorna o file_url padrão (se existir). Pedido será 'Completed'.
-    setFinalOrderStatus('Completed');
-    return productDetails.file_url || null;
-  }, [cart, products]);
+    return { status: 'Completed', link: productDetails.file_url || null };
+  }, [products]);
 
 
   const handleFinalizePurchase = useCallback(async (e: React.FormEvent) => {
@@ -162,7 +158,8 @@ const CheckoutPage = () => {
     setPaymentStatus('processing');
     setTimer(PAYMENT_TIMEOUT_SECONDS);
     
-    const orderId = Date.now().toString();
+    // ID temporário para Utmify/API
+    const tempOrderId = Date.now().toString(); 
     const productName = cart.map(item => item.title).join(', ');
     
     // CustomerData formatado para Utmify/Pushcut
@@ -171,44 +168,62 @@ const CheckoutPage = () => {
         email: contactInfo.email,
         phone: phone,
     };
+    
+    // Determina o status e o tipo de link com base no primeiro item do carrinho
+    const firstItem = cart[0];
+    const { status: determinedStatus, link: determinedLinkType } = await determineDeliveryStatus(firstItem.id);
+    
+    setFinalOrderStatus(determinedStatus);
 
     try {
         // 1. Envia status WAITING_PAYMENT para Utmify
-        await sendToUtmify("waiting_payment", orderId, customerData, total, utmData, productName);
+        await sendToUtmify("waiting_payment", tempOrderId, customerData, total, utmData, productName);
 
         // 2. Tenta processar o pagamento via API externa
-        const paymentResult = await processPaymentApi(selectedPaymentMethod, total, phone, orderId);
+        const paymentResult = await processPaymentApi(selectedPaymentMethod, total, phone, tempOrderId);
 
         if (!paymentResult.success) {
             setPaymentStatus('failure');
             setLastError(paymentResult.message);
             setIsErrorModalOpen(true);
-            await sendToUtmify("failed", orderId, customerData, total, utmData, productName);
+            await sendToUtmify("failed", tempOrderId, customerData, total, utmData, productName);
             return;
         }
         
         // 3. Se a API externa retornar status 200 (paymentResult.success === true):
         
-        // 3a. Obtém o link de download OU a rota interna (e define finalOrderStatus)
-        const downloadLink = await getDownloadLink(orderId);
-        
-        // 3b. Atualiza o perfil do usuário (nome e telefone)
+        // 3a. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
-
-        // 3c. Cria a ordem no DB com o status determinado (Completed ou Pending)
-        await checkout(selectedPaymentMethod, orderId, finalOrderStatus, downloadLink || undefined); 
         
+        // 3b. Cria a ordem no DB com o status determinado
+        // O link de download é definido AQUI, usando o ID do pedido real do Supabase
+        const orderIdFromSupabase = await checkout(
+            selectedPaymentMethod, 
+            tempOrderId, 
+            determinedStatus, 
+            determinedLinkType === 'internal_deliverable' ? 'internal_deliverable' : determinedLinkType || undefined
+        ); 
+        
+        // 3c. Define o link final para notificações
+        let finalLink: string | null = null;
+        if (determinedLinkType === 'internal_deliverable' && orderIdFromSupabase) {
+            finalLink = `/deliverable/${orderIdFromSupabase}`;
+        } else if (typeof determinedLinkType === 'string') {
+            finalLink = determinedLinkType;
+        }
+        setFinalDownloadLink(finalLink); // Armazena o link final no estado
+
         // 3d. Envia notificações e rastreamento (apenas se o pagamento foi aprovado)
         await sendPushNotifications(customerData, total, productName); 
         trackFacebookPurchase(total, selectedPaymentMethod, productName);
-        await sendToUtmify("paid", orderId, customerData, total, utmData, productName);
+        await sendToUtmify("paid", tempOrderId, customerData, total, utmData, productName);
         
         // 3e. Envio de E-mail de Confirmação
         const emailData = {
             customerName: contactInfo.full_name,
-            orderId: orderId,
+            orderId: orderIdFromSupabase || tempOrderId,
             total: formatMetical(total),
-            downloadLink: downloadLink, // Passa o link/rota interna
+            downloadLink: finalLink, // Passa o link/rota interna
             items: cart.map(item => ({
                 name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
                 quantity: item.quantity,
@@ -224,7 +239,7 @@ const CheckoutPage = () => {
         // 4. Redireciona para o histórico de compras
         setPaymentStatus('success');
         
-        const successMessage = finalOrderStatus === 'Completed' 
+        const successMessage = determinedStatus === 'Completed' 
             ? "Pagamento Aprovado! ✅ Seu pedido foi concluído e está disponível no histórico de compras."
             : "Pagamento Aprovado, mas o pedido requer revisão do Admin. Ele está Pendente no seu histórico.";
             
@@ -239,11 +254,11 @@ const CheckoutPage = () => {
         const errorMessage = (error as Error).message;
         setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
         setIsErrorModalOpen(true);
-        await sendToUtmify("failed", orderId, customerData, total, utmData, productName);
+        await sendToUtmify("failed", tempOrderId, customerData, total, utmData, productName);
     } finally {
         setIsProcessing(false);
     }
-  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, getDownloadLink, products, hasCriticalIssues, finalOrderStatus]);
+  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, products, hasCriticalIssues, determineDeliveryStatus]);
 
   if (!currentUser || cart.length === 0 || hasCriticalIssues) {
     return null; 

@@ -28,7 +28,7 @@ interface MarketplaceContextType {
   addToCart: (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
-  checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string) => Promise<void>;
+  checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string) => Promise<string | null>; // Retorna orderId
   toggleFavorite: (productId: string) => void;
   updateUserProfile: (updatedFields: Partial<UserProfile>) => Promise<void>;
   favorites: string[];
@@ -253,8 +253,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     );
   };
 
-  const checkout = async (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string) => {
-    if (!currentUser || cart.length === 0 || !authUid) return;
+  const checkout = async (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string): Promise<string | null> => {
+    if (!currentUser || cart.length === 0 || !authUid) return null;
 
     const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
     
@@ -274,6 +274,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
       
       // 1. Cria o Pedido (Order)
+      // Se o downloadLink for 'internal_deliverable', ele será substituído pelo ID do pedido real
+      let finalDownloadLink = downloadLink;
+      
       const { data: orderData, error: orderError } = await supabase
         .from('orders')
         .insert({
@@ -282,7 +285,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           status: status, // Status dinâmico
           payment_method: paymentMethod,
           payment_ref: paymentRef, 
-          download_link: downloadLink || null, // Link de download
+          download_link: finalDownloadLink, // Link de download (pode ser 'internal_deliverable' ou URL)
         })
         .select()
         .single();
@@ -290,6 +293,18 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (orderError || !orderData) throw new Error(orderError?.message || "Falha ao criar pedido.");
 
       const orderId = orderData.id;
+      
+      // 1b. Se o link for 'internal_deliverable', atualizamos o pedido com o ID real
+      if (finalDownloadLink === 'internal_deliverable') {
+          finalDownloadLink = `/deliverable/${orderId}`;
+          const { error: updateLinkError } = await supabase
+              .from('orders')
+              .update({ download_link: finalDownloadLink })
+              .eq('id', orderId);
+              
+          if (updateLinkError) throw new Error(updateLinkError.message);
+      }
+
 
       // 2. Cria os Itens do Pedido (Order Items)
       const orderItemsPayload = cart.map(item => ({
@@ -326,7 +341,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       queryClient.invalidateQueries({ queryKey: ['all_products'] });
       
       toast.dismiss(loadingToastId);
-      // Não exibe toast de sucesso aqui, pois o CheckoutPage fará isso.
+      
+      return orderId; // Retorna o ID do pedido do Supabase
 
     } catch (error) {
       toast.dismiss(loadingToastId);
