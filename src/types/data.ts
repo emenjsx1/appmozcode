@@ -117,3 +117,17 @@ export type Ticket = {
   // Dados de join
   users_profiles?: { full_name: string; email: string };
 };
+
+export type Deliverable = {
+  id: string;
+  product_id: string | null;
+  platform: string;
+  email: string;
+  password: string;
+  expiry_date: string | null;
+  delivery_agent: string | null;
+  rules_text: string | null;
+  created_at: string;
+  // Dados de join
+  products?: { title: string };
+};
