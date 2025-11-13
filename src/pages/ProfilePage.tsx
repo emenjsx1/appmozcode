@@ -16,7 +16,7 @@ import { Ticket as TicketType } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import TicketChat from '@/components/TicketChat'; 
-import DeliverableDisplayModal from '@/components/DeliverableDisplayModal'; // Importado
+// import DeliverableDisplayModal from '@/components/DeliverableDisplayModal'; // Removido
 
 // Sub-componentes do Perfil
 
@@ -169,26 +169,24 @@ const ProfileOverview = () => {
   );
 };
 
-const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string, onOpenDeliverable: (orderId: string) => void }> = ({ itemName, downloadLink, orderId, onOpenDeliverable }) => {
+const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string }> = ({ itemName, downloadLink, orderId }) => {
   
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
   const handleAccess = (e: React.MouseEvent) => {
-    // Não precisamos de preventDefault aqui se o botão não estiver dentro de um Link
-    // Mas vamos mantê-lo para segurança, caso o pai seja um Link.
-    // e.preventDefault(); 
+    e.preventDefault(); 
     
     if (!downloadLink) {
       toast.error("Link de acesso/download não disponível. Contate o suporte.");
       return;
     }
     
+    // Sempre abre o link, seja ele interno ou externo
+    window.open(downloadLink, '_blank');
+    
     if (isInternalDeliverable) {
-        // Abre o modal de entrega
-        onOpenDeliverable(orderId);
+        toast.info(`Abrindo página de acesso para "${itemName}" em nova guia.`);
     } else {
-        // Se for URL tradicional (download de arquivo)
-        window.open(downloadLink, '_blank');
         toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
     }
   };
@@ -214,16 +212,9 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
 
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
-  const [isDeliverableModalOpen, setIsDeliverableModalOpen] = useState(false);
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   
   // Orders já vêm filtrados pelo hook useOrders se não for admin
   const userOrders = orders.filter(o => o.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-
-  const handleOpenDeliverable = (orderId: string) => {
-      setSelectedOrderId(orderId);
-      setIsDeliverableModalOpen(true);
-  };
 
   return (
     <>
@@ -265,7 +256,6 @@ const OrderHistory = () => {
                                 itemName={item.product_name} 
                                 downloadLink={order.download_link} 
                                 orderId={order.id}
-                                onOpenDeliverable={handleOpenDeliverable}
                             />
                           ) : (
                             <Button variant="outline" size="sm" disabled>Pendente</Button>
@@ -279,13 +269,6 @@ const OrderHistory = () => {
             )}
           </CardContent>
         </Card>
-        
-        {/* Modal de Exibição de Credenciais */}
-        <DeliverableDisplayModal
-            orderId={selectedOrderId}
-            isOpen={isDeliverableModalOpen}
-            onClose={() => setIsDeliverableModalOpen(false)}
-        />
     </>
   );
 };
