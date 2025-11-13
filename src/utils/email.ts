@@ -19,11 +19,16 @@ interface TicketEmailData {
   adminResponse: string;
 }
 
-type EmailType = 'order_confirmation' | 'ticket_response';
+type EmailType = 'order_confirmation' | 'ticket_response' | 'manual_email'; // Adicionando 'manual_email' ao tipo
+
+interface ManualEmailData {
+    subject: string;
+    body: string;
+}
 
 interface SendEmailPayload {
   type: EmailType;
-  data: OrderEmailData | TicketEmailData;
+  data: OrderEmailData | TicketEmailData | ManualEmailData;
   recipientEmail: string;
 }
 
@@ -52,6 +57,7 @@ export const sendEmailNotification = async (payload: SendEmailPayload) => {
 
   } catch (error) {
     console.error(`[Email Network Error] Failed to send ${payload.type}:`, error);
-    return false;
+    // Lançar o erro para que o componente chamador possa lidar com o estado de carregamento/submissão
+    throw error; 
   }
 };
