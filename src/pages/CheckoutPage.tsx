@@ -35,6 +35,9 @@ const CheckoutPage = () => {
   const [timer, setTimer] = useState(PAYMENT_TIMEOUT_SECONDS);
   const [isErrorModalOpen, setIsErrorModalOpen] = useState(false);
   const [lastError, setLastError] = useState('');
+  
+  // NOVO ESTADO: Status final do pedido (Completed ou Pending)
+  const [finalOrderStatus, setFinalOrderStatus] = useState<Order['status']>('Completed');
 
   const utmData = useMemo(() => getUtmParameters(), []);
 
@@ -125,11 +128,13 @@ const CheckoutPage = () => {
             
         if (error && error.code !== 'PGRST116') {
             console.error("Erro ao buscar deliverable:", error);
+            // Se houver um erro de DB, lançamos o erro fatal
             throw new Error("Falha ao buscar credenciais de entrega.");
         }
         
         if (deliverableData) {
-            // Armazena as credenciais relevantes como JSON string
+            // Credenciais encontradas: Pedido será 'Completed'
+            setFinalOrderStatus('Completed');
             const deliverable: Deliverable = deliverableData as Deliverable;
             const credentials = {
                 platform: deliverable.platform,
@@ -140,11 +145,16 @@ const CheckoutPage = () => {
             };
             return JSON.stringify(credentials);
         } else {
-            throw new Error("Produto de credencial sem dados de entrega configurados.");
+            // Credenciais NÃO encontradas, mas é um produto de credencial:
+            // Não lançamos erro fatal. Definimos o status como 'Pending' e notificamos o admin.
+            setFinalOrderStatus('Pending');
+            toast.warning("Credenciais de entrega não configuradas. O pedido será marcado como Pendente para revisão do Admin.");
+            return null;
         }
     }
     
-    // Se não for produto de credencial, retorna o file_url padrão (se existir)
+    // Se não for produto de credencial, retorna o file_url padrão (se existir). Pedido será 'Completed'.
+    setFinalOrderStatus('Completed');
     return productDetails.file_url || null;
   }, [cart, products]);
 
@@ -194,26 +204,25 @@ const CheckoutPage = () => {
         
         // 3. Se a API externa retornar status 200 (paymentResult.success === true):
         
-        // 3a. Obtém o link de download OU as credenciais JSON
+        // 3a. Obtém o link de download OU as credenciais JSON (e define finalOrderStatus)
         const downloadLinkOrCredentials = await getDownloadLink();
         
         // 3b. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
 
-        // 3c. Cria a ordem no DB com status 'Completed' e link/credenciais
-        await checkout(selectedPaymentMethod, orderId, 'Completed' as Order['status'], downloadLinkOrCredentials || undefined); 
+        // 3c. Cria a ordem no DB com o status determinado (Completed ou Pending)
+        await checkout(selectedPaymentMethod, orderId, finalOrderStatus, downloadLinkOrCredentials || undefined); 
         
-        // 3d. Envia notificações e rastreamento
+        // 3d. Envia notificações e rastreamento (apenas se o pagamento foi aprovado)
         await sendPushNotifications(customerData, total, productName); 
         trackFacebookPurchase(total, selectedPaymentMethod, productName);
         await sendToUtmify("paid", orderId, customerData, total, utmData, productName);
         
-        // 3e. Envio de E-mail de Confirmação (NOVO)
+        // 3e. Envio de E-mail de Confirmação
         const emailData = {
             customerName: contactInfo.full_name,
             orderId: orderId,
             total: formatMetical(total),
-            // Passamos o link/credenciais para o e-mail. O Edge Function deve lidar com o formato.
             downloadLink: downloadLinkOrCredentials, 
             items: cart.map(item => ({
                 name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
@@ -229,10 +238,12 @@ const CheckoutPage = () => {
         
         // 4. Redireciona para o histórico de compras
         setPaymentStatus('success');
-        toast.success("Pagamento Aprovado! ✅", {
-            description: "Seu pedido foi concluído e está disponível no histórico de compras.",
-            duration: 5000
-        });
+        
+        const successMessage = finalOrderStatus === 'Completed' 
+            ? "Pagamento Aprovado! ✅ Seu pedido foi concluído e está disponível no histórico de compras."
+            : "Pagamento Aprovado, mas o pedido requer revisão do Admin. Ele está Pendente no seu histórico.";
+            
+        toast.success(successMessage, { duration: 5000 });
         
         setTimeout(() => {
             navigate('/profile/orders');
@@ -247,7 +258,7 @@ const CheckoutPage = () => {
     } finally {
         setIsProcessing(false);
     }
-  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, getDownloadLink, products, hasCriticalIssues]);
+  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, getDownloadLink, products, hasCriticalIssues, finalOrderStatus]);
 
   if (!currentUser || cart.length === 0 || hasCriticalIssues) {
     return null; 
