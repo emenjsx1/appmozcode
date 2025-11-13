@@ -24,9 +24,19 @@ const PRESET_EMAILS = [
         body: 'Prezado(a) cliente,\n\nInformamos que o marketplace passará por uma breve manutenção programada no dia [DATA] às [HORA]. O serviço pode ficar indisponível por [TEMPO].\n\nPedimos desculpas pelo inconveniente.\n\nAtenciosamente,\nEquipe MozCodes' 
     },
     { 
-        id: 'novo_produto', 
-        subject: '✨ Novo Produto Exclusivo Chegou!', 
-        body: 'Olá,\n\nTemos o prazer de anunciar o lançamento de um novo produto exclusivo: [NOME DO PRODUTO].\n\nConfira os detalhes e garanta o seu!\n\nAtenciosamente,\nEquipe MozCodes' 
+        id: 'reembolso_processado', 
+        subject: '💰 Seu Reembolso Foi Processado', 
+        body: 'Olá,\n\nConfirmamos que o reembolso referente ao seu pedido [ID DO PEDIDO] no valor de [VALOR] foi processado com sucesso.\n\nO valor deve ser creditado na sua conta em até [PRAZO] dias úteis.\n\nSe tiver dúvidas, entre em contato.\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
+    { 
+        id: 'novo_produto_lancamento', 
+        subject: '🚀 Lançamento Exclusivo: Conheça o [NOME DO PRODUTO]!', 
+        body: 'Olá,\n\nTemos o prazer de anunciar o lançamento de um novo produto exclusivo: [NOME DO PRODUTO].\n\nEste produto oferece [BENEFÍCIO PRINCIPAL].\n\nConfira os detalhes e garanta o seu com preço especial de lançamento!\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
+    { 
+        id: 'carrinho_abandonado', 
+        subject: '🛒 Você esqueceu algo no seu carrinho?', 
+        body: 'Olá,\n\nNotamos que você deixou alguns itens no seu carrinho. Não perca a chance de finalizar sua compra!\n\nSe precisar de ajuda ou tiver alguma dúvida, estamos à disposição.\n\nAtenciosamente,\nEquipe MozCodes' 
     },
 ];
 
