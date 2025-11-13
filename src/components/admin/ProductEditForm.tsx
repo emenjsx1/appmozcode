@@ -98,6 +98,10 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
     e.preventDefault();
     setIsSubmitting(true);
     
+    // Se for um produto de credencial, definimos o download_link para a rota interna
+    const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(formData.type);
+    const downloadLink = isCredentialProduct ? `/deliverable/${product.id}` : product.file_url; // Mantém o file_url original se não for credencial
+
     const payload = {
       title: formData.title,
       slug: formData.slug,
@@ -110,6 +114,8 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       type: formData.type,
       thumbnail_url: imagePreview,
       is_featured: formData.is_featured,
+      // Atualiza o download_link para a rota interna se for credencial
+      download_link: downloadLink, 
     };
 
     try {
@@ -251,10 +257,9 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
           
           <Separator className="my-6" />
           
-          {/* Gerenciamento de Credenciais */}
+          {/* Gerenciamento de Credenciais (Sempre visível) */}
           <DeliverableManagement 
             productId={product.id} 
-            productType={formData.type} 
             isSubmitting={isSubmitting} 
           />
 

@@ -12,31 +12,25 @@ import { format } from 'date-fns';
 import { Link } from 'react-router-dom';
 
 interface DeliverableManagementProps {
-  productId: string | null; // ID do produto associado (se estiver editando)
-  productType: string; // Tipo do produto (para decidir se exibe)
+  productId: string | null; // ID do produto associado
   isSubmitting: boolean;
 }
 
 // Regras Padrão (com o número de suporte substituído pela rota)
 const DEFAULT_RULES = `
-A senha NÃO PODE SER ALTERADA em hipótese alguma pelo cliente.
-Qualquer tentativa de alteração resultará em bloqueio imediato da conta e perda automática do direito a reembolso.
+⚠️ A senha NÃO PODE SER ALTERADA em hipótese alguma.
+Qualquer tentativa resultará em bloqueio imediato da conta e perda do direito a reembolso.
 
-Cada conta é pessoal e compartilhada apenas com o grupo de até X pessoas (conforme política interna).
-Divulgação não autorizada, venda ou compartilhamento externo resultará em banimento permanente.
+🔒 Cada conta é pessoal e limitada ao grupo de X pessoas.
+Divulgação ou partilha externa = banimento automático.
 
-Em caso de dificuldade de acesso, o cliente deve contactar o suporte através da Central de Suporte (/support) antes de tentar qualquer modificação ou redefinição de senha.
+🕒 Por motivos de segurança, a senha será alterada automaticamente a cada 30 dias.
+O novo acesso será reenviado pelo entregador ou atualizado automaticamente na plataforma.
 
-Por motivos de segurança, a senha será alterada automaticamente a cada 30 dias.
-Após a alteração, o novo acesso será reenviado ao cliente pelo entregador oficial.
-Nenhuma ação manual deve ser feita pelo cliente.
-
-O entregador é responsável por confirmar que o cliente recebeu e leu todas as regras antes da entrega final.
+💬 Se tiver dificuldade de acesso, contacte o suporte pelo WhatsApp: 258824342006
 `;
 
-const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId, productType, isSubmitting }) => {
-  const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productType);
-  
+const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId, isSubmitting }) => {
   const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -50,7 +44,7 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
 
   // 1. Carregar Deliverable existente
   useEffect(() => {
-    if (productId && isCredentialProduct) {
+    if (productId) {
       setIsLoading(true);
       supabase.from('deliverables')
         .select('*')
@@ -76,7 +70,7 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
       setDeliverable(null);
       setIsLoading(false);
     }
-  }, [productId, productType]);
+  }, [productId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -96,10 +90,15 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     setIsLoading(true);
     const loadingToastId = toast.loading(deliverable ? "Atualizando credenciais..." : "Criando credenciais...");
 
+    // Lógica de cálculo de renovação automática (30 dias a partir de hoje se não houver data)
+    const calculatedExpiryDate = formData.expiry_date 
+        ? new Date(formData.expiry_date).toISOString() 
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
     const payload = {
       ...formData,
       product_id: productId,
-      expiry_date: formData.expiry_date ? new Date(formData.expiry_date).toISOString() : null,
+      expiry_date: calculatedExpiryDate,
     };
 
     try {
@@ -129,8 +128,13 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     toast.info(`${label} copiado!`);
   };
 
-  if (!isCredentialProduct) {
-    return null;
+  // Se o produto ainda não foi criado, não exibe o formulário de credenciais
+  if (!productId) {
+    return (
+        <div className="p-4 bg-yellow-100/50 border border-yellow-300 rounded-lg text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">
+            <p className="text-sm font-medium">Salve o produto primeiro para configurar as credenciais de entrega.</p>
+        </div>
+    );
   }
   
   if (isLoading) {
@@ -143,7 +147,7 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
         <Key className="h-5 w-5 mr-2" /> Gerenciamento de Credenciais (Entregável)
       </h3>
       <p className="text-sm text-muted-foreground">
-        {deliverable ? "Edite as credenciais associadas a este produto." : "Este produto requer credenciais de entrega. Preencha abaixo."}
+        Configure as credenciais que serão exibidas na página de acesso do cliente.
       </p>
       
       <Separator />
@@ -155,8 +159,9 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
           <Input id="platform" name="platform" value={formData.platform} onChange={handleChange} required disabled={isSubmitting} />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="expiry_date">Validade / Renovação</Label>
+          <Label htmlFor="expiry_date">Validade / Renovação (Data de Troca)</Label>
           <Input id="expiry_date" name="expiry_date" type="date" value={formData.expiry_date} onChange={handleChange} disabled={isSubmitting} />
+          <p className="text-xs text-muted-foreground">Se vazio, será calculado automaticamente para 30 dias a partir de hoje.</p>
         </div>
       </div>
       
@@ -195,17 +200,12 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
         {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : "Salvar Credenciais"}
       </Button>
       
-      {/* Visualização das Regras (para referência do Admin) */}
-      <div className="p-4 bg-destructive/10 border border-destructive rounded-lg space-y-3 mt-4">
-          <h4 className="text-lg font-bold text-destructive flex items-center">
-              <AlertTriangle className="h-5 w-5 mr-2" /> Nota B — Regras e Penalidades (Preview)
-          </h4>
-          <div className="text-sm text-destructive space-y-2 whitespace-pre-wrap">
-              {formData.rules_text}
-          </div>
-          <Link to="/support" className="text-xs text-primary hover:underline flex items-center">
-              <MessageSquare className="h-3 w-3 mr-1" /> Central de Suporte
-          </Link>
+      {/* Instrução para o Admin */}
+      <div className="p-3 bg-blue-100/50 border border-blue-300 rounded-lg text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+          <p className="text-sm font-medium flex items-center">
+              <CheckCircle className="h-4 w-4 mr-2" /> 
+              Após salvar, o link de acesso do cliente será automaticamente definido para esta página.
+          </p>
       </div>
     </div>
   );

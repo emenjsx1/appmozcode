@@ -32,30 +32,9 @@ const getStatusBadge = (status: Order['status']) => {
   }
 };
 
-// Função auxiliar para buscar credenciais e formatar JSON
-const fetchAndFormatDeliverable = async (productId: string): Promise<string | null> => {
-    const { data: deliverableData, error } = await supabase
-        .from('deliverables')
-        .select('*')
-        .eq('product_id', productId)
-        .single();
-        
-    if (error && error.code !== 'PGRST116') {
-        throw new Error(`Falha ao buscar credenciais: ${error.message}`);
-    }
-    
-    if (deliverableData) {
-        const deliverable: Deliverable = deliverableData as Deliverable;
-        const credentials = {
-            platform: deliverable.platform,
-            email: deliverable.email,
-            password: deliverable.password,
-            rules_text: deliverable.rules_text,
-            expiry_date: deliverable.expiry_date,
-        };
-        return JSON.stringify(credentials);
-    }
-    return null;
+// Função auxiliar para verificar se o link é a rota interna de credenciais
+const isInternalDeliverableLink = (link: string | null): boolean => {
+    return !!link && link.startsWith('/deliverable/');
 };
 
 
@@ -97,27 +76,19 @@ const AdminOrders = () => {
     try {
       const updatePayload: Partial<Order> = { status: newStatus };
       
-      // Se concluindo, tenta buscar o file_url do primeiro item do pedido
+      // Se concluindo, garantimos que o download_link seja a rota interna se for um produto de credencial
       if (newStatus === 'Completed') {
         const firstItem = order.order_items?.[0];
         if (firstItem?.product_id) {
             const productDetails = products.find(p => p.id === firstItem.product_id);
             const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails?.type || '');
             
-            let downloadLink = null;
             if (isCredentialProduct) {
-                // Busca credenciais e formata como JSON
-                downloadLink = await fetchAndFormatDeliverable(firstItem.product_id);
+                // Define o link para a rota interna, usando o ID do pedido
+                updatePayload.download_link = `/deliverable/${order.id}`;
             } else if (productDetails?.file_url) {
                 // Se for produto de download direto
-                downloadLink = productDetails.file_url;
-            }
-            
-            updatePayload.download_link = downloadLink;
-            
-            if (!downloadLink && isCredentialProduct) {
-                // Se for credencial mas não encontrou, mantém como Pending ou avisa
-                toast.warning("Credenciais de entrega não encontradas. O pedido foi marcado como Concluído, mas o link de acesso está vazio.");
+                updatePayload.download_link = productDetails.file_url;
             }
         }
       }
@@ -139,67 +110,10 @@ const AdminOrders = () => {
     }
   };
   
-  // NOVO: Função para forçar a busca e inserção do link de download/credenciais
-  const handleForceDeliverable = async (order: Order) => {
-    const firstItem = order.order_items?.[0];
-    if (!firstItem?.product_id) {
-        toast.error("Pedido sem item de produto associado.");
-        return;
-    }
-    
-    const loadingToastId = toast.loading(`Buscando credenciais para ${firstItem.product_name}...`);
-    
-    try {
-        const productDetails = products.find(p => p.id === firstItem.product_id);
-        const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails?.type || '');
-        
-        let downloadLink = null;
-        if (isCredentialProduct) {
-            downloadLink = await fetchAndFormatDeliverable(firstItem.product_id);
-        } else if (productDetails?.file_url) {
-            downloadLink = productDetails.file_url;
-        }
-        
-        if (!downloadLink) {
-            toast.dismiss(loadingToastId);
-            
-            // Melhorando a mensagem de erro
-            if (isCredentialProduct) {
-                toast.error("Credenciais de entrega não configuradas para este produto. Verifique o Gerenciamento de Produtos.");
-            } else {
-                toast.error("Link de download não encontrado para este produto.");
-            }
-            return;
-        }
-        
-        const { error } = await supabase
-            .from('orders')
-            .update({ download_link: downloadLink })
-            .eq('id', order.id);
-            
-        if (error) throw new Error(error.message);
-        
-        toast.dismiss(loadingToastId);
-        toast.success("Link de acesso/credenciais atualizados com sucesso!");
-        refetchAllData();
-        
-    } catch (error) {
-        toast.dismiss(loadingToastId);
-        toast.error("Erro ao forçar credenciais: " + (error as Error).message);
-    }
-  };
-  
   const handleDownloadLink = (link: string) => {
-    // Verifica se é JSON (credenciais) ou URL (download)
-    try {
-        const data = JSON.parse(link);
-        if (data && typeof data === 'object' && 'email' in data) {
-            // É JSON, não faz nada aqui, o cliente deve usar o modal no ProfilePage
-            toast.info("Este é um link de credenciais. O cliente deve visualizá-lo na área de perfil.");
-            return;
-        }
-    } catch (e) {
-        // Não é JSON, trata como URL
+    if (isInternalDeliverableLink(link)) {
+        toast.info("Este é um link de acesso interno. O cliente deve usar o botão 'Abrir Produto'.");
+        return;
     }
     
     window.open(link, '_blank');
@@ -282,25 +196,14 @@ const AdminOrders = () => {
                           </Button>
                         )}
                         
-                        {/* NOVO BOTÃO: Forçar Credenciais/Link */}
-                        {order.status === 'Completed' && !order.download_link && (
-                            <Button 
-                                variant="secondary" 
-                                size="sm" 
-                                onClick={() => handleForceDeliverable(order)}
-                                title="Buscar credenciais e atualizar link de download"
-                            >
-                                <Key className="h-4 w-4 mr-1" /> Forçar Credenciais
-                            </Button>
-                        )}
-                        
                         {order.status === 'Completed' && order.download_link && (
                           <Button 
                             variant="secondary" 
                             size="sm" 
                             onClick={() => handleDownloadLink(order.download_link!)}
                           >
-                            <Download className="h-4 w-4 mr-1" /> Link
+                            {isInternalDeliverableLink(order.download_link) ? <Key className="h-4 w-4 mr-1" /> : <Download className="h-4 w-4 mr-1" />}
+                            Link
                           </Button>
                         )}
                         {order.status !== 'Cancelled' && order.status !== 'Refunded' && (

@@ -16,7 +16,7 @@ import { Ticket as TicketType } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import TicketChat from '@/components/TicketChat'; 
-import DeliverableDisplay from '@/components/DeliverableDisplay'; // Importado
+// import DeliverableDisplay from '@/components/DeliverableDisplay'; // Removido
 
 // Sub-componentes do Perfil
 
@@ -169,20 +169,9 @@ const ProfileOverview = () => {
   );
 };
 
-// Função auxiliar para verificar se o link é JSON de credenciais
-const isDeliverableJson = (link: string | null): boolean => {
-    if (!link) return false;
-    try {
-        const data = JSON.parse(link);
-        return data && typeof data === 'object' && 'email' in data && 'password' in data;
-    } catch (e) {
-        return false;
-    }
-};
-
-const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, onAccessCredentials: (data: any, name: string) => void }> = ({ itemName, downloadLink, onAccessCredentials }) => {
+const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string }> = ({ itemName, downloadLink, orderId }) => {
   
-  const isCredentials = isDeliverableJson(downloadLink);
+  const isInternalDeliverable = downloadLink?.startsWith('/deliverable/');
   
   const handleAccess = () => {
     if (!downloadLink) {
@@ -190,54 +179,43 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, on
       return;
     }
     
-    if (isCredentials) {
-        try {
-            const data = JSON.parse(downloadLink);
-            onAccessCredentials(data, itemName);
-        } catch (e) {
-            toast.error("Erro ao ler dados de credenciais.");
-        }
-        return;
+    if (isInternalDeliverable) {
+        // Se for a rota interna, navegamos
+        // O link deve ser /deliverable/:orderId
+        return; // A navegação é feita pelo Link to
     }
     
-    // Se for URL tradicional
+    // Se for URL tradicional (download de arquivo)
     window.open(downloadLink, '_blank');
     toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
   };
 
   const getIcon = () => {
-    if (isCredentials) return <Key className="h-4 w-4 mr-2" />;
+    if (isInternalDeliverable) return <Key className="h-4 w-4 mr-2" />;
     return <Download className="h-4 w-4 mr-2" />;
   };
 
   const getLabel = () => {
-    if (isCredentials) return "Ver Credenciais";
+    if (isInternalDeliverable) return "Abrir Produto";
     return "Fazer Download";
   };
 
   return (
-    <Button variant="secondary" size="sm" onClick={handleAccess} disabled={!downloadLink}>
-      {getIcon()}
-      {getLabel()}
-    </Button>
+    <Link to={isInternalDeliverable ? `/deliverable/${orderId}` : downloadLink || '#'} target={isInternalDeliverable ? '_self' : '_blank'}>
+        <Button variant="secondary" size="sm" onClick={handleAccess} disabled={!downloadLink}>
+          {getIcon()}
+          {getLabel()}
+        </Button>
+    </Link>
   );
 };
 
 
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
-  const [isDeliverableModalOpen, setIsDeliverableModalOpen] = useState(false);
-  const [deliverableData, setDeliverableData] = useState<any>(null);
-  const [deliverableProductName, setDeliverableProductName] = useState('');
   
   // Orders já vêm filtrados pelo hook useOrders se não for admin
   const userOrders = orders.filter(o => o.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-
-  const handleAccessCredentials = (data: any, name: string) => {
-      setDeliverableData(data);
-      setDeliverableProductName(name);
-      setIsDeliverableModalOpen(true);
-  };
 
   return (
     <>
@@ -275,11 +253,11 @@ const OrderHistory = () => {
                             {item.quantity}x {item.product_name}
                           </span>
                           {order.status === "Completed" ? (
-                            // Passamos o download_link do pedido para o botão de acesso
+                            // Passamos o download_link do pedido e o orderId para o botão de acesso
                             <AccessButton 
                                 itemName={item.product_name} 
                                 downloadLink={order.download_link} 
-                                onAccessCredentials={handleAccessCredentials}
+                                orderId={order.id}
                             />
                           ) : (
                             <Button variant="outline" size="sm" disabled>Pendente</Button>
@@ -293,16 +271,6 @@ const OrderHistory = () => {
             )}
           </CardContent>
         </Card>
-        
-        {/* Modal de Exibição de Credenciais */}
-        {deliverableData && (
-            <DeliverableDisplay
-                data={deliverableData}
-                isOpen={isDeliverableModalOpen}
-                onClose={() => setIsDeliverableModalOpen(false)}
-                productName={deliverableProductName}
-            />
-        )}
     </>
   );
 };

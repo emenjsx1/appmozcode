@@ -108,8 +108,8 @@ const CheckoutPage = () => {
     return /^(84|85|86|87)\d{7}$/.test(phone);
   };
   
-  // Função para obter o link de download OU as credenciais JSON
-  const getDownloadLink = useCallback(async (): Promise<string | null> => {
+  // Função para obter o link de download OU a rota interna
+  const getDownloadLink = useCallback(async (orderId: string): Promise<string | null> => {
     const firstCartItem = cart[0];
     if (!firstCartItem) return null;
     
@@ -119,34 +119,19 @@ const CheckoutPage = () => {
     const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails.type || '');
 
     if (isCredentialProduct) {
-        // Busca as credenciais do Deliverable
-        const { data: deliverableData, error } = await supabase
+        // 1. Verifica se o deliverable existe (para definir o status)
+        const { data: deliverableData } = await supabase
             .from('deliverables')
-            .select('*')
+            .select('id')
             .eq('product_id', productDetails.id)
             .single();
             
-        if (error && error.code !== 'PGRST116') {
-            console.error("Erro ao buscar deliverable:", error);
-            // Se houver um erro de DB, lançamos o erro fatal
-            throw new Error("Falha ao buscar credenciais de entrega.");
-        }
-        
         if (deliverableData) {
-            // Credenciais encontradas: Pedido será 'Completed'
+            // Credenciais configuradas: Pedido será 'Completed' e linka para a página interna
             setFinalOrderStatus('Completed');
-            const deliverable: Deliverable = deliverableData as Deliverable;
-            const credentials = {
-                platform: deliverable.platform,
-                email: deliverable.email,
-                password: deliverable.password,
-                rules_text: deliverable.rules_text,
-                expiry_date: deliverable.expiry_date,
-            };
-            return JSON.stringify(credentials);
+            return `/deliverable/${orderId}`;
         } else {
-            // Credenciais NÃO encontradas, mas é um produto de credencial:
-            // Não lançamos erro fatal. Definimos o status como 'Pending' e notificamos o admin.
+            // Credenciais NÃO encontradas: Pedido será 'Pending'
             setFinalOrderStatus('Pending');
             toast.warning("Credenciais de entrega não configuradas. O pedido será marcado como Pendente para revisão do Admin.");
             return null;
@@ -204,14 +189,14 @@ const CheckoutPage = () => {
         
         // 3. Se a API externa retornar status 200 (paymentResult.success === true):
         
-        // 3a. Obtém o link de download OU as credenciais JSON (e define finalOrderStatus)
-        const downloadLinkOrCredentials = await getDownloadLink();
+        // 3a. Obtém o link de download OU a rota interna (e define finalOrderStatus)
+        const downloadLink = await getDownloadLink(orderId);
         
         // 3b. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
 
         // 3c. Cria a ordem no DB com o status determinado (Completed ou Pending)
-        await checkout(selectedPaymentMethod, orderId, finalOrderStatus, downloadLinkOrCredentials || undefined); 
+        await checkout(selectedPaymentMethod, orderId, finalOrderStatus, downloadLink || undefined); 
         
         // 3d. Envia notificações e rastreamento (apenas se o pagamento foi aprovado)
         await sendPushNotifications(customerData, total, productName); 
@@ -223,7 +208,7 @@ const CheckoutPage = () => {
             customerName: contactInfo.full_name,
             orderId: orderId,
             total: formatMetical(total),
-            downloadLink: downloadLinkOrCredentials, 
+            downloadLink: downloadLink, // Passa o link/rota interna
             items: cart.map(item => ({
                 name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
                 quantity: item.quantity,

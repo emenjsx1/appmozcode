@@ -113,6 +113,11 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
         setIsSubmitting(false);
         return;
     }
+    
+    // Determina o link de download inicial
+    const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(formData.type);
+    // Se for credencial, o link aponta para a rota interna, usando o ID do produto como placeholder para o orderId
+    const initialDownloadLink = isCredentialProduct ? `/deliverable/${formData.slug}` : null; 
 
     const payload = {
       title: formData.title,
@@ -127,6 +132,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       thumbnail_url: imagePreview || '/placeholder.svg',
       is_featured: formData.is_featured,
       currency: 'MZN',
+      download_link: initialDownloadLink, // Define o link inicial
     };
 
     try {
@@ -292,7 +298,6 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
           {newProductId && (
             <DeliverableManagement 
               productId={newProductId} 
-              productType={formData.type} 
               isSubmitting={isSubmitting} 
             />
           )}
