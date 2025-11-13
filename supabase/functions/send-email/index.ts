@@ -10,6 +10,20 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
+// Função auxiliar para verificar se a string é JSON de credenciais
+function tryParseDeliverableJson(link: string | null): any | null {
+    if (!link) return null;
+    try {
+        const data = JSON.parse(link);
+        if (data && typeof data === 'object' && 'email' in data && 'password' in data) {
+            return data;
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
 // Função para gerar HTML simples para os e-mails
 const generateEmailHtml = (type: string, data: any): { html: string; subject: string } => {
     let subject = "Notificação MozCodes";
@@ -18,6 +32,46 @@ const generateEmailHtml = (type: string, data: any): { html: string; subject: st
     switch (type) {
         case 'order_confirmation':
             subject = `Confirmação de Pedido #${data.orderId.substring(0, 8)} - MozCodes`;
+            
+            const deliverableData = tryParseDeliverableJson(data.downloadLink);
+            let accessSection = '';
+
+            if (deliverableData) {
+                // Se for credenciais
+                accessSection = `
+                    <p style="font-size: 1.1em; font-weight: bold; color: #6c63ff; margin-top: 20px;">Detalhes de Acesso Imediato:</p>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Plataforma:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd;">${deliverableData.platform}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">E-mail:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${deliverableData.email}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Senha:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${deliverableData.password}</td>
+                        </tr>
+                        ${deliverableData.expiry_date ? `
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Validade:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd;">${new Date(deliverableData.expiry_date).toLocaleDateString()}</td>
+                        </tr>
+                        ` : ''}
+                    </table>
+                    <p style="margin-top: 15px; color: #cc0000; font-weight: bold;">ATENÇÃO: Leia as regras de uso na sua área de perfil antes de usar a conta.</p>
+                `;
+            } else if (data.downloadLink) {
+                // Se for URL tradicional
+                accessSection = `
+                    <p style="margin-top: 20px;">Seu produto está pronto para download:</p>
+                    <p><a href="${data.downloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Acessar/Baixar Produtos</a></p>
+                `;
+            } else {
+                accessSection = `<p style="margin-top: 20px;">O link de acesso será disponibilizado em breve na sua área de perfil.</p>`;
+            }
+
             bodyContent = `
                 <p>Obrigado pela sua compra, ${data.customerName}!</p>
                 <p>Seu pedido <strong>#${data.orderId.substring(0, 8)}</strong> foi processado com sucesso.</p>
@@ -26,8 +80,8 @@ const generateEmailHtml = (type: string, data: any): { html: string; subject: st
                 <ul>
                     ${data.items.map((item: any) => `<li>${item.quantity}x ${item.name} (${item.price})</li>`).join('')}
                 </ul>
-                ${data.downloadLink ? `<p><a href="${data.downloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Acessar/Baixar Produtos</a></p>` : ''}
-                <p>Você pode ver o histórico completo na sua área de perfil.</p>
+                ${accessSection}
+                <p style="margin-top: 20px;">Você pode ver o histórico completo na sua área de perfil.</p>
             `;
             break;
         case 'ticket_response':

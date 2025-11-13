@@ -16,7 +16,7 @@ import { sendEmailNotification } from '@/utils/email'; // Importado
 import { cn } from '@/lib/utils';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
-import { Order } from '@/types/data';
+import { Order, Deliverable } from '@/types/data';
 
 const PAYMENT_TIMEOUT_SECONDS = 180;
 
@@ -105,14 +105,47 @@ const CheckoutPage = () => {
     return /^(84|85|86|87)\d{7}$/.test(phone);
   };
   
-  // Função para obter o link de download do primeiro produto no carrinho
-  const getDownloadLink = useCallback(() => {
+  // Função para obter o link de download OU as credenciais JSON
+  const getDownloadLink = useCallback(async (): Promise<string | null> => {
     const firstCartItem = cart[0];
     if (!firstCartItem) return null;
     
-    // Busca o produto completo na lista de produtos (que já está carregada no contexto)
     const productDetails = products.find(p => p.id === firstCartItem.id);
-    return productDetails?.file_url || null;
+    if (!productDetails) return null;
+    
+    const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails.type || '');
+
+    if (isCredentialProduct) {
+        // Busca as credenciais do Deliverable
+        const { data: deliverableData, error } = await supabase
+            .from('deliverables')
+            .select('*')
+            .eq('product_id', productDetails.id)
+            .single();
+            
+        if (error && error.code !== 'PGRST116') {
+            console.error("Erro ao buscar deliverable:", error);
+            throw new Error("Falha ao buscar credenciais de entrega.");
+        }
+        
+        if (deliverableData) {
+            // Armazena as credenciais relevantes como JSON string
+            const deliverable: Deliverable = deliverableData as Deliverable;
+            const credentials = {
+                platform: deliverable.platform,
+                email: deliverable.email,
+                password: deliverable.password,
+                rules_text: deliverable.rules_text,
+                expiry_date: deliverable.expiry_date,
+            };
+            return JSON.stringify(credentials);
+        } else {
+            throw new Error("Produto de credencial sem dados de entrega configurados.");
+        }
+    }
+    
+    // Se não for produto de credencial, retorna o file_url padrão (se existir)
+    return productDetails.file_url || null;
   }, [cart, products]);
 
 
@@ -161,17 +194,16 @@ const CheckoutPage = () => {
         
         // 3. Se a API externa retornar status 200 (paymentResult.success === true):
         
-        // 3a. Obtém o link de download
-        const downloadLink = getDownloadLink();
+        // 3a. Obtém o link de download OU as credenciais JSON
+        const downloadLinkOrCredentials = await getDownloadLink();
         
         // 3b. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
 
-        // 3c. Cria a ordem no DB com status 'Completed' e link de download (e reduz estoque)
-        await checkout(selectedPaymentMethod, orderId, 'Completed' as Order['status'], downloadLink || undefined); 
+        // 3c. Cria a ordem no DB com status 'Completed' e link/credenciais
+        await checkout(selectedPaymentMethod, orderId, 'Completed' as Order['status'], downloadLinkOrCredentials || undefined); 
         
         // 3d. Envia notificações e rastreamento
-        // CORRIGIDO: Passando productName em vez de selectedPaymentMethod
         await sendPushNotifications(customerData, total, productName); 
         trackFacebookPurchase(total, selectedPaymentMethod, productName);
         await sendToUtmify("paid", orderId, customerData, total, utmData, productName);
@@ -181,7 +213,8 @@ const CheckoutPage = () => {
             customerName: contactInfo.full_name,
             orderId: orderId,
             total: formatMetical(total),
-            downloadLink: downloadLink,
+            // Passamos o link/credenciais para o e-mail. O Edge Function deve lidar com o formato.
+            downloadLink: downloadLinkOrCredentials, 
             items: cart.map(item => ({
                 name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
                 quantity: item.quantity,

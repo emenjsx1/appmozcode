@@ -15,7 +15,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Ticket as TicketType } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import TicketChat from '@/components/TicketChat'; // Importado
+import TicketChat from '@/components/TicketChat'; 
+import DeliverableDisplay from '@/components/DeliverableDisplay'; // Importado
 
 // Sub-componentes do Perfil
 
@@ -168,35 +169,49 @@ const ProfileOverview = () => {
   );
 };
 
-const AccessButton: React.FC<{ itemName: string, downloadLink: string | null }> = ({ itemName, downloadLink }) => {
+// Função auxiliar para verificar se o link é JSON de credenciais
+const isDeliverableJson = (link: string | null): boolean => {
+    if (!link) return false;
+    try {
+        const data = JSON.parse(link);
+        return data && typeof data === 'object' && 'email' in data && 'password' in data;
+    } catch (e) {
+        return false;
+    }
+};
+
+const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, onAccessCredentials: (data: any, name: string) => void }> = ({ itemName, downloadLink, onAccessCredentials }) => {
+  
+  const isCredentials = isDeliverableJson(downloadLink);
+  
   const handleAccess = () => {
     if (!downloadLink) {
       toast.error("Link de acesso/download não disponível. Contate o suporte.");
       return;
     }
     
-    // Abre o link em uma nova guia
-    window.open(downloadLink, '_blank');
-    
-    // Mensagem de feedback
-    if (itemName.includes("Gift Card") || itemName.includes("Credits")) {
-      toast.info(`Acessando Chave/Código para "${itemName}" em nova guia.`);
-    } else if (itemName.includes("Netflix") || itemName.includes("Disney") || itemName.includes("Spotify")) {
-      toast.info(`Acessando detalhes de conta para "${itemName}" em nova guia.`);
-    } else {
-      toast.success(`Download para "${itemName}" iniciado em nova guia.`);
+    if (isCredentials) {
+        try {
+            const data = JSON.parse(downloadLink);
+            onAccessCredentials(data, itemName);
+        } catch (e) {
+            toast.error("Erro ao ler dados de credenciais.");
+        }
+        return;
     }
+    
+    // Se for URL tradicional
+    window.open(downloadLink, '_blank');
+    toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
   };
 
   const getIcon = () => {
-    if (itemName.includes("Gift Card") || itemName.includes("Credits")) return <Key className="h-4 w-4 mr-2" />;
-    if (itemName.includes("Netflix") || itemName.includes("Disney") || itemName.includes("Spotify")) return <ExternalLink className="h-4 w-4 mr-2" />;
+    if (isCredentials) return <Key className="h-4 w-4 mr-2" />;
     return <Download className="h-4 w-4 mr-2" />;
   };
 
   const getLabel = () => {
-    if (itemName.includes("Gift Card") || itemName.includes("Credits")) return "Ver Chave/Código";
-    if (itemName.includes("Netflix") || itemName.includes("Disney") || itemName.includes("Spotify")) return "Acessar Conta";
+    if (isCredentials) return "Ver Credenciais";
     return "Fazer Download";
   };
 
@@ -211,59 +226,84 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null }> 
 
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
+  const [isDeliverableModalOpen, setIsDeliverableModalOpen] = useState(false);
+  const [deliverableData, setDeliverableData] = useState<any>(null);
+  const [deliverableProductName, setDeliverableProductName] = useState('');
   
   // Orders já vêm filtrados pelo hook useOrders se não for admin
   const userOrders = orders.filter(o => o.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Histórico de Compras</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {userOrders.length === 0 ? (
-          <p className="text-muted-foreground">Você ainda não fez nenhuma compra.</p>
-        ) : (
-          <div className="space-y-6">
-            {userOrders.map(order => (
-              <div key={order.id} className="border p-4 rounded-lg shadow-sm">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="font-semibold">Pedido #{order.id.substring(0, 8)}...</span>
-                  <span className={cn("px-2 py-1 text-xs font-medium rounded-full", 
-                    order.status === "Completed" ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300" : 
-                    order.status === "Pending" ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300" :
-                    "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-                  )}>
-                    {order.status}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">Data: {new Date(order.created_at).toLocaleDateString()}</p>
-                <p className="text-xl font-bold mt-1">Total: {formatMetical(order.total)}</p>
-                
-                <Separator className="my-3" />
+  const handleAccessCredentials = (data: any, name: string) => {
+      setDeliverableData(data);
+      setDeliverableProductName(name);
+      setIsDeliverableModalOpen(true);
+  };
 
-                <h4 className="font-medium mb-2">Itens Comprados:</h4>
-                <ul className="text-sm space-y-2">
-                  {order.order_items?.map((item, index) => (
-                    <li key={index} className="flex justify-between items-center">
-                      <span className="text-muted-foreground">
-                        {item.quantity}x {item.product_name}
+  return (
+    <>
+        <Card>
+          <CardHeader>
+            <CardTitle>Histórico de Compras</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {userOrders.length === 0 ? (
+              <p className="text-muted-foreground">Você ainda não fez nenhuma compra.</p>
+            ) : (
+              <div className="space-y-6">
+                {userOrders.map(order => (
+                  <div key={order.id} className="border p-4 rounded-lg shadow-sm">
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="font-semibold">Pedido #{order.id.substring(0, 8)}...</span>
+                      <span className={cn("px-2 py-1 text-xs font-medium rounded-full", 
+                        order.status === "Completed" ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300" : 
+                        order.status === "Pending" ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300" :
+                        "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
+                      )}>
+                        {order.status}
                       </span>
-                      {order.status === "Completed" ? (
-                        // Passamos o download_link do pedido para o botão de acesso
-                        <AccessButton itemName={item.product_name} downloadLink={order.download_link} />
-                      ) : (
-                        <Button variant="outline" size="sm" disabled>Pendente</Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                    </div>
+                    <p className="text-sm text-muted-foreground">Data: {new Date(order.created_at).toLocaleDateString()}</p>
+                    <p className="text-xl font-bold mt-1">Total: {formatMetical(order.total)}</p>
+                    
+                    <Separator className="my-3" />
+
+                    <h4 className="font-medium mb-2">Itens Comprados:</h4>
+                    <ul className="text-sm space-y-2">
+                      {order.order_items?.map((item, index) => (
+                        <li key={index} className="flex justify-between items-center">
+                          <span className="text-muted-foreground">
+                            {item.quantity}x {item.product_name}
+                          </span>
+                          {order.status === "Completed" ? (
+                            // Passamos o download_link do pedido para o botão de acesso
+                            <AccessButton 
+                                itemName={item.product_name} 
+                                downloadLink={order.download_link} 
+                                onAccessCredentials={handleAccessCredentials}
+                            />
+                          ) : (
+                            <Button variant="outline" size="sm" disabled>Pendente</Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )}
+          </CardContent>
+        </Card>
+        
+        {/* Modal de Exibição de Credenciais */}
+        {deliverableData && (
+            <DeliverableDisplay
+                data={deliverableData}
+                isOpen={isDeliverableModalOpen}
+                onClose={() => setIsDeliverableModalOpen(false)}
+                productName={deliverableProductName}
+            />
         )}
-      </CardContent>
-    </Card>
+    </>
   );
 };
 
