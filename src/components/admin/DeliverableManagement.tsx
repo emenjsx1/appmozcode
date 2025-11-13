@@ -132,7 +132,7 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
   if (!productId) {
     return (
         <div className="p-4 bg-yellow-100/50 border border-yellow-300 rounded-lg text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">
-            <p className="text-sm font-medium">Salve o produto primeiro para configurar as credenciais de entrega.</p>
+            <p className="text-sm font-medium">Salve o produto primeiro para associar as credenciais de entrega.</p>
         </div>
     );
   }
