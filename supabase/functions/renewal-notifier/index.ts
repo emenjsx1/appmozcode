@@ -86,10 +86,6 @@ serve(async (req) => {
     console.log(`Checking deliverables expiring between ${todayISO} and ${sevenDaysISO}`);
 
     // 2. Busca deliverables que expiram nos próximos 7 dias
-    // Usamos a View 'deliverables_with_order_info' (que não existe, mas vamos simular o JOIN)
-    // Como não podemos fazer JOINs complexos diretamente aqui, faremos a busca em etapas.
-    
-    // Etapa A: Buscar todos os deliverables com data de expiração no intervalo
     const { data: deliverables, error: deliverableError } = await supabaseAdmin
         .from('deliverables')
         .select('id, product_id, expiry_date, email')
@@ -101,6 +97,7 @@ serve(async (req) => {
     console.log(`Found ${deliverables.length} deliverables expiring soon.`);
 
     const notificationsSent: string[] = [];
+    const adminAlerts: { title: string; body: string; related_id: string }[] = [];
 
     for (const deliverable of deliverables) {
         // Etapa B: Encontrar o pedido mais recente para este produto (para obter o user_id)
@@ -108,7 +105,7 @@ serve(async (req) => {
             .from('order_items')
             .select('order_id')
             .eq('product_id', deliverable.product_id)
-            .limit(1); // Pega o primeiro item de pedido encontrado
+            .limit(1); 
 
         if (oiError || orderItems.length === 0) {
             console.warn(`Could not find order item for product ${deliverable.product_id}. Skipping.`);
@@ -152,17 +149,36 @@ serve(async (req) => {
 
         await resend.emails.send({
             from: "MozCodes <info@mozcodes.space>",
-            to: [deliverable.email], // Usando o email do deliverable
+            to: [deliverable.email], 
             subject: subject,
             html: html,
         });
         
         notificationsSent.push(deliverable.id);
+        
+        // Etapa E: Registrar Alerta do Admin
+        adminAlerts.push({
+            type: 'renewal_alert',
+            title: `⚠️ Renovação Pendente: ${productName}`,
+            body: `O produto ${productName} (E-mail: ${deliverable.email}) expira em ${expiryDateFormatted}. Notificação enviada ao cliente.`,
+            related_id: deliverable.id,
+        });
+    }
+    
+    // 3. Inserir Alertas do Admin no DB
+    if (adminAlerts.length > 0) {
+        const { error: insertError } = await supabaseAdmin
+            .from('admin_notifications')
+            .insert(adminAlerts);
+            
+        if (insertError) {
+            console.error("Error inserting admin notifications:", insertError);
+        }
     }
 
     return new Response(JSON.stringify({ 
         success: true, 
-        message: `Renewal check complete. Sent ${notificationsSent.length} notifications.`,
+        message: `Renewal check complete. Sent ${notificationsSent.length} emails and logged ${adminAlerts.length} admin alerts.`,
         notifications: notificationsSent
     }), {
       status: 200,

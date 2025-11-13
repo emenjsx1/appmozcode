@@ -3,7 +3,7 @@ import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticke
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 
@@ -16,9 +16,10 @@ interface MarketplaceContextType {
   orders: Order[];
   reviews: Review[];
   refunds: Refund[];
-  tickets: Ticket[]; // Adicionado
-  deliverables: Deliverable[]; // Adicionado
+  tickets: Ticket[]; 
+  deliverables: Deliverable[]; 
   users: UserProfile[]; 
+  adminNotifications: AdminNotification[]; // Adicionado
   cart: CartItem[];
   currentUser: UserProfile | null;
   session: Session | null;
@@ -82,6 +83,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); 
   const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); 
   const { data: deliverables = [], isLoading: loadingDeliverables, refetch: refetchDeliverables } = useAllDeliverables(isAdmin); 
+  const { data: adminNotifications = [], isLoading: loadingAdminNotifications, refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin); // NOVO HOOK
 
   // --- Auth State Management ---
   useEffect(() => {
@@ -157,11 +159,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     refetchReviews();
     refetchOrders();
     refetchRefunds();
-    refetchTickets(); // Adicionado
-    refetchDeliverables(); // Adicionado
+    refetchTickets(); 
+    refetchDeliverables(); 
     if (isAdmin) {
         refetchUsers();
         refetchAllProducts();
+        refetchAdminNotifications(); // Adicionado
     }
   };
 
@@ -306,6 +309,19 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               
           if (updateLinkError) throw new Error(updateLinkError.message);
       }
+      
+      // 1c. Se o pedido for concluído, registra uma notificação para o Admin
+      if (status === 'Completed') {
+          const { error: notificationError } = await supabase
+              .from('admin_notifications')
+              .insert({
+                  type: 'new_order',
+                  title: `🎉 Novo Pedido Concluído: ${formatMetical(total)}`,
+                  body: `O cliente ${currentUser.full_name} finalizou o pedido #${orderId.substring(0, 8)} via ${paymentMethod.toUpperCase()}.`,
+                  related_id: orderId,
+              });
+          if (notificationError) console.error("Failed to log admin notification for new order:", notificationError);
+      }
 
 
       // 2. Cria os Itens do Pedido (Order Items)
@@ -341,6 +357,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['active_products'] }); // Atualiza estoque no frontend
       queryClient.invalidateQueries({ queryKey: ['all_products'] });
+      queryClient.invalidateQueries({ queryKey: ['admin_notifications'] }); // Invalida notificações
       
       toast.dismiss(loadingToastId);
       
@@ -375,9 +392,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         orders,
         reviews,
         refunds,
-        tickets, // Exportado
-        deliverables, // Exportado
+        tickets, 
+        deliverables, 
         users,
+        adminNotifications, // Exportado
         cart,
         currentUser,
         session,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag, MessageSquare, Mailbox, Key } from 'lucide-react';
+import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag, MessageSquare, Mailbox, Key, Bell } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -13,10 +13,11 @@ interface AdminSidebarProps {
 
 const navItems = [
   { name: 'Visão Geral', path: '/admin/dashboard', icon: LayoutDashboard },
+  { name: 'Notificações', path: '/admin/notifications', icon: Bell }, // NOVO
   { name: 'Caixa de Entrada', path: '/admin/inbox', icon: Mailbox },
   { name: 'Pedidos e Vendas', path: '/admin/orders', icon: ShoppingBag },
   { name: 'Produtos', path: '/admin/products', icon: Package },
-  { name: 'Entregáveis', path: '/admin/deliverables', icon: Key }, // NOVO
+  { name: 'Entregáveis', path: '/admin/deliverables', icon: Key }, 
   { name: 'Categorias', path: '/admin/categories', icon: Tag }, 
   { name: 'Usuários', path: '/admin/users', icon: Users },
   { name: 'Reviews', path: '/admin/reviews', icon: ListChecks },
@@ -28,7 +29,9 @@ const navItems = [
 
 const AdminSidebar: React.FC<AdminSidebarProps> = ({ isCollapsed, toggleCollapse }) => {
   const location = useLocation();
-  const { logout } = useMarketplace();
+  const { logout, adminNotifications } = useMarketplace();
+  
+  const unreadCount = adminNotifications.filter(n => !n.is_read).length;
 
   // Determina se o item está ativo, tratando /admin e /admin/dashboard como o mesmo
   const isActive = (path: string) => {
@@ -71,7 +74,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ isCollapsed, toggleCollapse
             key={item.path}
             to={item.path}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 transition-all duration-200",
+              "flex items-center gap-3 rounded-lg px-3 py-2 transition-all duration-200 relative",
               isActive(item.path)
                 ? "bg-sidebar-accent text-sidebar-primary font-semibold shadow-inner"
                 : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-primary",
@@ -81,6 +84,16 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ isCollapsed, toggleCollapse
           >
             <item.icon className="h-5 w-5 flex-shrink-0" />
             {!isCollapsed && <span className="whitespace-nowrap">{item.name}</span>}
+            
+            {/* Badge de Notificações */}
+            {item.path === '/admin/notifications' && unreadCount > 0 && (
+                <span className={cn(
+                    "absolute right-2 top-1/2 transform -translate-y-1/2 px-2 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full",
+                    isCollapsed ? "right-1 top-1" : "right-2"
+                )}>
+                    {unreadCount}
+                </span>
+            )}
           </Link>
         ))}
       </nav>

@@ -3,6 +3,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
 
+// --- Tipos Adicionais ---
+export type AdminNotification = {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  is_read: boolean;
+  related_id: string | null;
+  created_at: string;
+};
+
 // --- Fetching Functions ---
 
 const fetchCategories = async (): Promise<Category[]> => {
@@ -214,6 +225,20 @@ const fetchAllDeliverables = async (): Promise<Deliverable[]> => {
   return data as Deliverable[];
 };
 
+// NOVO: Fetch Admin Notifications
+const fetchAdminNotifications = async (): Promise<AdminNotification[]> => {
+    const { data, error } = await supabase
+        .from('admin_notifications')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error("Supabase Error (Admin Notifications):", error.message);
+        throw new Error(error.message);
+    }
+    return data as AdminNotification[];
+};
+
 
 export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
@@ -313,4 +338,13 @@ export const useAllDeliverables = (isAdmin: boolean) => {
     enabled: isAdmin,
     staleTime: 1000 * 60 * 5,
   });
+};
+
+export const useAdminNotifications = (isAdmin: boolean) => {
+    return useQuery({
+        queryKey: ['admin_notifications'],
+        queryFn: fetchAdminNotifications,
+        enabled: isAdmin,
+        staleTime: 1000 * 30, // Atualiza a cada 30 segundos
+    });
 };

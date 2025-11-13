@@ -15,6 +15,7 @@ import AdminCategories from '@/components/admin/AdminCategories';
 import AdminTickets from '@/components/admin/AdminTickets'; 
 import AdminInbox from '@/components/admin/AdminInbox'; 
 import AdminDeliverables from '@/components/admin/AdminDeliverables'; 
+import AdminNotificationsPage from '@/components/admin/AdminNotificationsPage'; // Importado
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -52,6 +53,8 @@ const AdminDashboard = () => {
         return 'Visão Geral';
       case 'inbox': 
         return 'Caixa de Entrada';
+      case 'notifications': // NOVO
+        return 'Notificações do Sistema';
       case 'orders':
         return 'Pedidos e Vendas';
       case 'products':
@@ -135,13 +138,14 @@ const AdminDashboard = () => {
             <Route path="/" element={<AdminOverview />} />
             <Route path="/dashboard" element={<AdminOverview />} />
             <Route path="/inbox" element={<AdminInbox />} /> 
+            <Route path="/notifications" element={<AdminNotificationsPage />} /> {/* NOVA ROTA */}
             <Route path="/orders" element={<AdminOrders />} />
             <Route path="/products" element={<AdminProducts />} />
             <Route path="/categories" element={<AdminCategories />} /> 
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
             <Route path="/tickets" element={<AdminTickets />} /> 
-            <Route path="/deliverables" element={<AdminDeliverables />} /> {/* NOVA ROTA */}
+            <Route path="/deliverables" element={<AdminDeliverables />} /> 
             <Route path="/refunds" element={<AdminRefunds />} />
             <Route path="/reports" element={<AdminReports />} />
             <Route path="/settings" element={<AdminSettings />} />
