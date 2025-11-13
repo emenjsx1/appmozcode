@@ -77,9 +77,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { data: reviews = [], isLoading: loadingReviews, refetch: refetchReviews } = useReviews();
   const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(authUid, isAdmin);
   const { data: refunds = [], isLoading: loadingRefunds, refetch: refetchRefunds } = useRefunds(authUid, isAdmin);
-  const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); // Fetch all users for admin
-  const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); // Fetch tickets
-  const { data: deliverables = [], isLoading: loadingDeliverables, refetch: refetchDeliverables } = useAllDeliverables(isAdmin); // Fetch deliverables
+  
+  // Hooks que dependem de isAdmin
+  const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); 
+  const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); 
+  const { data: deliverables = [], isLoading: loadingDeliverables, refetch: refetchDeliverables } = useAllDeliverables(isAdmin); 
 
   // --- Auth State Management ---
   useEffect(() => {
