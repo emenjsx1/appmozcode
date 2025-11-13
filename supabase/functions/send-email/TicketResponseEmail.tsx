@@ -9,7 +9,7 @@ interface TicketResponseEmailProps {
   adminResponse: string;
 }
 
-export const TicketResponseEmail: React.FC<TicketResponseEmailProps> = ({
+const TicketResponseEmail: React.FC<TicketResponseEmailProps> = ({
   customerName,
   ticketId,
   subject,

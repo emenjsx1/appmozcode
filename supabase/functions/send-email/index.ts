@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Resend } from 'https://esm.sh/resend@3.5.0';
 import { render } from 'https://esm.sh/@react-email/render@0.0.15';
-// Usando default imports para maior compatibilidade com o bundler Deno
+// Usando default imports
 import OrderConfirmationEmail from './OrderConfirmationEmail.tsx';
 import TicketResponseEmail from './TicketResponseEmail.tsx';
 
@@ -27,7 +27,10 @@ serve(async (req) => {
     const { type, data, recipientEmail } = await req.json();
 
     if (!RESEND_API_KEY) {
-        throw new Error("RESEND_API_KEY not configured.");
+        return new Response(JSON.stringify({ error: 'RESEND_API_KEY not configured.' }), {
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
     }
     if (!recipientEmail || !type || !data) {
         return new Response(JSON.stringify({ error: 'Missing required fields: recipientEmail, type, or data.' }), {
@@ -41,18 +44,14 @@ serve(async (req) => {
 
     switch (type) {
       case 'order_confirmation':
-        // Usando o componente importado via default import
         emailHtml = render(OrderConfirmationEmail(data));
         subject = `Confirmação de Pedido #${data.orderId.substring(0, 8)} - MozCodes`;
         break;
       case 'ticket_response':
-        // Usando o componente importado via default import
         emailHtml = render(TicketResponseEmail(data));
         subject = `Atualização do Ticket #${data.ticketId.substring(0, 8)} - ${data.subject}`;
         break;
       case 'manual_email':
-        // Para e-mails manuais, esperamos { subject, body } em 'data'
-        // Envolve o corpo em um HTML básico para garantir formatação
         emailHtml = `
           <html>
             <head>

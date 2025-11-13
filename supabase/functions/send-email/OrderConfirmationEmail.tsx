@@ -11,7 +11,7 @@ interface OrderConfirmationEmailProps {
 
 const baseUrl = 'https://weguvybnxlujnopqrvsd.supabase.co';
 
-export const OrderConfirmationEmail: React.FC<OrderConfirmationEmailProps> = ({
+const OrderConfirmationEmail: React.FC<OrderConfirmationEmailProps> = ({
   customerName,
   orderId,
   total,
