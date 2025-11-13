@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable } from "@/types/data";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 
@@ -17,6 +17,7 @@ interface MarketplaceContextType {
   reviews: Review[];
   refunds: Refund[];
   tickets: Ticket[]; // Adicionado
+  deliverables: Deliverable[]; // Adicionado
   users: UserProfile[]; 
   cart: CartItem[];
   currentUser: UserProfile | null;
@@ -78,6 +79,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { data: refunds = [], isLoading: loadingRefunds, refetch: refetchRefunds } = useRefunds(authUid, isAdmin);
   const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); // Fetch all users for admin
   const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); // Fetch tickets
+  const { data: deliverables = [], isLoading: loadingDeliverables, refetch: refetchDeliverables } = useAllDeliverables(isAdmin); // Fetch deliverables
 
   // --- Auth State Management ---
   useEffect(() => {
@@ -154,6 +156,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     refetchOrders();
     refetchRefunds();
     refetchTickets(); // Adicionado
+    refetchDeliverables(); // Adicionado
     if (isAdmin) {
         refetchUsers();
         refetchAllProducts();
@@ -355,6 +358,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         reviews,
         refunds,
         tickets, // Exportado
+        deliverables, // Exportado
         users,
         cart,
         currentUser,

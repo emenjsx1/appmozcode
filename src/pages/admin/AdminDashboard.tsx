@@ -14,6 +14,7 @@ import AdminSidebar from '@/components/admin/AdminSidebar';
 import AdminCategories from '@/components/admin/AdminCategories'; 
 import AdminTickets from '@/components/admin/AdminTickets'; 
 import AdminInbox from '@/components/admin/AdminInbox'; 
+import AdminDeliverables from '@/components/admin/AdminDeliverables'; 
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -63,6 +64,8 @@ const AdminDashboard = () => {
         return 'Moderação de Reviews';
       case 'tickets': 
         return 'Gerenciamento de Tickets';
+      case 'deliverables': 
+        return 'Gerenciamento de Entregáveis';
       case 'reports':
         return 'Relatórios e Estatísticas';
       case 'refunds':
@@ -138,6 +141,7 @@ const AdminDashboard = () => {
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
             <Route path="/tickets" element={<AdminTickets />} /> 
+            <Route path="/deliverables" element={<AdminDeliverables />} /> {/* NOVA ROTA */}
             <Route path="/refunds" element={<AdminRefunds />} />
             <Route path="/reports" element={<AdminReports />} />
             <Route path="/settings" element={<AdminSettings />} />

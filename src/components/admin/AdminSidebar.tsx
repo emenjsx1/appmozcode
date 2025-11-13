@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag, MessageSquare, Mailbox } from 'lucide-react';
+import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag, MessageSquare, Mailbox, Key } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ const navItems = [
   { name: 'Caixa de Entrada', path: '/admin/inbox', icon: Mailbox },
   { name: 'Pedidos e Vendas', path: '/admin/orders', icon: ShoppingBag },
   { name: 'Produtos', path: '/admin/products', icon: Package },
+  { name: 'Entregáveis', path: '/admin/deliverables', icon: Key }, // NOVO
   { name: 'Categorias', path: '/admin/categories', icon: Tag }, 
   { name: 'Usuários', path: '/admin/users', icon: Users },
   { name: 'Reviews', path: '/admin/reviews', icon: ListChecks },

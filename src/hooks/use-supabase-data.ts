@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
 
 // --- Fetching Functions ---
@@ -200,6 +200,20 @@ const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
   return data as UserProfile[];
 };
 
+// NOVO: Fetch all deliverables for Admin
+const fetchAllDeliverables = async (): Promise<Deliverable[]> => {
+  const { data, error } = await supabase
+    .from('deliverables')
+    .select('*, products(title)')
+    .order('expiry_date', { ascending: true });
+
+  if (error) {
+    console.error("Supabase Error (Deliverables):", error.message);
+    throw new Error(error.message);
+  }
+  return data as Deliverable[];
+};
+
 
 export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
@@ -287,6 +301,15 @@ export const useAllUsers = (isAdmin: boolean) => {
   return useQuery({
     queryKey: ['users_profiles'],
     queryFn: fetchAllUserProfiles,
+    enabled: isAdmin,
+    staleTime: 1000 * 60 * 5,
+  });
+};
+
+export const useAllDeliverables = (isAdmin: boolean) => {
+  return useQuery({
+    queryKey: ['deliverables'],
+    queryFn: fetchAllDeliverables,
     enabled: isAdmin,
     staleTime: 1000 * 60 * 5,
   });
