@@ -245,8 +245,6 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
             </div>
           </div>
 
-          {/* file_url removido */}
-
           <div className="flex items-center space-x-2 pt-2">
             <Checkbox
               id="is_featured"

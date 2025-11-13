@@ -242,8 +242,6 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
             </div>
           </div>
 
-          {/* file_url removido */}
-
           <div className="flex items-center space-x-2 pt-2">
             <Checkbox
               id="is_featured"
