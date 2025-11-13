@@ -69,7 +69,7 @@ const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCop
 );
 
 
-const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = React.memo(({ orderId, isOpen, onClose }) => {
+const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ orderId, isOpen, onClose }) => {
   const { currentUser, orders } = useMarketplace();
   const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
   const [productName, setProductName] = useState('Produto Digital');
@@ -271,6 +271,6 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = React.me
         </DialogFooter>
       </Dialog>
     );
-});
+};
 
 export default DeliverableDisplayModal;
