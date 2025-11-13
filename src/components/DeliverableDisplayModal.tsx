@@ -4,17 +4,17 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowRight } from 'lucide-react';
+import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, Phone, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { Deliverable, Order } from '@/types/data';
+import { Deliverable } from '@/types/data';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { getWhatsAppLink } from '@/utils/paymentApi';
+import DeliverableDetailItem from './DeliverableDetailItem'; // Importado o novo componente
 
 interface DeliverableDisplayModalProps {
   orderId: string | null;
@@ -33,40 +33,6 @@ Divulgação ou partilha externa = banimento automático.
 🕒 Por motivos de segurança, a senha será alterada automaticamente a cada 30 dias.
 O novo acesso será reenviado pelo entregador ou atualizado automaticamente na plataforma.
 `;
-
-// Componente auxiliar para exibir detalhes
-interface DetailItemProps {
-    icon: React.ElementType;
-    label: string;
-    value: string;
-    onCopy?: () => void;
-    isMonospace?: boolean;
-    isDate?: boolean;
-}
-
-const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCopy, isMonospace, isDate }) => (
-    <div className="space-y-2">
-        <p className="text-sm font-medium text-muted-foreground flex items-center">
-            <Icon className="h-4 w-4 mr-2" /> {label}
-        </p>
-        <div className="flex items-center space-x-2">
-            <Input 
-                value={value} 
-                readOnly 
-                className={cn(
-                    "bg-muted font-semibold", 
-                    isMonospace && "font-mono text-sm",
-                    isDate && "text-primary"
-                )} 
-            />
-            {onCopy && (
-                <Button size="icon" variant="secondary" type="button" onClick={onCopy}>
-                    <Copy className="h-4 w-4" />
-                </Button>
-            )}
-        </div>
-    </div>
-);
 
 
 const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ orderId, isOpen, onClose }) => {
@@ -110,7 +76,6 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
         setDeliverable(data as Deliverable);
     } else if (error && error.code !== 'PGRST116') {
         console.error("Erro ao carregar credenciais:", error);
-        // Não lançamos erro, apenas deixamos deliverable como null
     }
     
     setIsLoading(false);
@@ -207,27 +172,27 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
                 <CardHeader><CardTitle className="text-xl">Credenciais de Acesso</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid md:grid-cols-2 gap-4">
-                        <DetailItem 
+                        <DeliverableDetailItem 
                             icon={Key} 
                             label="Plataforma" 
                             value={displayDeliverable.platform} 
                             onCopy={() => handleCopy(displayDeliverable.platform, 'Plataforma')} 
                         />
-                        <DetailItem 
+                        <DeliverableDetailItem 
                             icon={Mail} 
                             label={isRealDeliverable ? "E-mail da Conta" : "Link de Acesso / E-mail"} 
                             value={displayDeliverable.email} 
                             onCopy={() => handleCopy(displayDeliverable.email, 'E-mail')} 
                             isMonospace={true} 
                         />
-                        <DetailItem 
+                        <DeliverableDetailItem 
                             icon={Key} 
                             label="Senha" 
                             value={displayDeliverable.password} 
                             onCopy={() => handleCopy(displayDeliverable.password, 'Senha')} 
                             isMonospace={true} 
                         />
-                        <DetailItem 
+                        <DeliverableDetailItem 
                             icon={Calendar} 
                             label="Renovação" 
                             value={formattedExpiryDate} 
@@ -236,7 +201,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
                     </div>
                     <Separator />
                     <div className="grid md:grid-cols-2 gap-4">
-                        <DetailItem icon={User} label="Entregador" value={displayDeliverable.delivery_agent || 'MOZCODES'} />
+                        <DeliverableDetailItem icon={User} label="Entregador" value={displayDeliverable.delivery_agent || 'MOZCODES'} />
                         <div className="space-y-2">
                             <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Suporte (WhatsApp)</p>
                             <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
