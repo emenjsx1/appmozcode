@@ -21,7 +21,6 @@ import SupportPage from "./pages/SupportPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import UpdatePasswordPage from "./pages/UpdatePasswordPage";
-import DeliverablePage from "./pages/DeliverablePage"; // Importado
 import PageLoader from "./components/PageLoader";
 import { usePageTransition } from "./hooks/use-page-transition";
 import { SearchCommandProvider } from "./hooks/use-search-command";
@@ -52,8 +51,8 @@ const AppContent = () => {
         {/* Rotas Protegidas do Usuário */}
         <Route path="/profile/*" element={<ProtectedRoute allowedRoles={["user", "admin"]}><Layout><ProfilePage /></Layout></ProtectedRoute>} />
         
-        {/* Rota de Entrega Protegida */}
-        <Route path="/deliverable/:orderId" element={<ProtectedRoute allowedRoles={["user", "admin"]}><Layout><DeliverablePage /></Layout></ProtectedRoute>} />
+        {/* Rota de Entrega Protegida (REMOVIDA - AGORA É MODAL NO PROFILE) */}
+        {/* <Route path="/deliverable/:orderId" element={<ProtectedRoute allowedRoles={["user", "admin"]}><Layout><DeliverablePage /></Layout></ProtectedRoute>} /> */}
 
         {/* Rotas do Admin */}
         <Route path="/admin/*" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />

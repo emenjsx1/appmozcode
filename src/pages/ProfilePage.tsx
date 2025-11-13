@@ -16,7 +16,7 @@ import { Ticket as TicketType } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import TicketChat from '@/components/TicketChat'; 
-// import DeliverableDisplay from '@/components/DeliverableDisplay'; // Removido
+import DeliverableDisplayModal from '@/components/DeliverableDisplayModal'; // Importado
 
 // Sub-componentes do Perfil
 
@@ -169,24 +169,26 @@ const ProfileOverview = () => {
   );
 };
 
-const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string }> = ({ itemName, downloadLink, orderId }) => {
+const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string, onOpenDeliverable: (orderId: string) => void }> = ({ itemName, downloadLink, orderId, onOpenDeliverable }) => {
   
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
   const handleAccess = (e: React.MouseEvent) => {
+    e.preventDefault();
+    
     if (!downloadLink) {
       toast.error("Link de acesso/download não disponível. Contate o suporte.");
-      e.preventDefault();
       return;
     }
     
-    if (!isInternalDeliverable) {
+    if (isInternalDeliverable) {
+        // Abre o modal de entrega
+        onOpenDeliverable(orderId);
+    } else {
         // Se for URL tradicional (download de arquivo)
         window.open(downloadLink, '_blank');
         toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
-        e.preventDefault(); // Previne a navegação do Link
     }
-    // Se for rota interna, o Link to fará a navegação
   };
 
   const getIcon = () => {
@@ -199,26 +201,27 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
     return "Fazer Download";
   };
 
-  // Se for link interno, usamos o downloadLink como destino.
-  // Se for link externo, usamos '#' e o onClick faz o window.open.
-  const linkTo = isInternalDeliverable ? downloadLink : '#';
-
   return (
-    <Link to={linkTo} target={isInternalDeliverable ? '_self' : '_blank'}>
-        <Button variant="secondary" size="sm" onClick={handleAccess} disabled={!downloadLink}>
-          {getIcon()}
-          {getLabel()}
-        </Button>
-    </Link>
+    <Button variant="secondary" size="sm" onClick={handleAccess} disabled={!downloadLink}>
+      {getIcon()}
+      {getLabel()}
+    </Button>
   );
 };
 
 
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
+  const [isDeliverableModalOpen, setIsDeliverableModalOpen] = useState(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   
   // Orders já vêm filtrados pelo hook useOrders se não for admin
   const userOrders = orders.filter(o => o.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  const handleOpenDeliverable = (orderId: string) => {
+      setSelectedOrderId(orderId);
+      setIsDeliverableModalOpen(true);
+  };
 
   return (
     <>
@@ -256,11 +259,11 @@ const OrderHistory = () => {
                             {item.quantity}x {item.product_name}
                           </span>
                           {order.status === "Completed" ? (
-                            // Passamos o download_link do pedido (que deve ser a rota /deliverable/ID_DO_PEDIDO)
                             <AccessButton 
                                 itemName={item.product_name} 
                                 downloadLink={order.download_link} 
                                 orderId={order.id}
+                                onOpenDeliverable={handleOpenDeliverable}
                             />
                           ) : (
                             <Button variant="outline" size="sm" disabled>Pendente</Button>
@@ -274,6 +277,13 @@ const OrderHistory = () => {
             )}
           </CardContent>
         </Card>
+        
+        {/* Modal de Exibição de Credenciais */}
+        <DeliverableDisplayModal
+            orderId={selectedOrderId}
+            isOpen={isDeliverableModalOpen}
+            onClose={() => setIsDeliverableModalOpen(false)}
+        />
     </>
   );
 };
