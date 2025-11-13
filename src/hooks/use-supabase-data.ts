@@ -104,14 +104,14 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
   const uniqueUserIds = Array.from(new Set(orders.map(o => o.user_id)));
   
   // 3. Busca os nomes completos dos usuários
-  let userProfiles: UserProfile[] = [];
+  let userProfiles: Pick<UserProfile, 'auth_uid' | 'full_name'>[] = [];
   // Se for admin, buscamos todos os perfis necessários para mapear todos os pedidos.
   // Se for usuário, o RLS garante que ele só veja seus próprios pedidos, mas precisamos do nome.
   const { data: profilesData } = await supabase
     .from('users_profiles')
     .select('auth_uid, full_name')
     .in('auth_uid', uniqueUserIds);
-  userProfiles = profilesData || [];
+  userProfiles = profilesData as Pick<UserProfile, 'auth_uid' | 'full_name'>[] || [];
   
   const userMap = new Map(userProfiles.map(p => [p.auth_uid, p.full_name]));
   

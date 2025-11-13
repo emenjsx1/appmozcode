@@ -25,7 +25,7 @@ const SearchCommand = () => {
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setOpen((open) => !open);
+        setOpen((open: boolean) => !open); // Corrigido: Adicionando tipagem para 'open'
       }
     };
     document.addEventListener("keydown", down);

@@ -35,6 +35,16 @@ export type Product = {
   plans?: { name: string; price: number }[]; 
 };
 
+export type OrderItem = {
+  id: string;
+  order_id: string;
+  product_id: string | null;
+  product_name: string;
+  price: number;
+  quantity: number;
+  plan_details: string | null;
+};
+
 export type Review = {
   id: string;
   product_id: string;

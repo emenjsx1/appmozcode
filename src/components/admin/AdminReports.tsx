@@ -40,7 +40,7 @@ const AdminReports = () => {
 
     return Object.entries(categorySales).map(([name, value]) => ({
       name,
-      Receita: parseFloat(value.toFixed(2)),
+      value: parseFloat(value.toFixed(2)), // Corrigido: Usando 'value' em vez de 'Receita'
     }));
   }, [orders, categories]);
 
@@ -84,15 +84,15 @@ const AdminReports = () => {
         <BarChartCard 
           title="Receita por Categoria (Simulado)"
           data={salesByCategoryData}
-          dataKey="Receita"
+          dataKey="value" // Corrigido: Usando 'value'
           barColor="hsl(var(--primary))"
         />
 
         {/* Gráfico de Status de Usuários */}
         <BarChartCard 
           title="Status de Usuários (Simulado)"
-          data={userStatusData.map(d => ({ name: d.name, Contagem: d.value }))}
-          dataKey="Contagem"
+          data={userStatusData} // Corrigido: Usando userStatusData diretamente
+          dataKey="value" // Corrigido: Usando 'value'
           barColor="hsl(var(--secondary))"
         />
         

@@ -136,10 +136,17 @@ const CheckoutPage = () => {
     
     const orderId = Date.now().toString();
     const productName = cart.map(item => item.title).join(', ');
+    
+    // CustomerData formatado para Utmify/Pushcut
+    const customerData = {
+        full_name: contactInfo.full_name,
+        email: contactInfo.email,
+        phone: phone,
+    };
 
     try {
         // 1. Envia status WAITING_PAYMENT para Utmify
-        await sendToUtmify("waiting_payment", orderId, { ...contactInfo, phone }, total, utmData, productName);
+        await sendToUtmify("waiting_payment", orderId, customerData, total, utmData, productName);
 
         // 2. Tenta processar o pagamento via API externa
         const paymentResult = await processPaymentApi(selectedPaymentMethod, total, phone, orderId);
@@ -148,7 +155,7 @@ const CheckoutPage = () => {
             setPaymentStatus('failure');
             setLastError(paymentResult.message);
             setIsErrorModalOpen(true);
-            await sendToUtmify("failed", orderId, { ...contactInfo, phone }, total, utmData, productName);
+            await sendToUtmify("failed", orderId, customerData, total, utmData, productName);
             return;
         }
         
@@ -165,9 +172,9 @@ const CheckoutPage = () => {
         
         // 3d. Envia notificações e rastreamento
         // CORRIGIDO: Passando productName em vez de selectedPaymentMethod
-        await sendPushNotifications({ ...contactInfo, phone }, total, productName); 
+        await sendPushNotifications(customerData, total, productName); 
         trackFacebookPurchase(total, selectedPaymentMethod, productName);
-        await sendToUtmify("paid", orderId, { ...contactInfo, phone }, total, utmData, productName);
+        await sendToUtmify("paid", orderId, customerData, total, utmData, productName);
         
         // 3e. Envio de E-mail de Confirmação (NOVO)
         const emailData = {
@@ -203,7 +210,7 @@ const CheckoutPage = () => {
         const errorMessage = (error as Error).message;
         setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
         setIsErrorModalOpen(true);
-        await sendToUtmify("failed", orderId, { ...contactInfo, phone }, total, utmData, productName);
+        await sendToUtmify("failed", orderId, customerData, total, utmData, productName);
     } finally {
         setIsProcessing(false);
     }
@@ -252,9 +259,10 @@ const CheckoutPage = () => {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => navigate('/cart')}>Voltar ao Carrinho</AlertDialogCancel>
-          <AlertDialogAction onClick={() => {
+          <AlertDialogAction onClick={(e) => {
             setIsErrorModalOpen(false);
-            handleFinalizePurchase(new Event('submit')); // Re-executa a compra
+            // Corrigido: Passando o evento sintético correto
+            handleFinalizePurchase(e as unknown as React.FormEvent); 
           }}>
             Tentar Novamente
           </AlertDialogAction>

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles: ("user" | "admin")[];
+  allowedRoles: ("user" | "admin" | "seller")[]; // Adicionado 'seller'
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {

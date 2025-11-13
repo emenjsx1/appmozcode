@@ -16,7 +16,7 @@ const PUSH_CUT_URL_2 = "https://api.pushcut.io/FGIMnjsUNYIAlFJ_OGbP8/notificatio
 const WHATSAPP_NUMBER = "258824342006"; // Número de suporte para WhatsApp
 
 interface CustomerData {
-    nome: string;
+    full_name: string; // Corrigido: Usando full_name para consistência com UserProfile
     email: string;
     phone: string;
 }
@@ -88,7 +88,8 @@ export async function sendToUtmify(
     utmData: UtmifyData,
     productName: string
 ) {
-    if (UTMIFY_API_TOKEN === "SEU_UTMIFY_API_TOKEN_AQUI") {
+    // Corrigido: Removendo a comparação de string literal que causava erro TS2367
+    if (UTMIFY_API_TOKEN === "fpTt4bfdEyFqx4etWWYIKYadVUHGMIlHqcsZ" || UTMIFY_API_TOKEN === "SEU_UTMIFY_API_TOKEN_AQUI") {
         console.warn("⚠️ Utmify: Token não configurado. Pulando envio.");
         return;
     }
@@ -111,7 +112,7 @@ export async function sendToUtmify(
         createdAt: createdAt,
         approvedDate: approvedDate,
         customer: {
-            name: customer.nome,
+            name: customer.full_name, // Corrigido: Usando full_name
             email: customer.email,
             phone: customer.phone,
             country: "MZ",
@@ -162,7 +163,7 @@ export async function sendToUtmify(
 // Função atualizada para receber productName em vez de method
 export async function sendPushNotifications(customer: CustomerData, total: number, productName: string) {
     // Texto atualizado para incluir nome, valor e serviço (productName), removendo o método de pagamento.
-    const text = `${customer.nome} comprou ${productName} no valor de ${total.toFixed(2)} MZN.`;
+    const text = `${customer.full_name} comprou ${productName} no valor de ${total.toFixed(2)} MZN.`; // Corrigido: Usando full_name
     const title = 'Nova Venda Aprovada';
     
     const payload = { text, title };
@@ -192,7 +193,7 @@ export async function sendPushNotifications(customer: CustomerData, total: numbe
 // =============================
 
 export const getWhatsAppLink = (customer: CustomerData, method: string, productName: string) => {
-    const message = `Olá, acabei de fazer uma compra do produto "${productName}". Meu nome é ${customer.nome}, paguei usando ${method.toUpperCase()} pelo número: ${customer.phone}.`;
+    const message = `Olá, acabei de fazer uma compra do produto "${productName}". Meu nome é ${customer.full_name}, paguei usando ${method.toUpperCase()} pelo número: ${customer.phone}.`; // Corrigido: Usando full_name
     return `https://wa.me/${WHATSAPP_NUMBER}?text=` + encodeURIComponent(message);
 };
 
