@@ -8,9 +8,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Upload, Image as ImageIcon } from 'lucide-react';
+import { Image as ImageIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
+import DeliverableManagement from './DeliverableManagement'; // Importado
 
 interface ProductEditFormProps {
   product: Product;
@@ -31,8 +32,8 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
     description: product.description || '',
     long_description: product.long_description || '',
     price: product.price,
-    stock: product.stock, // NOVO
-    status: product.status, // NOVO
+    stock: product.stock,
+    status: product.status,
     category_id: product.category_id || categories[0]?.id || '',
     type: product.type || PRODUCT_TYPES[0],
     file_url: product.file_url || '',
@@ -49,8 +50,8 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       description: product.description || '',
       long_description: product.long_description || '',
       price: product.price,
-      stock: product.stock, // NOVO
-      status: product.status, // NOVO
+      stock: product.stock,
+      status: product.status,
       category_id: product.category_id || categories[0]?.id || '',
       type: product.type || PRODUCT_TYPES[0],
       file_url: product.file_url || '',
@@ -88,8 +89,6 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
-        // Simulação: Em um cenário real, você faria o upload e obteria a URL final aqui.
-        // Por enquanto, apenas atualizamos o preview.
         toast.info("Imagem carregada para pré-visualização.");
       };
       reader.readAsDataURL(file);
@@ -106,12 +105,12 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       description: formData.description,
       long_description: formData.long_description,
       price: formData.price,
-      stock: formData.stock, // NOVO
-      status: formData.status, // NOVO
+      stock: formData.stock,
+      status: formData.status,
       category_id: formData.category_id,
       type: formData.type,
       file_url: formData.file_url,
-      thumbnail_url: imagePreview, // Usamos o preview como URL final simulada
+      thumbnail_url: imagePreview,
       is_featured: formData.is_featured,
     };
 
@@ -256,6 +255,15 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
             />
             <Label htmlFor="is_featured">Produto em Destaque</Label>
           </div>
+          
+          <Separator className="my-6" />
+          
+          {/* NOVO: Gerenciamento de Credenciais */}
+          <DeliverableManagement 
+            productId={product.id} 
+            productType={formData.type} 
+            isSubmitting={isSubmitting} 
+          />
 
           <DialogFooter className="pt-6">
             <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl">Cancelar</Button>

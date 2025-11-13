@@ -11,6 +11,8 @@ import { toast } from 'sonner';
 import { Image as ImageIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
+import DeliverableManagement from './DeliverableManagement'; // Importado
+import { Separator } from '@/components/ui/separator';
 
 interface ProductAddFormProps {
   categories: Category[];
@@ -28,8 +30,8 @@ const initialFormData = {
   description: '',
   long_description: '',
   price: 0,
-  stock: 0, // NOVO
-  status: 'Active' as Product['status'], // NOVO
+  stock: 0,
+  status: 'Active' as Product['status'],
   category_id: '',
   type: PRODUCT_TYPES[0],
   file_url: '',
@@ -42,6 +44,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
   const [formData, setFormData] = useState(initialFormData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imagePreview, setImagePreview] = useState('');
+  const [newProductId, setNewProductId] = useState<string | null>(null); // Para passar ao DeliverableManagement
 
   useEffect(() => {
     // Reset form when opening for a new product
@@ -51,6 +54,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
         category_id: categories[0]?.id || '',
       });
       setImagePreview('');
+      setNewProductId(null);
     }
   }, [isOpen, categories]);
 
@@ -95,8 +99,6 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
-        // Simulação: Em um cenário real, você faria o upload e obteria a URL final aqui.
-        // Por enquanto, apenas atualizamos o preview.
         toast.info("Imagem carregada para pré-visualização. Salve para persistir.");
       };
       reader.readAsDataURL(file);
@@ -119,26 +121,32 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       description: formData.description,
       long_description: formData.long_description,
       price: formData.price,
-      stock: formData.stock, // NOVO
-      status: formData.status, // NOVO
+      stock: formData.stock,
+      status: formData.status,
       category_id: formData.category_id,
       type: formData.type,
       file_url: formData.file_url,
-      thumbnail_url: imagePreview || '/placeholder.svg', // Usamos o preview como URL final simulada
+      thumbnail_url: imagePreview || '/placeholder.svg',
       is_featured: formData.is_featured,
       currency: 'MZN',
     };
 
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('products')
-        .insert(payload);
+        .insert(payload)
+        .select('id')
+        .single();
 
       if (error) throw new Error(error.message);
+      
+      // Se o produto foi criado, armazena o ID para o DeliverableManagement
+      setNewProductId(data.id);
 
-      toast.success(`Produto "${formData.title}" adicionado com sucesso!`);
+      toast.success(`Produto "${formData.title}" adicionado com sucesso! Agora adicione as credenciais.`);
       queryClient.invalidateQueries({ queryKey: ['products'] });
-      onClose();
+      // Não fechar o modal, apenas permite que o admin preencha as credenciais
+      
     } catch (error) {
       toast.error("Erro ao adicionar produto: " + (error as Error).message);
     } finally {
@@ -154,57 +162,37 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-4">
           
-          {/* Imagem e Preview */}
-          <div className="space-y-2">
-            <Label>Imagem do Produto</Label>
-            <div className="flex items-center space-x-4">
-              <div className="w-24 h-24 border border-border rounded-lg flex items-center justify-center overflow-hidden bg-muted">
-                {imagePreview ? (
-                  <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
-                ) : (
-                  <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                )}
-              </div>
-              <div className="flex-grow">
-                <Input 
-                  id="imageUpload" 
-                  type="file" 
-                  accept="image/*" 
-                  onChange={handleImageUpload} 
-                  className="file:text-primary file:bg-accent file:border-border"
-                />
-                <p className="text-xs text-muted-foreground mt-1">Upload com preview antes de salvar.</p>
-              </div>
-            </div>
-          </div>
-          
+          {/* Seção de Detalhes do Produto (Sempre visível) */}
           <div className="space-y-2">
             <Label htmlFor="title">Nome do Produto</Label>
-            <Input id="title" name="title" value={formData.title} onChange={handleNameChange} required className="bg-input" />
+            <Input id="title" name="title" value={formData.title} onChange={handleNameChange} required className="bg-input" disabled={!!newProductId} />
           </div>
+          {/* ... (outros campos de produto) ... */}
+          
           <div className="space-y-2">
             <Label htmlFor="description">Descrição Curta</Label>
-            <Textarea id="description" name="description" value={formData.description} onChange={handleChange} required rows={2} className="bg-input" />
+            <Textarea id="description" name="description" value={formData.description} onChange={handleChange} required rows={2} className="bg-input" disabled={!!newProductId} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="long_description">Descrição Detalhada</Label>
-            <Textarea id="long_description" name="long_description" value={formData.long_description} onChange={handleChange} required rows={4} className="bg-input" />
+            <Textarea id="long_description" name="long_description" value={formData.long_description} onChange={handleChange} required rows={4} className="bg-input" disabled={!!newProductId} />
           </div>
           
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label htmlFor="price">Preço (MT)</Label>
-              <Input id="price" name="price" type="number" step="0.01" value={formData.price} onChange={handleChange} required className="bg-input" />
+              <Input id="price" name="price" type="number" step="0.01" value={formData.price} onChange={handleChange} required className="bg-input" disabled={!!newProductId} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="stock">Estoque</Label>
-              <Input id="stock" name="stock" type="number" step="1" value={formData.stock} onChange={handleChange} required className="bg-input" />
+              <Input id="stock" name="stock" type="number" step="1" value={formData.stock} onChange={handleChange} required className="bg-input" disabled={!!newProductId} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="status">Disponibilidade</Label>
               <Select 
                 value={formData.status} 
                 onValueChange={(value) => handleSelectChange('status', value)}
+                disabled={!!newProductId}
               >
                 <SelectTrigger className="bg-input">
                   <SelectValue placeholder="Status" />
@@ -226,6 +214,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
               <Select 
                 value={formData.category_id} 
                 onValueChange={(value) => handleSelectChange('category_id', value)}
+                disabled={!!newProductId}
               >
                 <SelectTrigger className="bg-input">
                   <SelectValue placeholder="Selecione a Categoria" />
@@ -242,6 +231,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
               <Select 
                 value={formData.type} 
                 onValueChange={(value) => handleSelectChange('type', value)}
+                disabled={!!newProductId}
               >
                 <SelectTrigger className="bg-input">
                   <SelectValue placeholder="Selecione o Tipo" />
@@ -257,7 +247,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
 
           <div className="space-y-2">
             <Label htmlFor="file_url">Link de Entrega (URL/Storage)</Label>
-            <Input id="file_url" name="file_url" value={formData.file_url} onChange={handleChange} required className="bg-input" />
+            <Input id="file_url" name="file_url" value={formData.file_url} onChange={handleChange} required className="bg-input" disabled={!!newProductId} />
           </div>
 
           <div className="flex items-center space-x-2 pt-2">
@@ -266,14 +256,57 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
               checked={formData.is_featured}
               onCheckedChange={(checked) => handleCheckboxChange('is_featured', checked as boolean)}
               className="border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+              disabled={!!newProductId}
             />
             <Label htmlFor="is_featured">Produto em Destaque</Label>
           </div>
+          
+          {/* Imagem e Preview */}
+          <div className="space-y-2">
+            <Label>Imagem do Produto</Label>
+            <div className="flex items-center space-x-4">
+              <div className="w-24 h-24 border border-border rounded-lg flex items-center justify-center overflow-hidden bg-muted">
+                {imagePreview ? (
+                  <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                ) : (
+                  <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                )}
+              </div>
+              <div className="flex-grow">
+                <Input 
+                  id="imageUpload" 
+                  type="file" 
+                  accept="image/*" 
+                  onChange={handleImageUpload} 
+                  className="file:text-primary file:bg-accent file:border-border"
+                  disabled={!!newProductId}
+                />
+                <p className="text-xs text-muted-foreground mt-1">Upload com preview antes de salvar.</p>
+              </div>
+            </div>
+          </div>
+          
+          <Separator className="my-6" />
+          
+          {/* Botão de Adicionar Produto (Visível apenas se não tiver ID) */}
+          {!newProductId && (
+            <Button type="submit" disabled={isSubmitting} className="rounded-2xl w-full">
+              {isSubmitting ? "Adicionando..." : "1. Adicionar Produto (Próximo: Credenciais)"}
+            </Button>
+          )}
+          
+          {/* Gerenciamento de Credenciais (Visível após a criação do produto) */}
+          {newProductId && (
+            <DeliverableManagement 
+              productId={newProductId} 
+              productType={formData.type} 
+              isSubmitting={isSubmitting} 
+            />
+          )}
 
           <DialogFooter className="pt-6">
-            <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl">Cancelar</Button>
-            <Button type="submit" disabled={isSubmitting} className="rounded-2xl">
-              {isSubmitting ? "Adicionando..." : "Adicionar Produto"}
+            <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl">
+                {newProductId ? "Fechar e Atualizar Lista" : "Cancelar"}
             </Button>
           </DialogFooter>
         </form>
