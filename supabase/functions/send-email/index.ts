@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Resend } from 'https://esm.sh/resend@3.5.0';
 import { render } from 'https://esm.sh/@react-email/render@0.0.15';
-// Usando default imports
+// Usando importações relativas explícitas para Deno
 import OrderConfirmationEmail from './OrderConfirmationEmail.tsx';
 import TicketResponseEmail from './TicketResponseEmail.tsx';
 
