@@ -13,8 +13,8 @@ interface AdminSidebarProps {
 
 const navItems = [
   { name: 'Visão Geral', path: '/admin/dashboard', icon: LayoutDashboard },
-  { name: 'Notificações', path: '/admin/notifications', icon: Bell }, // NOVO
-  { name: 'Caixa de Entrada', path: '/admin/inbox', icon: Mailbox },
+  { name: 'Notificações', path: '/admin/notifications', icon: Bell }, 
+  { name: 'E-mails Recebidos', path: '/admin/inbox', icon: Mailbox }, // NOME ATUALIZADO
   { name: 'Pedidos e Vendas', path: '/admin/orders', icon: ShoppingBag },
   { name: 'Produtos', path: '/admin/products', icon: Package },
   { name: 'Entregáveis', path: '/admin/deliverables', icon: Key }, 

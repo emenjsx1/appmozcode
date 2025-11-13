@@ -14,6 +14,16 @@ export type AdminNotification = {
   created_at: string;
 };
 
+export type InboundEmail = {
+    id: string;
+    resend_email_id: string;
+    sender_email: string;
+    subject: string;
+    body_text: string;
+    is_processed: boolean;
+    received_at: string;
+};
+
 // --- Fetching Functions ---
 
 const fetchCategories = async (): Promise<Category[]> => {
@@ -239,6 +249,22 @@ const fetchAdminNotifications = async (): Promise<AdminNotification[]> => {
     return data as AdminNotification[];
 };
 
+// NOVO: Fetch Inbound Emails
+const fetchInboundEmails = async (isAdmin: boolean): Promise<InboundEmail[]> => {
+    if (!isAdmin) return [];
+    
+    const { data, error } = await supabase
+        .from('inbound_emails')
+        .select('*')
+        .order('received_at', { ascending: false });
+
+    if (error) {
+        console.error("Supabase Error (Inbound Emails):", error.message);
+        throw new Error(error.message);
+    }
+    return data as InboundEmail[];
+};
+
 
 export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
@@ -346,5 +372,14 @@ export const useAdminNotifications = (isAdmin: boolean) => {
         queryFn: fetchAdminNotifications,
         enabled: isAdmin,
         staleTime: 1000 * 30, // Atualiza a cada 30 segundos
+    });
+};
+
+export const useInboundEmails = (isAdmin: boolean) => {
+    return useQuery({
+        queryKey: ['inbound_emails'],
+        queryFn: () => fetchInboundEmails(isAdmin),
+        enabled: isAdmin,
+        staleTime: 1000 * 30,
     });
 };

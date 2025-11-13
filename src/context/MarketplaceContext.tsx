@@ -3,7 +3,7 @@ import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticke
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 
@@ -19,7 +19,8 @@ interface MarketplaceContextType {
   tickets: Ticket[]; 
   deliverables: Deliverable[]; 
   users: UserProfile[]; 
-  adminNotifications: AdminNotification[]; // Adicionado
+  adminNotifications: AdminNotification[];
+  inboundEmails: InboundEmail[]; // Adicionado
   cart: CartItem[];
   currentUser: UserProfile | null;
   session: Session | null;
@@ -83,7 +84,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); 
   const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); 
   const { data: deliverables = [], isLoading: loadingDeliverables, refetch: refetchDeliverables } = useAllDeliverables(isAdmin); 
-  const { data: adminNotifications = [], isLoading: loadingAdminNotifications, refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin); // NOVO HOOK
+  const { data: adminNotifications = [], isLoading: loadingAdminNotifications, refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin); 
+  const { data: inboundEmails = [], isLoading: loadingInboundEmails, refetch: refetchInboundEmails } = useInboundEmails(isAdmin); // NOVO HOOK
 
   // --- Auth State Management ---
   useEffect(() => {
@@ -164,7 +166,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (isAdmin) {
         refetchUsers();
         refetchAllProducts();
-        refetchAdminNotifications(); // Adicionado
+        refetchAdminNotifications();
+        refetchInboundEmails(); // Adicionado
     }
   };
 
@@ -395,7 +398,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         tickets, 
         deliverables, 
         users,
-        adminNotifications, // Exportado
+        adminNotifications,
+        inboundEmails, // Exportado
         cart,
         currentUser,
         session,
