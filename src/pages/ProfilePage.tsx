@@ -173,24 +173,16 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
   
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
+  // Ação: Sempre abre o modal, que agora lida com links internos e externos.
   const handleAccess = (e: React.MouseEvent) => {
-    // Não precisamos de preventDefault aqui se o botão não estiver dentro de um Link
-    // Mas vamos mantê-lo para segurança, caso o pai seja um Link.
-    // e.preventDefault(); 
-    
+    // Não é necessário e.preventDefault() aqui, pois o botão não está dentro de um Link.
     if (!downloadLink) {
       toast.error("Link de acesso/download não disponível. Contate o suporte.");
       return;
     }
     
-    if (isInternalDeliverable) {
-        // Abre o modal de entrega
-        onOpenDeliverable(orderId);
-    } else {
-        // Se for URL tradicional (download de arquivo)
-        window.open(downloadLink, '_blank');
-        toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
-    }
+    // Sempre abre o modal, passando o ID do pedido.
+    onOpenDeliverable(orderId);
   };
 
   const getIcon = () => {

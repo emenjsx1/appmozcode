@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowRight } from 'lucide-react';
+import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowRight, Download as DownloadIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Deliverable, Order } from '@/types/data';
@@ -71,6 +71,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
   const { currentUser, orders } = useMarketplace();
   const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
   const [productName, setProductName] = useState('Produto Digital');
+  const [downloadLink, setDownloadLink] = useState<string | null>(null); // Armazena o link do pedido
   const [isLoading, setIsLoading] = useState(true);
   
   const fetchDeliverableData = useCallback(async () => {
@@ -80,6 +81,8 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     }
 
     setIsLoading(true);
+    setDeliverable(null);
+    setDownloadLink(null);
     
     // 1. Encontrar o pedido e o ID do produto
     const order = orders.find(o => o.id === orderId);
@@ -92,22 +95,24 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     }
     
     setProductName(order.order_items![0].product_name);
+    setDownloadLink(order.download_link); // Salva o link do pedido
 
-    // 2. Buscar o Deliverable associado ao produto
-    const { data, error } = await supabase
-      .from('deliverables')
-      .select('*, products(title)') // Inclui o título do produto para fallback
-      .eq('product_id', productId)
-      .single();
-
-    if (error && error.code !== 'PGRST116') {
-      toast.error("Erro ao carregar detalhes de entrega: " + error.message);
-    }
+    // 2. Tentar buscar o Deliverable associado ao produto (apenas se for um produto de credencial)
+    const isInternalDeliverable = order.download_link?.startsWith('/deliverable/');
     
-    if (data) {
-      setDeliverable(data as Deliverable);
-    } else {
-      setDeliverable(null);
+    if (isInternalDeliverable) {
+        const { data, error } = await supabase
+            .from('deliverables')
+            .select('*, products(title)') 
+            .eq('product_id', productId)
+            .single();
+
+        if (data) {
+            setDeliverable(data as Deliverable);
+        } else if (error && error.code !== 'PGRST116') {
+            console.error("Erro ao carregar credenciais:", error);
+            toast.error("Erro ao carregar detalhes de entrega: " + error.message);
+        }
     }
     
     setIsLoading(false);
@@ -120,6 +125,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
         // Limpa o estado ao fechar
         setDeliverable(null);
         setProductName('Produto Digital');
+        setDownloadLink(null);
     }
   }, [isOpen, fetchDeliverableData]);
 
@@ -144,96 +150,142 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
             <DialogContent className="sm:max-w-[600px]">
                 <div className="flex justify-center items-center min-h-[30vh]">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" /> 
-                    <p className="ml-3">Carregando credenciais...</p>
+                    <p className="ml-3">Carregando detalhes do produto...</p>
                 </div>
             </DialogContent>
         </Dialog>
     );
   }
   
-  if (!deliverable) {
+  // --- Renderização para PRODUTO DE CREDENCIAL (Deliverable encontrado) ---
+  if (deliverable) {
+    // Lógica de cálculo de datas
+    const purchaseDate = new Date(deliverable.created_at); 
+    const expiryDate = deliverable.expiry_date ? new Date(deliverable.expiry_date) : new Date(purchaseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+    
+    const formattedExpiryDate = format(expiryDate, 'dd MMMM yyyy', { locale: ptBR });
+    const rulesText = deliverable.rules_text || DEFAULT_RULES;
+
     return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="sm:max-w-[600px]">
-                <CardHeader><CardTitle className="text-destructive">Acesso Indisponível</CardTitle></CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">O administrador ainda não configurou as credenciais de acesso para este produto.</p>
-                    <p className="mt-4">Por favor, entre em contato com o suporte:</p>
-                    <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
-                        <Button variant="secondary" className="mt-2">
-                            <Phone className="h-4 w-4 mr-2" /> Contactar Suporte
-                        </Button>
-                    </a>
-                </CardContent>
-            </DialogContent>
-        </Dialog>
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent className="sm:max-w-[800px] max-h-[90vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-2xl flex items-center">
+              <Key className="h-6 w-6 mr-3 text-primary" /> Acesso ao Produto: {productName}
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-6 py-4 overflow-y-auto">
+              {/* Credenciais */}
+              <Card>
+                  <CardHeader><CardTitle className="text-xl">Credenciais de Acesso</CardTitle></CardHeader>
+                  <CardContent className="space-y-4">
+                      <div className="grid md:grid-cols-2 gap-4">
+                          <DetailItem icon={Key} label="Plataforma" value={deliverable.platform} onCopy={() => handleCopy(deliverable.platform, 'Plataforma')} />
+                          <DetailItem icon={Mail} label="E-mail" value={deliverable.email} onCopy={() => handleCopy(deliverable.email, 'E-mail')} isMonospace={true} />
+                          <DetailItem icon={Key} label="Senha" value={deliverable.password} onCopy={() => handleCopy(deliverable.password, 'Senha')} isMonospace={true} />
+                          <DetailItem icon={Calendar} label="Renovação" value={formattedExpiryDate} isDate={true} />
+                      </div>
+                      <Separator />
+                      <div className="grid md:grid-cols-2 gap-4">
+                          <DetailItem icon={User} label="Entregador" value={deliverable.delivery_agent || 'MOZCODES'} />
+                          <div className="space-y-2">
+                              <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Suporte (WhatsApp)</p>
+                              <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
+                                  <Button variant="secondary" className="w-full justify-start">
+                                      <Phone className="h-4 w-4 mr-2" /> {WHATSAPP_NUMBER}
+                                  </Button>
+                              </a>
+                          </div>
+                      </div>
+                  </CardContent>
+              </Card>
+              
+              {/* Regras e Penalidades */}
+              <Card>
+                  <CardHeader>
+                      <CardTitle className="text-xl flex items-center text-destructive">
+                          <AlertTriangle className="h-5 w-5 mr-2" /> Regras e Penalidades
+                      </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                      <div className="text-sm space-y-3 whitespace-pre-wrap font-medium">
+                          {rulesText}
+                      </div>
+                  </CardContent>
+              </Card>
+          </div>
+          
+          <DialogFooter className="flex-shrink-0">
+              <Button type="button" variant="outline" onClick={onClose}>
+                  <ArrowRight className="h-4 w-4 mr-2" /> Fechar
+              </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     );
   }
   
-  // Lógica de cálculo de datas
-  const purchaseDate = new Date(deliverable.created_at); 
-  const expiryDate = deliverable.expiry_date ? new Date(deliverable.expiry_date) : new Date(purchaseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+  // --- Renderização para PRODUTO DE DOWNLOAD DIRETO (Deliverable NÃO encontrado) ---
   
-  const formattedExpiryDate = format(expiryDate, 'dd MMMM yyyy', { locale: ptBR });
-  const rulesText = deliverable.rules_text || DEFAULT_RULES;
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[800px] max-h-[90vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="text-2xl flex items-center">
-            <Key className="h-6 w-6 mr-3 text-primary" /> Acesso ao Produto: {productName}
-          </DialogTitle>
-        </DialogHeader>
-        
-        <div className="space-y-6 py-4 overflow-y-auto">
-            {/* Credenciais */}
-            <Card>
-                <CardHeader><CardTitle className="text-xl">Credenciais de Acesso</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="grid md:grid-cols-2 gap-4">
-                        <DetailItem icon={Key} label="Plataforma" value={deliverable.platform} onCopy={() => handleCopy(deliverable.platform, 'Plataforma')} />
-                        <DetailItem icon={Mail} label="E-mail" value={deliverable.email} onCopy={() => handleCopy(deliverable.email, 'E-mail')} isMonospace={true} />
-                        <DetailItem icon={Key} label="Senha" value={deliverable.password} onCopy={() => handleCopy(deliverable.password, 'Senha')} isMonospace={true} />
-                        <DetailItem icon={Calendar} label="Renovação" value={formattedExpiryDate} isDate={true} />
+  if (downloadLink && !downloadLink.startsWith('/deliverable/')) {
+      return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="sm:max-w-[600px]">
+                <DialogHeader>
+                    <DialogTitle className="text-2xl flex items-center">
+                        <DownloadIcon className="h-6 w-6 mr-3 text-primary" /> Download Direto: {productName}
+                    </DialogTitle>
+                </DialogHeader>
+                <CardContent className="space-y-6 py-4">
+                    <div className="p-4 bg-green-100/50 border border-green-300 rounded-lg text-green-800 dark:bg-green-900/50 dark:text-green-300">
+                        <p className="font-bold flex items-center"><CheckCircle className="h-5 w-5 mr-2" /> Seu produto está pronto!</p>
+                        <p className="text-sm mt-2">Este é um produto de download direto. Clique no botão abaixo para iniciar o download em uma nova aba.</p>
                     </div>
+                    
+                    <a href={downloadLink} target="_blank" rel="noopener noreferrer" onClick={onClose}>
+                        <Button size="lg" className="w-full">
+                            <DownloadIcon className="h-5 w-5 mr-2" /> Iniciar Download
+                        </Button>
+                    </a>
+                    
                     <Separator />
-                    <div className="grid md:grid-cols-2 gap-4">
-                        <DetailItem icon={User} label="Entregador" value={deliverable.delivery_agent || 'MOZCODES'} />
-                        <div className="space-y-2">
-                            <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Suporte (WhatsApp)</p>
-                            <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
-                                <Button variant="secondary" className="w-full justify-start">
-                                    <Phone className="h-4 w-4 mr-2" /> {WHATSAPP_NUMBER}
-                                </Button>
-                            </a>
-                        </div>
+                    
+                    <div className="space-y-2">
+                        <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Precisa de Ajuda?</p>
+                        <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
+                            <Button variant="secondary" className="w-full justify-start">
+                                <Phone className="h-4 w-4 mr-2" /> Contactar Suporte ({WHATSAPP_NUMBER})
+                            </Button>
+                        </a>
                     </div>
                 </CardContent>
-            </Card>
-            
-            {/* Regras e Penalidades */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-xl flex items-center text-destructive">
-                        <AlertTriangle className="h-5 w-5 mr-2" /> Regras e Penalidades
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="text-sm space-y-3 whitespace-pre-wrap font-medium">
-                        {rulesText}
-                    </div>
-                </CardContent>
-            </Card>
-        </div>
-        
-        <DialogFooter className="flex-shrink-0">
-            <Button type="button" variant="outline" onClick={onClose}>
-                <ArrowRight className="h-4 w-4 mr-2" /> Fechar
-            </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+                <DialogFooter className="flex-shrink-0">
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        Fechar
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+      );
+  }
+  
+  // --- Renderização de Erro/Indisponibilidade ---
+  return (
+      <Dialog open={isOpen} onOpenChange={onClose}>
+          <DialogContent className="sm:max-w-[600px]">
+              <CardHeader><CardTitle className="text-destructive">Acesso Indisponível</CardTitle></CardHeader>
+              <CardContent>
+                  <p className="text-muted-foreground">O link de acesso não foi configurado ou o produto requer revisão manual.</p>
+                  <p className="mt-4">Por favor, entre em contato com o suporte:</p>
+                  <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
+                      <Button variant="secondary" className="mt-2">
+                          <Phone className="h-4 w-4 mr-2" /> Contactar Suporte
+                      </Button>
+                  </a>
+              </CardContent>
+          </DialogContent>
+      </Dialog>
   );
 };
 
