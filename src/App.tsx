@@ -4,7 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
-import { HelmetProvider } from "react-helmet-async"; // Importado
+import { HelmetProvider } from "react-helmet-async";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { MarketplaceProvider } from "./context/MarketplaceContext";
@@ -70,7 +70,7 @@ const App = () => (
         <MarketplaceProvider>
           <SearchCommandProvider>
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-              <HelmetProvider> {/* Envolvendo o AppContent com HelmetProvider */}
+              <HelmetProvider>
                 <AppContent />
               </HelmetProvider>
             </BrowserRouter>
