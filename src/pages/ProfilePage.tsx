@@ -174,9 +174,7 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
   const handleAccess = (e: React.MouseEvent) => {
-    // Não precisamos de preventDefault aqui se o botão não estiver dentro de um Link
-    // Mas vamos mantê-lo para segurança, caso o pai seja um Link.
-    // e.preventDefault(); 
+    e.preventDefault();
     
     if (!downloadLink) {
       toast.error("Link de acesso/download não disponível. Contate o suporte.");
