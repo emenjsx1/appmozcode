@@ -103,7 +103,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     if (isInternalDeliverable) {
         const { data, error } = await supabase
             .from('deliverables')
-            .select('*, products(title)') 
+            .select('*, products(title)') // Inclui o título do produto para fallback
             .eq('product_id', productId)
             .single();
 
@@ -205,7 +205,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
               <Card>
                   <CardHeader>
                       <CardTitle className="text-xl flex items-center text-destructive">
-                          <AlertTriangle className="h-5 w-5 mr-2" /> Regras e Penalidades
+                          <AlertTriangle className="h-5 w-5 mr-2" /> Regras e Penalidades (Nota B)
                       </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -231,35 +231,55 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
   if (downloadLink && !downloadLink.startsWith('/deliverable/')) {
       return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="sm:max-w-[600px]">
+            <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col">
                 <DialogHeader>
                     <DialogTitle className="text-2xl flex items-center">
                         <DownloadIcon className="h-6 w-6 mr-3 text-primary" /> Download Direto: {productName}
                     </DialogTitle>
                 </DialogHeader>
-                <CardContent className="space-y-6 py-4">
-                    <div className="p-4 bg-green-100/50 border border-green-300 rounded-lg text-green-800 dark:bg-green-900/50 dark:text-green-300">
-                        <p className="font-bold flex items-center"><CheckCircle className="h-5 w-5 mr-2" /> Seu produto está pronto!</p>
-                        <p className="text-sm mt-2">Este é um produto de download direto. Clique no botão abaixo para iniciar o download em uma nova aba.</p>
-                    </div>
+                <div className="space-y-6 py-4 overflow-y-auto flex-grow">
+                    <Card>
+                        <CardHeader><CardTitle className="text-xl">Acesso ao Arquivo</CardTitle></CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="p-4 bg-green-100/50 border border-green-300 rounded-lg text-green-800 dark:bg-green-900/50 dark:text-green-300">
+                                <p className="font-bold flex items-center"><CheckCircle className="h-5 w-5 mr-2" /> Seu produto está pronto!</p>
+                                <p className="text-sm mt-2">Este é um produto de download direto. Clique no botão abaixo para iniciar o download em uma nova aba.</p>
+                            </div>
+                            
+                            <a href={downloadLink} target="_blank" rel="noopener noreferrer" onClick={onClose}>
+                                <Button size="lg" className="w-full">
+                                    <DownloadIcon className="h-5 w-5 mr-2" /> Iniciar Download
+                                </Button>
+                            </a>
+                            
+                            <Separator />
+                            
+                            <div className="space-y-2">
+                                <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Suporte (WhatsApp)</p>
+                                <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
+                                    <Button variant="secondary" className="w-full justify-start">
+                                        <Phone className="h-4 w-4 mr-2" /> {WHATSAPP_NUMBER}
+                                    </Button>
+                                </a>
+                            </div>
+                        </CardContent>
+                    </Card>
                     
-                    <a href={downloadLink} target="_blank" rel="noopener noreferrer" onClick={onClose}>
-                        <Button size="lg" className="w-full">
-                            <DownloadIcon className="h-5 w-5 mr-2" /> Iniciar Download
-                        </Button>
-                    </a>
-                    
-                    <Separator />
-                    
-                    <div className="space-y-2">
-                        <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Precisa de Ajuda?</p>
-                        <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
-                            <Button variant="secondary" className="w-full justify-start">
-                                <Phone className="h-4 w-4 mr-2" /> Contactar Suporte ({WHATSAPP_NUMBER})
-                            </Button>
-                        </a>
-                    </div>
-                </CardContent>
+                    {/* Regras e Penalidades (Nota B) */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-xl flex items-center text-destructive">
+                                <AlertTriangle className="h-5 w-5 mr-2" /> Regras e Notas Importantes (Nota B)
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-sm space-y-3 whitespace-pre-wrap font-medium">
+                                {DEFAULT_RULES}
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+                
                 <DialogFooter className="flex-shrink-0">
                     <Button type="button" variant="outline" onClick={onClose}>
                         Fechar
