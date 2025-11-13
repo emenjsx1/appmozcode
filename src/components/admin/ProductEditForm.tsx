@@ -37,7 +37,6 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
     status: product.status,
     category_id: product.category_id || categories[0]?.id || '',
     type: product.type || PRODUCT_TYPES[0],
-    // file_url removido
     thumbnail_url: product.thumbnail_url || '',
     is_featured: product.is_featured,
   });
@@ -55,7 +54,6 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       status: product.status,
       category_id: product.category_id || categories[0]?.id || '',
       type: product.type || PRODUCT_TYPES[0],
-      // file_url removido
       thumbnail_url: product.thumbnail_url || '',
       is_featured: product.is_featured,
     });
@@ -110,7 +108,6 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       status: formData.status,
       category_id: formData.category_id,
       type: formData.type,
-      // file_url removido do payload
       thumbnail_url: imagePreview,
       is_featured: formData.is_featured,
     };
@@ -135,11 +132,11 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] bg-card text-foreground border-border">
+      <DialogContent className="sm:max-w-[600px] bg-card text-foreground border-border max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="text-foreground">Editar Produto: {product.title}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+        <form onSubmit={handleSubmit} className="space-y-4 py-4 overflow-y-auto flex-grow">
           
           {/* Imagem e Preview */}
           <div className="space-y-2">
@@ -261,7 +258,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
             isSubmitting={isSubmitting} 
           />
 
-          <DialogFooter className="pt-6">
+          <DialogFooter className="pt-6 flex-shrink-0">
             <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl">Cancelar</Button>
             <Button type="submit" disabled={isSubmitting} className="rounded-2xl">
               {isSubmitting ? "Salvando..." : "Salvar Alterações"}

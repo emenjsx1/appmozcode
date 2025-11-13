@@ -34,7 +34,6 @@ const initialFormData = {
   status: 'Active' as Product['status'],
   category_id: '',
   type: PRODUCT_TYPES[0],
-  // file_url removido
   thumbnail_url: '',
   is_featured: false,
 };
@@ -125,7 +124,6 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       status: formData.status,
       category_id: formData.category_id,
       type: formData.type,
-      // file_url removido do payload
       thumbnail_url: imagePreview || '/placeholder.svg',
       is_featured: formData.is_featured,
       currency: 'MZN',
@@ -156,11 +154,11 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] bg-card text-foreground border-border">
+      <DialogContent className="sm:max-w-[600px] bg-card text-foreground border-border max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="text-foreground">Adicionar Novo Produto</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+        <form onSubmit={handleSubmit} className="space-y-4 py-4 overflow-y-auto flex-grow">
           
           {/* Seção de Detalhes do Produto (Sempre visível) */}
           <div className="space-y-2">
@@ -299,7 +297,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
             />
           )}
 
-          <DialogFooter className="pt-6">
+          <DialogFooter className="pt-6 flex-shrink-0">
             <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl">
                 {newProductId ? "Fechar e Atualizar Lista" : "Cancelar"}
             </Button>
