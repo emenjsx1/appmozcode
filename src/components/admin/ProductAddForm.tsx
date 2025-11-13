@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator'; // Importação adicionada
+import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
 import { Image as ImageIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -34,7 +34,7 @@ const initialFormData = {
   status: 'Active' as Product['status'],
   category_id: '',
   type: PRODUCT_TYPES[0],
-  file_url: '',
+  // file_url removido
   thumbnail_url: '',
   is_featured: false,
 };
@@ -125,7 +125,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       status: formData.status,
       category_id: formData.category_id,
       type: formData.type,
-      file_url: formData.file_url,
+      // file_url removido do payload
       thumbnail_url: imagePreview || '/placeholder.svg',
       is_featured: formData.is_featured,
       currency: 'MZN',
@@ -245,10 +245,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="file_url">Link de Entrega (URL/Storage)</Label>
-            <Input id="file_url" name="file_url" value={formData.file_url} onChange={handleChange} required className="bg-input" disabled={!!newProductId} />
-          </div>
+          {/* file_url removido */}
 
           <div className="flex items-center space-x-2 pt-2">
             <Checkbox

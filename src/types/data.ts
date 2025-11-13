@@ -25,7 +25,7 @@ export type Product = {
   currency: string;
   vendor: string | null;
   thumbnail_url: string | null;
-  file_url: string | null;
+  file_url: string | null; // Mantido como opcional, mas não usado nos formulários de credenciais
   type: string | null;
   stock: number; // NOVO: Quantidade em estoque
   status: "Active" | "Paused" | "Removed";
