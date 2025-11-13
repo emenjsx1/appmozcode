@@ -171,23 +171,22 @@ const ProfileOverview = () => {
 
 const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string }> = ({ itemName, downloadLink, orderId }) => {
   
-  const isInternalDeliverable = downloadLink?.startsWith('/deliverable/');
+  const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
-  const handleAccess = () => {
+  const handleAccess = (e: React.MouseEvent) => {
     if (!downloadLink) {
       toast.error("Link de acesso/download não disponível. Contate o suporte.");
+      e.preventDefault();
       return;
     }
     
-    if (isInternalDeliverable) {
-        // Se for a rota interna, navegamos
-        // O link deve ser /deliverable/:orderId
-        return; // A navegação é feita pelo Link to
+    if (!isInternalDeliverable) {
+        // Se for URL tradicional (download de arquivo)
+        window.open(downloadLink, '_blank');
+        toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
+        e.preventDefault(); // Previne a navegação do Link
     }
-    
-    // Se for URL tradicional (download de arquivo)
-    window.open(downloadLink, '_blank');
-    toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
+    // Se for rota interna, o Link to fará a navegação
   };
 
   const getIcon = () => {
@@ -200,8 +199,12 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
     return "Fazer Download";
   };
 
+  // Se for link interno, usamos o downloadLink como destino.
+  // Se for link externo, usamos '#' e o onClick faz o window.open.
+  const linkTo = isInternalDeliverable ? downloadLink : '#';
+
   return (
-    <Link to={isInternalDeliverable ? `/deliverable/${orderId}` : downloadLink || '#'} target={isInternalDeliverable ? '_self' : '_blank'}>
+    <Link to={linkTo} target={isInternalDeliverable ? '_self' : '_blank'}>
         <Button variant="secondary" size="sm" onClick={handleAccess} disabled={!downloadLink}>
           {getIcon()}
           {getLabel()}
@@ -253,7 +256,7 @@ const OrderHistory = () => {
                             {item.quantity}x {item.product_name}
                           </span>
                           {order.status === "Completed" ? (
-                            // Passamos o download_link do pedido e o orderId para o botão de acesso
+                            // Passamos o download_link do pedido (que deve ser a rota /deliverable/ID_DO_PEDIDO)
                             <AccessButton 
                                 itemName={item.product_name} 
                                 downloadLink={order.download_link} 
