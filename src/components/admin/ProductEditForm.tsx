@@ -100,7 +100,10 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
     
     // Se for um produto de credencial, definimos o download_link para a rota interna
     const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(formData.type);
-    const downloadLink = isCredentialProduct ? `/deliverable/${product.id}` : product.file_url; // Mantém o file_url original se não for credencial
+    
+    // Se for credencial, o download_link do PRODUTO deve ser a rota interna.
+    // Se não for credencial, usamos o file_url original.
+    const downloadLink = isCredentialProduct ? `/deliverable/${product.id}` : product.file_url; 
 
     const payload = {
       title: formData.title,

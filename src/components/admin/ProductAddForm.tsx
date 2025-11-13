@@ -117,7 +117,8 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
     // Determina o link de download inicial
     const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(formData.type);
     // Se for credencial, o link aponta para a rota interna, usando o ID do produto como placeholder para o orderId
-    const initialDownloadLink = isCredentialProduct ? `/deliverable/${formData.slug}` : null; 
+    // Usamos um placeholder temporário que será substituído pelo ID real após a inserção.
+    const initialDownloadLink = isCredentialProduct ? `/deliverable/temp-id` : null; 
 
     const payload = {
       title: formData.title,
@@ -132,7 +133,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       thumbnail_url: imagePreview || '/placeholder.svg',
       is_featured: formData.is_featured,
       currency: 'MZN',
-      download_link: initialDownloadLink, // Define o link inicial
+      download_link: initialDownloadLink, // Define o link inicial (placeholder)
     };
 
     try {
@@ -144,8 +145,21 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
 
       if (error) throw new Error(error.message);
       
+      const productId = data.id;
+      
+      // Atualiza o produto com o ID real na rota interna
+      if (isCredentialProduct) {
+          const finalDownloadLink = `/deliverable/${productId}`;
+          const { error: updateError } = await supabase
+              .from('products')
+              .update({ download_link: finalDownloadLink })
+              .eq('id', productId);
+              
+          if (updateError) throw new Error(updateError.message);
+      }
+      
       // Se o produto foi criado, armazena o ID para o DeliverableManagement
-      setNewProductId(data.id);
+      setNewProductId(productId);
 
       toast.success(`Produto "${formData.title}" adicionado com sucesso! Agora adicione as credenciais.`);
       queryClient.invalidateQueries({ queryKey: ['products'] });
