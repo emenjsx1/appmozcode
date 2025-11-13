@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowRight, Download as DownloadIcon } from 'lucide-react';
+import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Deliverable, Order } from '@/types/data';
@@ -69,7 +69,7 @@ const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCop
 );
 
 
-const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ orderId, isOpen, onClose }) => {
+const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = React.memo(({ orderId, isOpen, onClose }) => {
   const { currentUser, orders } = useMarketplace();
   const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
   const [productName, setProductName] = useState('Produto Digital');
@@ -271,6 +271,6 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
         </DialogFooter>
       </Dialog>
     );
-};
+});
 
 export default DeliverableDisplayModal;
