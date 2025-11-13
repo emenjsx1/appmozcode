@@ -147,7 +147,7 @@ const DeliverableEditModal: React.FC<DeliverableEditModalProps> = ({ deliverable
           
           <Separator />
           
-          <div className="flex justify-between items-center pt-2">
+          <DialogFooter className="pt-2 flex justify-between items-center">
             <Button 
                 type="button" 
                 variant="outline" 
