@@ -5,12 +5,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Key, Calendar, Send, RefreshCw } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { sendEmailNotification } from '@/utils/email';
-import { Separator } from '@/components/ui/separator'; // Adicionado Separator
 
 interface DeliverableEditModalProps {
   deliverable: Deliverable;
