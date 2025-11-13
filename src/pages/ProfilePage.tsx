@@ -169,7 +169,7 @@ const ProfileOverview = () => {
   );
 };
 
-const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string, navigate: ReturnType<typeof useNavigate> }> = ({ itemName, downloadLink, orderId, navigate }) => {
+const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string }> = ({ itemName, downloadLink, orderId }) => {
   
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
@@ -181,13 +181,12 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
       return;
     }
     
+    // Lógica anterior: sempre abre em nova aba
+    window.open(downloadLink, '_blank');
+    
     if (isInternalDeliverable) {
-        // Navegação interna usando React Router
-        navigate(downloadLink);
-        toast.info(`Abrindo página de acesso para "${itemName}".`);
+        toast.info(`Abrindo página de acesso para "${itemName}" em nova guia.`);
     } else {
-        // Link externo (download direto) - usa window.open
-        window.open(downloadLink, '_blank');
         toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
     }
   };
@@ -213,7 +212,7 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
 
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
-  const navigate = useNavigate(); // Usando useNavigate aqui
+  // Removendo useNavigate daqui
   
   // Orders já vêm filtrados pelo hook useOrders se não for admin
   const userOrders = orders.filter(o => o.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -258,7 +257,7 @@ const OrderHistory = () => {
                                 itemName={item.product_name} 
                                 downloadLink={order.download_link} 
                                 orderId={order.id}
-                                navigate={navigate} // Passando navigate
+                                // Removendo navigate
                             />
                           ) : (
                             <Button variant="outline" size="sm" disabled>Pendente</Button>
