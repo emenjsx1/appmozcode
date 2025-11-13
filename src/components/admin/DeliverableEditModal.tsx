@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Key, Calendar, Send, RefreshCw } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { sendEmailNotification } from '@/utils/email';
+import { Separator } from '@/components/ui/separator'; // Adicionado Separator
 
 interface DeliverableEditModalProps {
   deliverable: Deliverable;
