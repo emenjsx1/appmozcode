@@ -71,7 +71,8 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
   const { currentUser, orders } = useMarketplace();
   const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
   const [productName, setProductName] = useState('Produto Digital');
-  const [downloadLink, setDownloadLink] = useState<string | null>(null); // Armazena o link do pedido
+  const [downloadLink, setDownloadLink] = useState<string | null>(null); 
+  const [isInternalDeliverableRoute, setIsInternalDeliverableRoute] = useState(false); // Se o link do pedido aponta para a rota interna
   const [isLoading, setIsLoading] = useState(true);
   
   const fetchDeliverableData = useCallback(async () => {
@@ -95,15 +96,16 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     }
     
     setProductName(order.order_items![0].product_name);
-    setDownloadLink(order.download_link); // Salva o link do pedido
+    setDownloadLink(order.download_link); 
 
-    // 2. Tentar buscar o Deliverable associado ao produto (apenas se for um produto de credencial)
-    const isInternalDeliverable = order.download_link?.startsWith('/deliverable/');
+    const isInternal = order.download_link?.startsWith('/deliverable/');
+    setIsInternalDeliverableRoute(isInternal);
     
-    if (isInternalDeliverable) {
+    // 2. Se for rota interna, buscamos o Deliverable
+    if (isInternal) {
         const { data, error } = await supabase
             .from('deliverables')
-            .select('*, products(title)') // Inclui o título do produto para fallback
+            .select('*, products(title)') 
             .eq('product_id', productId)
             .single();
 
@@ -122,10 +124,10 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     if (isOpen) {
         fetchDeliverableData();
     } else {
-        // Limpa o estado ao fechar
         setDeliverable(null);
         setProductName('Produto Digital');
         setDownloadLink(null);
+        setIsInternalDeliverableRoute(false);
     }
   }, [isOpen, fetchDeliverableData]);
 
@@ -136,7 +138,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
   
   if (!isOpen) return null;
 
-  // Suporte WhatsApp (Hardcoded no paymentApi.ts)
+  // Suporte WhatsApp
   const WHATSAPP_NUMBER = "258824342006"; 
   const SUPPORT_LINK = getWhatsAppLink({ 
       full_name: currentUser?.full_name || 'Cliente', 
@@ -159,7 +161,6 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
   
   // --- Renderização para PRODUTO DE CREDENCIAL (Deliverable encontrado) ---
   if (deliverable) {
-    // Lógica de cálculo de datas
     const purchaseDate = new Date(deliverable.created_at); 
     const expiryDate = deliverable.expiry_date ? new Date(deliverable.expiry_date) : new Date(purchaseDate.getTime() + 30 * 24 * 60 * 60 * 1000);
     
@@ -226,12 +227,16 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
     );
   }
   
-  // --- Renderização para PRODUTO DE DOWNLOAD DIRETO (Deliverable NÃO encontrado) ---
+  // --- Renderização para DOWNLOAD DIRETO OU CREDENCIAL SEM CONFIGURAÇÃO ---
   
-  if (downloadLink && !downloadLink.startsWith('/deliverable/')) {
+  // Se for rota interna, mas o deliverable não foi encontrado, é um erro de configuração.
+  const isMissingDeliverable = isInternalDeliverableRoute && !deliverable;
+  
+  if (downloadLink && !isMissingDeliverable) {
+      // Caso de Download Direto (URL externa)
       return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col">
+            <DialogContent className="sm:max-w-[600px]">
                 <DialogHeader>
                     <DialogTitle className="text-2xl flex items-center">
                         <DownloadIcon className="h-6 w-6 mr-3 text-primary" /> Download Direto: {productName}
@@ -265,7 +270,7 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
                         </CardContent>
                     </Card>
                     
-                    {/* Regras e Penalidades (Nota B) */}
+                    {/* Regras e Penalidades (Nota B) - Sempre exibido */}
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-xl flex items-center text-destructive">
@@ -290,13 +295,18 @@ const DeliverableDisplayModal: React.FC<DeliverableDisplayModalProps> = ({ order
       );
   }
   
-  // --- Renderização de Erro/Indisponibilidade ---
+  // --- Renderização de Erro/Indisponibilidade (Link nulo ou Deliverable faltando) ---
   return (
       <Dialog open={isOpen} onOpenChange={onClose}>
           <DialogContent className="sm:max-w-[600px]">
               <CardHeader><CardTitle className="text-destructive">Acesso Indisponível</CardTitle></CardHeader>
               <CardContent>
-                  <p className="text-muted-foreground">O link de acesso não foi configurado ou o produto requer revisão manual.</p>
+                  <p className="text-muted-foreground">
+                      {isMissingDeliverable 
+                          ? "Este produto requer credenciais, mas o administrador ainda não as configurou. Por favor, aguarde ou entre em contato."
+                          : "O link de acesso não foi configurado ou o produto requer revisão manual."
+                      }
+                  </p>
                   <p className="mt-4">Por favor, entre em contato com o suporte:</p>
                   <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
                       <Button variant="secondary" className="mt-2">
