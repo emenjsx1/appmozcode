@@ -169,7 +169,7 @@ const ProfileOverview = () => {
   );
 };
 
-const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string }> = ({ itemName, downloadLink, orderId }) => {
+const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string, navigate: ReturnType<typeof useNavigate> }> = ({ itemName, downloadLink, orderId, navigate }) => {
   
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
@@ -181,12 +181,14 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
       return;
     }
     
-    // Lógica anterior: sempre abre em nova aba
-    window.open(downloadLink, '_blank');
-    
     if (isInternalDeliverable) {
-        toast.info(`Abrindo página de acesso para "${itemName}" em nova guia.`);
+        // Navegação interna usando React Router
+        navigate(downloadLink);
+        toast.info(`Abrindo página de acesso para "${itemName}".`);
     } else {
+        // Link externo (Download) - Usamos <a> com target="_blank"
+        // O clique no botão será substituído pelo clique no link <a>
+        // Isso é tratado no JSX abaixo.
         toast.success(`Download/Acesso para "${itemName}" iniciado em nova guia.`);
     }
   };
@@ -201,6 +203,19 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
     return "Fazer Download";
   };
 
+  // Se for link externo, renderizamos um <a> dentro do Button para manter o estilo
+  if (!isInternalDeliverable && downloadLink) {
+    return (
+        <a href={downloadLink} target="_blank" rel="noopener noreferrer" className="w-full">
+            <Button variant="secondary" size="sm" className="w-full">
+                {getIcon()}
+                {getLabel()}
+            </Button>
+        </a>
+    );
+  }
+
+  // Se for link interno, usamos o Button com navigate
   return (
     <Button variant="secondary" size="sm" onClick={handleAccess} disabled={!downloadLink}>
       {getIcon()}
@@ -212,7 +227,7 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
 
 const OrderHistory = () => {
   const { orders, currentUser } = useMarketplace();
-  // Removendo useNavigate daqui
+  const navigate = useNavigate(); // Usando useNavigate aqui
   
   // Orders já vêm filtrados pelo hook useOrders se não for admin
   const userOrders = orders.filter(o => o.user_id === currentUser?.auth_uid).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -257,7 +272,7 @@ const OrderHistory = () => {
                                 itemName={item.product_name} 
                                 downloadLink={order.download_link} 
                                 orderId={order.id}
-                                // Removendo navigate
+                                navigate={navigate} // Passando navigate
                             />
                           ) : (
                             <Button variant="outline" size="sm" disabled>Pendente</Button>
