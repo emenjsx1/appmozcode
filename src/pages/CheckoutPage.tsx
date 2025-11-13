@@ -7,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatMetical } from '@/lib/formatters';
-import { Phone, Mail, ArrowRight, Loader2 } from 'lucide-react';
+import { Phone, Mail, ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
@@ -43,6 +43,25 @@ const CheckoutPage = () => {
     [cart]
   );
   
+  // Verifica se há problemas de estoque ou indisponibilidade
+  const cartIssues = useMemo(() => {
+    return cart.map(item => {
+      const productDetails = products.find(p => p.id === item.id);
+      const maxStock = productDetails?.stock || 0;
+      const isUnavailable = productDetails?.status !== 'Active';
+      
+      if (isUnavailable) {
+        return { id: item.id, message: `Produto indisponível (${productDetails?.status}).` };
+      }
+      if (item.quantity > maxStock) {
+        return { id: item.id, message: `Quantidade excede o estoque. Máximo: ${maxStock}.` };
+      }
+      return null;
+    }).filter(issue => issue !== null);
+  }, [cart, products]);
+  
+  const hasCriticalIssues = cartIssues.length > 0;
+
   // --- Efeitos e Validações Iniciais ---
   useEffect(() => {
     if (!currentUser) {
@@ -53,7 +72,12 @@ const CheckoutPage = () => {
       toast.error("Seu carrinho está vazio.");
       navigate('/cart');
     }
-  }, [currentUser, cart, navigate]);
+    // Redireciona se houver problemas críticos de estoque
+    if (hasCriticalIssues) {
+        toast.error("Corrija os problemas de estoque/disponibilidade no carrinho.");
+        navigate('/cart');
+    }
+  }, [currentUser, cart, navigate, hasCriticalIssues]);
   
   // Timer para o popup de processamento
   useEffect(() => {
@@ -97,7 +121,7 @@ const CheckoutPage = () => {
         e.preventDefault();
     }
     
-    if (!currentUser || cart.length === 0) return;
+    if (!currentUser || cart.length === 0 || hasCriticalIssues) return;
     
     const phone = contactInfo.phone.replace(/\s/g, '');
     
@@ -136,7 +160,7 @@ const CheckoutPage = () => {
         // 3b. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
 
-        // 3c. Cria a ordem no DB com status 'Completed' e link de download
+        // 3c. Cria a ordem no DB com status 'Completed' e link de download (e reduz estoque)
         await checkout(selectedPaymentMethod, orderId, 'Completed' as Order['status'], downloadLink || undefined); 
         
         // 3d. Envia notificações e rastreamento
@@ -183,9 +207,9 @@ const CheckoutPage = () => {
     } finally {
         setIsProcessing(false);
     }
-  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, getDownloadLink, products]);
+  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, getDownloadLink, products, hasCriticalIssues]);
 
-  if (!currentUser || cart.length === 0) {
+  if (!currentUser || cart.length === 0 || hasCriticalIssues) {
     return null; 
   }
   

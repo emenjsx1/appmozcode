@@ -1,23 +1,48 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Trash2, Minus, Plus, ShoppingCart } from 'lucide-react';
+import { Trash2, Minus, Plus, ShoppingCart, AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 
 const CartPage = () => {
-  const { cart, removeFromCart, updateCartQuantity, currentUser } = useMarketplace();
+  const { cart, removeFromCart, updateCartQuantity, currentUser, products } = useMarketplace();
   const navigate = useNavigate();
 
   const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
   const shipping = 0.00; // Produtos digitais, frete zero
   const total = subtotal + shipping;
+  
+  // Verifica se há problemas de estoque ou indisponibilidade
+  const cartIssues = useMemo(() => {
+    return cart.map(item => {
+      const productDetails = products.find(p => p.id === item.id);
+      const maxStock = productDetails?.stock || 0;
+      const isUnavailable = productDetails?.status !== 'Active';
+      
+      if (isUnavailable) {
+        return { id: item.id, message: `Produto indisponível (${productDetails?.status}).` };
+      }
+      if (item.quantity > maxStock) {
+        return { id: item.id, message: `Quantidade excede o estoque. Máximo: ${maxStock}.` };
+      }
+      return null;
+    }).filter(issue => issue !== null);
+  }, [cart, products]);
+  
+  const hasCriticalIssues = cartIssues.length > 0;
 
   const handleProceedToCheckout = () => {
+    if (hasCriticalIssues) {
+      toast.error("Corrija os problemas de estoque/disponibilidade no carrinho antes de prosseguir.");
+      return;
+    }
+    
     if (!currentUser) {
       toast.error("Por favor, faça login para finalizar a compra.");
       navigate('/login');
@@ -43,66 +68,97 @@ const CartPage = () => {
     <div className="space-y-8">
       <h1 className="text-4xl font-bold">Seu Carrinho</h1>
       
+      {hasCriticalIssues && (
+        <div className="p-4 bg-destructive/10 border border-destructive text-destructive rounded-lg flex items-start space-x-3">
+          <AlertTriangle className="h-5 w-5 mt-1 flex-shrink-0" />
+          <div>
+            <p className="font-bold">Atenção: Problemas no Carrinho</p>
+            <ul className="list-disc list-inside text-sm mt-1">
+              {cartIssues.map((issue, index) => (
+                <li key={index}>{issue?.message}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+      
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Lista de Itens */}
         <div className="lg:col-span-2 space-y-4">
-          {cart.map((item) => (
-            <Card key={item.id + (item.selectedPlan || "")} className="flex flex-col sm:flex-row p-4 items-center justify-between">
-              <div className="flex items-center w-full sm:w-auto">
-                <img
-                  src={item.thumbnail_url || '/placeholder.svg'}
-                  alt={item.title}
-                  className="w-16 h-16 object-cover rounded-md mr-4"
-                />
-                <div className="flex-grow min-w-0">
-                  <Link to={`/product/${item.id}`} className="font-semibold line-clamp-1 hover:text-primary transition-colors">
-                    {item.title}
-                  </Link>
-                  {item.selectedPlan && (
-                    <p className="text-sm text-muted-foreground">Plano: {item.selectedPlan}</p>
-                  )}
-                  <p className="text-md font-medium text-primary">{formatMetical(item.planPrice || item.price)}</p>
+          {cart.map((item) => {
+            const productDetails = products.find(p => p.id === item.id);
+            const maxStock = productDetails?.stock || 0;
+            const isQuantityMaxed = item.quantity >= maxStock;
+            const isItemUnavailable = productDetails?.status !== 'Active';
+            
+            return (
+              <Card key={item.id + (item.selectedPlan || "")} className="flex flex-col sm:flex-row p-4 items-center justify-between">
+                <div className="flex items-center w-full sm:w-auto">
+                  <img
+                    src={item.thumbnail_url || '/placeholder.svg'}
+                    alt={item.title}
+                    className="w-16 h-16 object-cover rounded-md mr-4"
+                  />
+                  <div className="flex-grow min-w-0">
+                    <Link to={`/product/${item.id}`} className="font-semibold line-clamp-1 hover:text-primary transition-colors">
+                      {item.title}
+                    </Link>
+                    {item.selectedPlan && (
+                      <p className="text-sm text-muted-foreground">Plano: {item.selectedPlan}</p>
+                    )}
+                    <p className="text-md font-medium text-primary">{formatMetical(item.planPrice || item.price)}</p>
+                    
+                    {/* Aviso de Estoque/Indisponibilidade */}
+                    {isItemUnavailable && (
+                        <p className="text-xs text-destructive font-medium mt-1">Indisponível</p>
+                    )}
+                    {item.quantity > maxStock && !isItemUnavailable && (
+                        <p className="text-xs text-destructive font-medium mt-1">Máx: {maxStock}</p>
+                    )}
+                  </div>
                 </div>
-              </div>
-              
-              <div className="flex items-center space-x-2 mt-4 sm:mt-0 sm:mx-4">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => updateCartQuantity(item.id, item.quantity - 1)}
-                  disabled={item.quantity <= 1}
-                >
-                  <Minus className="h-4 w-4" />
-                </Button>
-                <Input
-                  type="number"
-                  value={item.quantity}
-                  onChange={(e) => updateCartQuantity(item.id, parseInt(e.target.value) || 1)}
-                  className="w-16 text-center"
-                  min="1"
-                />
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => updateCartQuantity(item.id, item.quantity + 1)}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
+                
+                <div className="flex items-center space-x-2 mt-4 sm:mt-0 sm:mx-4">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => updateCartQuantity(item.id, item.quantity - 1)}
+                    disabled={item.quantity <= 1}
+                  >
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <Input
+                    type="number"
+                    value={item.quantity}
+                    onChange={(e) => updateCartQuantity(item.id, parseInt(e.target.value) || 1)}
+                    className="w-16 text-center"
+                    min="1"
+                    max={maxStock}
+                  />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => updateCartQuantity(item.id, item.quantity + 1)}
+                    disabled={isQuantityMaxed || isItemUnavailable}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
 
-              <div className="text-right min-w-[100px] mt-4 sm:mt-0 flex flex-col items-end">
-                <p className="font-bold text-lg sm:text-xl">{formatMetical(item.quantity * (item.planPrice || item.price))}</p> {/* Ajustado para text-lg no mobile */}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => removeFromCart(item.id)}
-                  className="mt-1 text-red-500 hover:text-red-700 p-1 h-auto"
-                >
-                  <Trash2 className="h-4 w-4 mr-1" /> Remover
-                </Button>
-              </div>
-            </Card>
-          ))}
+                <div className="text-right min-w-[100px] mt-4 sm:mt-0 flex flex-col items-end">
+                  <p className="font-bold text-lg sm:text-xl">{formatMetical(item.quantity * (item.planPrice || item.price))}</p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeFromCart(item.id)}
+                    className="mt-1 text-red-500 hover:text-red-700 p-1 h-auto"
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" /> Remover
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
         </div>
 
         {/* Resumo do Pedido */}
@@ -126,7 +182,12 @@ const CartPage = () => {
             </div>
           </CardContent>
           <CardFooter>
-            <Button onClick={handleProceedToCheckout} className="w-full" size="lg" disabled={cart.length === 0}>
+            <Button 
+              onClick={handleProceedToCheckout} 
+              className="w-full" 
+              size="lg" 
+              disabled={cart.length === 0 || hasCriticalIssues}
+            >
               {currentUser ? "Ir para o Checkout" : "Faça Login para Finalizar"}
             </Button>
           </CardFooter>

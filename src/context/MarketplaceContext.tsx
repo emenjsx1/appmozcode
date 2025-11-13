@@ -191,6 +191,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const addToCart = (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => {
+    // 1. Verificação de Estoque antes de adicionar
+    const productDetails = products.find(p => p.id === product.id);
+    if (productDetails && productDetails.stock < quantity) {
+        toast.error(`Estoque insuficiente para ${product.title}. Disponível: ${productDetails.stock}`);
+        return;
+    }
+    
     setCart(prevCart => {
       // Use a combinação de ID do produto e plano para identificar itens únicos
       const uniqueId = product.id + (selectedPlan || "");
@@ -198,6 +205,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const existingItem = prevCart.find(item => item.id + (item.selectedPlan || "") === uniqueId);
       
       if (existingItem) {
+        // 2. Verificação de Estoque ao aumentar quantidade
+        if (productDetails && productDetails.stock < existingItem.quantity + quantity) {
+            toast.error(`A quantidade máxima para ${product.title} é ${productDetails.stock}.`);
+            return prevCart; // Não altera o carrinho
+        }
+        
         return prevCart.map(item =>
           item.id + (item.selectedPlan || "") === uniqueId
             ? { ...item, quantity: item.quantity + quantity }
@@ -219,9 +232,21 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const updateCartQuantity = (productId: string, quantity: number) => {
     setCart(prevCart =>
-      prevCart.map(item =>
-        item.id === productId ? { ...item, quantity: Math.max(1, quantity) } : item
-      )
+      prevCart.map(item => {
+        if (item.id === productId) {
+            const newQuantity = Math.max(1, quantity);
+            const productDetails = products.find(p => p.id === productId);
+            
+            // 3. Verificação de Estoque ao atualizar quantidade
+            if (productDetails && newQuantity > productDetails.stock) {
+                toast.error(`A quantidade máxima para ${item.title} é ${productDetails.stock}.`);
+                return item; // Retorna o item sem alteração
+            }
+            
+            return { ...item, quantity: newQuantity };
+        }
+        return item;
+      })
     );
   };
 
@@ -233,6 +258,18 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const loadingToastId = toast.loading(`Criando pedido...`);
 
     try {
+      // 0. Verificação final de estoque antes de criar o pedido
+      const stockUpdates: { id: string; newStock: number }[] = [];
+      for (const item of cart) {
+          const productDetails = products.find(p => p.id === item.id);
+          if (!productDetails) throw new Error(`Produto ${item.title} não encontrado.`);
+          
+          if (productDetails.stock < item.quantity) {
+              throw new Error(`Estoque insuficiente para ${item.title}. Disponível: ${productDetails.stock}.`);
+          }
+          stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
+      }
+      
       // 1. Cria o Pedido (Order)
       const { data: orderData, error: orderError } = await supabase
         .from('orders')
@@ -266,9 +303,24 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         .insert(orderItemsPayload);
 
       if (itemsError) throw new Error(itemsError.message);
+      
+      // 3. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
+      if (status === 'Completed') {
+          const updatePromises = stockUpdates.map(update => 
+              supabase.from('products')
+                  .update({ stock: update.newStock })
+                  .eq('id', update.id)
+          );
+          const updateResults = await Promise.all(updatePromises);
+          updateResults.forEach(result => {
+              if (result.error) throw new Error(`Falha ao atualizar estoque: ${result.error.message}`);
+          });
+      }
 
       setCart([]);
       queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['active_products'] }); // Atualiza estoque no frontend
+      queryClient.invalidateQueries({ queryKey: ['all_products'] });
       
       toast.dismiss(loadingToastId);
       // Não exibe toast de sucesso aqui, pois o CheckoutPage fará isso.

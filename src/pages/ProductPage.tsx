@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -13,10 +13,12 @@ import ProductCard from '@/components/ProductCard';
 import AddReviewForm from '@/components/AddReviewForm';
 import { formatMetical } from '@/lib/formatters';
 import ReviewSummary from '@/components/ReviewSummary';
+import SEO from '@/components/SEO'; // Importado
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { products, reviews, addToCart, toggleFavorite, favorites } = useMarketplace();
   
   const product = products.find(p => p.id === id);
@@ -71,9 +73,18 @@ const ProductPage = () => {
   };
 
   const isFavorite = favorites.includes(product.id);
+  
+  // Verifica se o produto está indisponível
+  const isUnavailable = product.status !== 'Active' || product.stock <= 0;
 
   return (
     <div className="space-y-10">
+      <SEO 
+        title={product.title} 
+        description={product.description || `Compre ${product.title} por ${formatMetical(currentPrice)} na MozCodes.`}
+        pathname={location.pathname}
+      />
+      
       <div className="grid md:grid-cols-2 gap-10">
         {/* Coluna Esquerda: Imagem e Detalhes */}
         <div>
@@ -97,6 +108,12 @@ const ProductPage = () => {
             </div>
             <p className="text-xl md:text-2xl font-extrabold text-primary mb-4">{formatMetical(currentPrice)}</p>
             <p className="text-muted-foreground">{product.description}</p>
+            
+            {isUnavailable && (
+                <div className="mt-4 p-3 bg-destructive/10 border border-destructive text-destructive rounded-md font-semibold">
+                    Produto Indisponível ou Esgotado.
+                </div>
+            )}
           </div>
         </div>
 
@@ -112,6 +129,7 @@ const ProductPage = () => {
                 value={selectedPlan}
                 onValueChange={setSelectedPlan}
                 className="grid grid-cols-2 gap-4"
+                disabled={isUnavailable}
               >
                 {product.plans.map((plan) => (
                   <div key={plan.name} className="flex items-center space-x-2 border p-3 rounded-md hover:bg-accent cursor-pointer">
@@ -135,14 +153,15 @@ const ProductPage = () => {
               value={quantity}
               onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
               className="w-20 text-center"
+              disabled={isUnavailable}
             />
           </div>
 
           <div className="flex flex-col space-y-3">
-            <Button size="lg" onClick={handleBuyNow} className="w-full">
+            <Button size="lg" onClick={handleBuyNow} className="w-full" disabled={isUnavailable}>
               Comprar Agora
             </Button>
-            <Button size="lg" variant="outline" onClick={handleAddToCart} className="w-full">
+            <Button size="lg" variant="outline" onClick={handleAddToCart} className="w-full" disabled={isUnavailable}>
               <ShoppingCart className="mr-2 h-4 w-4" /> Adicionar ao Carrinho
             </Button>
             <Button variant="ghost" onClick={() => toggleFavorite(product.id)} className="w-full">

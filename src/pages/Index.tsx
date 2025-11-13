@@ -2,14 +2,15 @@ import React from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import ProductCard from '@/components/ProductCard';
 import { Button } from '@/components/ui/button';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Tv, Cpu, Gift, Zap } from 'lucide-react';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { cn } from '@/lib/utils';
 import { ICON_MAP } from '@/types/data';
 import { Skeleton } from '@/components/ui/skeleton';
-import HeroBanner from '@/components/HeroBanner'; // Importado
+import HeroBanner from '@/components/HeroBanner';
+import SEO from '@/components/SEO'; // Importado
 
 const CategorySkeleton = () => (
   <div className="pl-4 basis-1/3 sm:basis-1/4 lg:basis-1/6">
@@ -41,12 +42,18 @@ const ProductSkeleton = () => (
 
 const Index = () => {
   const { products, categories, loadingProducts, loadingCategories } = useMarketplace();
+  const location = useLocation();
   
   // Filtra apenas produtos ativos
   const activeProducts = products.filter(p => p.status === "Active");
 
   return (
     <div className="space-y-12 p-4 md:p-0">
+      <SEO 
+        title="Home" 
+        description="Compre softwares, créditos premium e serviços digitais em Moçambique. As melhores ofertas em um só lugar."
+        pathname={location.pathname}
+      />
       
       {/* Hero Banner */}
       <HeroBanner 

@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
+import { HelmetProvider } from "react-helmet-async"; // Importado
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { MarketplaceProvider } from "./context/MarketplaceContext";
@@ -18,11 +19,11 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ContactPage from "./pages/ContactPage";
 import SupportPage from "./pages/SupportPage";
 import CheckoutPage from "./pages/CheckoutPage";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage"; // Importado
-import UpdatePasswordPage from "./pages/UpdatePasswordPage"; // Importado
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import UpdatePasswordPage from "./pages/UpdatePasswordPage";
 import PageLoader from "./components/PageLoader";
 import { usePageTransition } from "./hooks/use-page-transition";
-import { SearchCommandProvider } from "./hooks/use-search-command"; // Importado
+import { SearchCommandProvider } from "./hooks/use-search-command";
 
 const queryClient = new QueryClient();
 
@@ -67,9 +68,11 @@ const App = () => (
         <Toaster />
         <Sonner />
         <MarketplaceProvider>
-          <SearchCommandProvider> {/* NOVO PROVIDER */}
+          <SearchCommandProvider>
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-              <AppContent />
+              <HelmetProvider> {/* Envolvendo o AppContent com HelmetProvider */}
+                <AppContent />
+              </HelmetProvider>
             </BrowserRouter>
           </SearchCommandProvider>
         </MarketplaceProvider>

@@ -14,7 +14,7 @@ const fetchCategories = async (): Promise<Category[]> => {
   if (error) {
     console.error("Supabase Error (Categories):", error.message);
     throw new Error(error.message);
-  }
+    }
   
   // Map icon_name to actual React component
   return data.map(cat => ({
@@ -23,12 +23,12 @@ const fetchCategories = async (): Promise<Category[]> => {
   })) as Category[];
 };
 
-// NOVO: Busca apenas produtos ativos para o frontend
+// NOVO: Busca produtos que NÃO estejam 'Removed' para o frontend (inclui Active e Paused)
 const fetchActiveProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase
     .from('products')
     .select('*')
-    .eq('status', 'Active')
+    .neq('status', 'Removed') // Exclui apenas os removidos
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -229,7 +229,7 @@ export const useCategories = () => {
   });
 };
 
-// Hook para produtos ativos (Frontend)
+// Hook para produtos ativos (Frontend) - Agora inclui Paused/Stock 0
 export const useActiveProducts = () => {
   return useQuery({
     queryKey: ['active_products'],

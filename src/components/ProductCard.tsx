@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Product } from '@/types/data';
-import { Star, Heart, ShoppingCart } from 'lucide-react';
+import { Star, Heart, ShoppingCart, AlertTriangle } from 'lucide-react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { cn } from '@/lib/utils';
 import { formatMetical } from '@/lib/formatters';
+import { Badge } from '@/components/ui/badge';
 
 interface ProductCardProps {
   product: Product;
@@ -22,15 +23,25 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const averageRating = reviewsCount > 0 
     ? productReviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount 
     : 0;
+    
+  const isUnavailable = product.status !== 'Active' || product.stock <= 0;
+  const isPaused = product.status === 'Paused';
 
   const handleBuyClick = (e: React.MouseEvent) => {
     e.preventDefault();
+    if (isUnavailable) {
+        // Isso não deve acontecer se o botão estiver desabilitado, mas é uma segurança
+        return; 
+    }
     // Adiciona ao carrinho com quantidade 1 e plano padrão (se houver)
     addToCart(product, 1, product.plans?.[0]?.name, product.plans?.[0]?.price);
   };
 
   return (
-    <Card className="flex flex-col rounded-3xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:ring-2 hover:ring-primary/50">
+    <Card className={cn(
+        "flex flex-col rounded-3xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:ring-2 hover:ring-primary/50",
+        isUnavailable && "opacity-70 grayscale" // Efeito visual para indisponível
+    )}>
       <CardHeader className="p-0 relative">
         <Link to={`/product/${product.id}`}>
           <img
@@ -47,6 +58,19 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         >
           <Heart className={cn("h-5 w-5 transition-colors", isFavorite ? "fill-red-500 text-red-500" : "text-gray-500")} />
         </Button>
+        
+        {/* Indicador de Status */}
+        {isUnavailable && (
+            <Badge className="absolute top-2 left-2 bg-destructive hover:bg-destructive/90 text-white">
+                {product.stock <= 0 ? 'Esgotado' : 'Indisponível'}
+            </Badge>
+        )}
+        {isPaused && product.stock > 0 && (
+            <Badge className="absolute top-2 left-2 bg-yellow-500 hover:bg-yellow-500/90 text-black">
+                Pausado
+            </Badge>
+        )}
+        
       </CardHeader>
       <CardContent className="flex-grow p-3 space-y-1 sm:p-4">
         <Link to={`/product/${product.id}`}>
@@ -68,8 +92,17 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <Button 
           className="w-full bg-primary hover:bg-primary/90 transition-all duration-200 h-9 text-sm sm:h-10 sm:text-base"
           onClick={handleBuyClick}
+          disabled={isUnavailable}
         >
-          <ShoppingCart className="h-4 w-4 mr-2" /> Comprar
+          {isUnavailable ? (
+            <>
+                <AlertTriangle className="h-4 w-4 mr-2" /> {product.stock <= 0 ? 'Esgotado' : 'Indisponível'}
+            </>
+          ) : (
+            <>
+                <ShoppingCart className="h-4 w-4 mr-2" /> Comprar
+            </>
+          )}
         </Button>
       </CardFooter>
     </Card>
