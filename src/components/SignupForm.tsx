@@ -7,7 +7,9 @@ import { useMarketplace } from "@/context/MarketplaceContext";
 import { signupWithEmail } from "@/utils/auth";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { sendEmailNotification } from "@/utils/email"; // Importado
+import { sendEmailNotification } from "@/utils/email"; 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { User, Zap } from "lucide-react";
 
 interface SignupFormProps {
   onSuccess: (role: 'user' | 'admin') => void;
@@ -17,9 +19,16 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [selectedRole, setSelectedRole] = useState<'user' | 'affiliate'>('user');
   const [isLoading, setIsLoading] = useState(false);
   
   const { refetchAllData } = useMarketplace();
+
+  const generateAffiliateCode = (fullName: string) => {
+    const parts = fullName.toLowerCase().split(' ');
+    const base = parts.length > 1 ? parts[0] + parts[parts.length - 1] : parts[0];
+    return base.substring(0, 8) + Math.random().toString(36).substring(2, 5);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,13 +41,37 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
     }
     
     try {
+      // 1. Cria a conta de autenticação (sempre com role 'user' no auth.users)
       await signupWithEmail(email, password, name);
       
-      // Após o signup, o usuário deve estar logado (se não for necessário email verification)
       const { data: { session } } = await supabase.auth.getSession();
       
       if (session) {
-        // 1. Envio do E-mail de Boas-Vindas
+        const authUid = session.user.id;
+        
+        // 2. Se for Afiliado, cria o registro na tabela 'affiliates'
+        if (selectedRole === 'affiliate') {
+            const code = generateAffiliateCode(name);
+            
+            const { error: affiliateError } = await supabase
+                .from('affiliates')
+                .insert({
+                    user_id: authUid,
+                    code: code,
+                    commission_rate: 0.10, // Taxa padrão inicial (Admin pode mudar)
+                    is_active: true,
+                });
+                
+            if (affiliateError) {
+                // Se falhar ao criar o afiliado, logamos, mas o usuário ainda é criado como 'user'
+                console.error("Erro ao criar registro de afiliado:", affiliateError);
+                toast.warning("Conta criada, mas houve um erro ao registrar como afiliado. Contacte o suporte.");
+            } else {
+                toast.success("Registro de Afiliado concluído! Você será redirecionado para sua área.");
+            }
+        }
+        
+        // 3. Envio do E-mail de Boas-Vindas
         await sendEmailNotification({
             type: 'welcome_signup',
             data: {
@@ -48,9 +81,9 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
             recipientEmail: email,
         });
         
-        // O novo usuário é sempre 'user' por padrão (ver handle_new_user function)
         refetchAllData(); 
-        onSuccess('user');
+        // Redireciona para a área de perfil (o ProfilePage fará o redirecionamento interno para /profile/affiliate se for o caso)
+        onSuccess('user'); 
       } else {
         // Se for necessário confirmação por email, o usuário não estará logado imediatamente.
         onSuccess('user');
@@ -71,6 +104,33 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
+            <Label htmlFor="role">Tipo de Conta</Label>
+            <Select 
+                value={selectedRole} 
+                onValueChange={(value) => setSelectedRole(value as 'user' | 'affiliate')}
+                disabled={isLoading}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione o Tipo de Conta" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="user" className="flex items-center">
+                    <User className="h-4 w-4 mr-2" /> Cliente (Comprador)
+                </SelectItem>
+                <SelectItem value="affiliate" className="flex items-center">
+                    <Zap className="h-4 w-4 mr-2 text-primary" /> Afiliado (Vendedor)
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+                {selectedRole === 'affiliate' 
+                    ? "Crie uma conta para promover nossos produtos e ganhar comissão."
+                    : "Crie uma conta para comprar e gerenciar seus pedidos."
+                }
+            </p>
+          </div>
+          
+          <div className="space-y-2">
             <Label htmlFor="name">Nome Completo</Label>
             <Input
               id="name"
@@ -79,6 +139,7 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
+              disabled={isLoading}
             />
           </div>
           <div className="space-y-2">
@@ -90,6 +151,7 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              disabled={isLoading}
             />
           </div>
           <div className="space-y-2">
@@ -101,6 +163,7 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              disabled={isLoading}
             />
           </div>
           <Button type="submit" className="w-full" disabled={isLoading}>

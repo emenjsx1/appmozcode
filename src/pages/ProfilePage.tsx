@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
-import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle, Send, AlertTriangle } from 'lucide-react';
+import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle, Send, AlertTriangle, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
@@ -16,12 +16,12 @@ import { Ticket as TicketType } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import TicketChat from '@/components/TicketChat'; 
-// import DeliverableDisplayModal from '@/components/DeliverableDisplayModal'; // Removido
+import ProfileAffiliate from './profile/ProfileAffiliate'; // Importado
 
 // Sub-componentes do Perfil
 
 const ProfileOverview = () => {
-  const { currentUser, orders, favorites, updateUserProfile } = useMarketplace();
+  const { currentUser, orders, favorites, updateUserProfile, affiliates } = useMarketplace();
   if (!currentUser) return null;
 
   const [formData, setFormData] = useState({
@@ -31,6 +31,8 @@ const ProfileOverview = () => {
   });
   const [isEditing, setIsEditing] = useState(false);
   const [profileImage, setProfileImage] = useState(currentUser.avatar_url || '');
+  
+  const isAffiliate = affiliates.some(a => a.user_id === currentUser.auth_uid);
 
   // Filtra pedidos do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
   const userOrders = orders.filter(o => o.user_id === currentUser.auth_uid);
@@ -126,7 +128,7 @@ const ProfileOverview = () => {
             
             <div className="space-y-2">
               <Label htmlFor="role">Função</Label>
-              <Input id="role" value={currentUser.role === 'admin' ? 'Administrador' : 'Cliente'} disabled />
+              <Input id="role" value={currentUser.role === 'admin' ? 'Administrador' : (isAffiliate ? 'Afiliado' : 'Cliente')} disabled />
             </div>
           </div>
 
@@ -428,17 +430,30 @@ const ProfileSettings = () => (
 
 const ProfilePage = () => {
   const location = useLocation();
-  const { currentUser, isAdmin } = useMarketplace();
+  const { currentUser, isAdmin, affiliates } = useMarketplace();
+  
+  // Verifica se o usuário é afiliado
+  const isAffiliate = affiliates.some(a => a.user_id === currentUser?.auth_uid);
 
   if (!currentUser) return <Navigate to="/login" replace />;
+  
+  // Redirecionamento automático para a área de afiliado se for um afiliado e estiver na visão geral
+  if (isAffiliate && location.pathname === '/profile') {
+      return <Navigate to="/profile/affiliate" replace />;
+  }
 
   const navItems = [
     { name: 'Visão Geral', path: '/profile', icon: User },
     { name: 'Histórico de Compras', path: '/profile/orders', icon: ShoppingBag },
     { name: 'Favoritos', path: '/profile/favorites', icon: Heart },
-    { name: 'Tickets de Suporte', path: '/profile/tickets', icon: MessageSquare }, // NOVO LINK
+    { name: 'Tickets de Suporte', path: '/profile/tickets', icon: MessageSquare }, 
     { name: 'Configurações', path: '/profile/settings', icon: Settings },
   ];
+  
+  // Adiciona o link de Afiliado se o usuário for um
+  if (isAffiliate) {
+      navItems.splice(1, 0, { name: 'Painel de Afiliado', path: '/profile/affiliate', icon: Zap });
+  }
   
   // Adiciona o link do Admin Dashboard se for administrador
   if (isAdmin) {
@@ -460,7 +475,7 @@ const ProfilePage = () => {
                   to={item.path}
                   className={cn(
                     "flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:bg-accent",
-                    location.pathname === item.path || (location.pathname === '/profile' && item.path === '/profile') || (item.path === '/profile/tickets' && location.pathname.startsWith('/profile/tickets'))
+                    location.pathname === item.path || (location.pathname === '/profile' && item.path === '/profile') || (item.path === '/profile/tickets' && location.pathname.startsWith('/profile/tickets')) || (item.path === '/profile/affiliate' && location.pathname.startsWith('/profile/affiliate'))
                       ? "bg-accent font-semibold text-primary"
                       : "text-muted-foreground",
                     // Estilo especial para o link do Admin
@@ -481,7 +496,8 @@ const ProfilePage = () => {
             <Route path="/" element={<ProfileOverview />} />
             <Route path="/orders" element={<OrderHistory />} />
             <Route path="/favorites" element={<ProfileFavorites />} />
-            <Route path="/tickets" element={<ProfileTickets />} /> {/* NOVA ROTA */}
+            <Route path="/tickets" element={<ProfileTickets />} /> 
+            <Route path="/affiliate" element={<ProfileAffiliate />} /> {/* NOVA ROTA */}
             <Route path="/settings" element={<ProfileSettings />} />
             <Route path="*" element={<Navigate to="/profile" replace />} />
           </Routes>
