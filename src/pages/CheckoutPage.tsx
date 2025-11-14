@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
 import { processPaymentApi, sendToUtmify, sendPushNotifications, trackFacebookPurchase, getUtmParameters } from '@/utils/paymentApi';
-import { sendEmailNotification } from '@/utils/email'; // Importado
+import { sendEmailNotification } from '@/utils/email'; // Importação corrigida
 import { cn } from '@/lib/utils';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
@@ -183,6 +183,8 @@ const CheckoutPage = () => {
                 name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
                 quantity: item.quantity,
                 price: formatMetical(item.planPrice || item.price),
+                productId: item.id,
+                planDetails: item.selectedPlan || null,
             }))
         };
         await sendEmailNotification({
