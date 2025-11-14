@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
-import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle, Send } from 'lucide-react';
+import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle, Send, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
