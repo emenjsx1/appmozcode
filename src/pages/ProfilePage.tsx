@@ -174,32 +174,28 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
   // 1. Verifica se o link é a rota interna de credenciais
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
+  // 2. Se o link for o placeholder, inferimos o link final
+  const isPlaceholder = downloadLink === 'internal_deliverable';
+  
+  const finalLink = isPlaceholder ? `/deliverable/${orderId}` : downloadLink;
+
   const getIcon = () => {
-    if (isInternalDeliverable) return <Key className="h-4 w-4 mr-2" />;
+    if (finalLink && finalLink.startsWith('/deliverable/')) return <Key className="h-4 w-4 mr-2" />;
     return <Download className="h-4 w-4 mr-2" />;
   };
 
   const getLabel = () => {
-    if (isInternalDeliverable) return "Abrir Produto";
+    if (finalLink && finalLink.startsWith('/deliverable/')) return "Abrir Produto";
     return "Acessar";
   };
 
-  if (!downloadLink) {
+  if (!finalLink) {
       return <Button variant="outline" size="sm" disabled>Pendente</Button>;
   }
   
-  // 2. Tratamento de erro para links incompletos (como 'internal_deliverable')
-  if (downloadLink === 'internal_deliverable') {
-      return (
-          <Button variant="destructive" size="sm" disabled onClick={() => toast.error("Link de acesso incompleto. Contate o suporte.")}>
-              <AlertTriangle className="h-4 w-4 mr-2" /> Erro no Link
-          </Button>
-      );
-  }
-
   // 3. Usamos sempre o Link do React Router para navegação interna
   return (
-      <Link to={downloadLink} className="w-full">
+      <Link to={finalLink} className="w-full">
           <Button variant="secondary" size="sm" className="w-full">
               {getIcon()}
               {getLabel()}
