@@ -28,7 +28,7 @@ const generateRenewalEmailHtml = (customerName: string, productName: string, exp
         <p>Este é um lembrete amigável de que as credenciais de acesso para o produto <strong>${productName}</strong> estão programadas para expirar ou serem renovadas em <strong>${expiryDate}</strong>.</p>
         <p>Se você deseja continuar usando o serviço, por favor, verifique sua área de perfil para instruções de renovação ou entre em contato com o suporte.</p>
         <p style="margin-top: 20px;">Acesse sua conta para gerenciar seus produtos:</p>
-        <p><a href="https://weguvybnxlujnopqrvsd.supabase.co/profile/orders" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Ver Meus Pedidos</a></p>
+        <p><a href="https://mozcodes.space/profile/orders" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Ver Meus Pedidos</a></p>
         <p style="margin-top: 20px;">Obrigado por usar a MozCodes!</p>
     `;
     
@@ -97,7 +97,7 @@ serve(async (req) => {
     console.log(`Found ${deliverables.length} deliverables expiring soon.`);
 
     const notificationsSent: string[] = [];
-    const adminAlerts: { title: string; body: string; related_id: string }[] = [];
+    const adminAlerts: { type: string; title: string; body: string; related_id: string }[] = [];
 
     for (const deliverable of deliverables) {
         // Etapa B: Encontrar o pedido mais recente para este produto (para obter o user_id)

@@ -81,6 +81,9 @@ async function fetchAndFormatDeliverables(items: any[]): Promise<string> {
 const generateEmailHtml = async (type: string, data: any): Promise<{ html: string; subject: string }> => {
     let subject = "Notificação MozCodes";
     let bodyContent = "";
+    
+    // Domínio de Produção
+    const DOMAIN = "https://mozcodes.space";
 
     switch (type) {
         case 'order_confirmation':
@@ -88,6 +91,9 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
             
             // Busca e formata os detalhes das credenciais
             const deliverablesHtml = await fetchAndFormatDeliverables(data.items);
+            
+            // O downloadLink é a rota interna (/deliverable/:orderId). Precisamos prefixar com o domínio.
+            const fullDownloadLink = data.downloadLink ? `${DOMAIN}${data.downloadLink}` : `${DOMAIN}/profile/orders`;
 
             bodyContent = `
                 <p>Obrigado pela sua compra, ${data.customerName}!</p>
@@ -99,7 +105,7 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
                 ${deliverablesHtml}
                 
                 <p style="margin-top: 20px;">Você pode ver o histórico completo e as regras de uso na sua área de perfil:</p>
-                <p><a href="${data.downloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Abrir Produto na Plataforma</a></p>
+                <p><a href="${fullDownloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Abrir Produto na Plataforma</a></p>
             `;
             break;
         case 'ticket_response':
@@ -125,7 +131,7 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
                 <p>Olá ${data.customerName},</p>
                 <p>Sua conta foi criada com sucesso! Estamos muito felizes em tê-lo(a) em nosso marketplace.</p>
                 <p>Explore nosso catálogo de produtos digitais e comece a comprar hoje mesmo.</p>
-                <p><a href="${data.loginLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Começar a Comprar</a></p>
+                <p><a href="${DOMAIN}/login" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Começar a Comprar</a></p>
                 <p>Se precisar de ajuda, visite nossa Central de Suporte.</p>
             `;
             break;

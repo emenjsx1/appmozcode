@@ -8,7 +8,7 @@ interface SEOProps {
 }
 
 const defaultDescription = "MozCodes: Seu marketplace de produtos digitais em Moçambique. Compre softwares, créditos premium e muito mais com segurança e rapidez.";
-const baseUrl = "https://weguvybnxlujnopqrvsd.supabase.co"; // URL base do seu projeto
+const baseUrl = "https://mozcodes.space"; // URL base atualizada
 
 const SEO: React.FC<SEOProps> = ({ title, description, pathname }) => {
   const fullTitle = `${title} | MOZCODES`;
