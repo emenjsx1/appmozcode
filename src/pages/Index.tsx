@@ -44,8 +44,8 @@ const Index = () => {
   const { products, categories, loadingProducts, loadingCategories } = useMarketplace();
   const location = useLocation();
   
-  // Filtra apenas produtos ativos
-  const activeProducts = products.filter(p => p.status === "Active");
+  // Usa a lista completa de produtos (que já exclui 'Removed' no hook)
+  const productsToDisplay = products;
 
   return (
     <div className="space-y-12 p-4 md:p-0">
@@ -88,7 +88,7 @@ const Index = () => {
                     <Link to={`/category/${category.slug}`}>
                       <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300 h-full rounded-2xl text-center">
                         <CardContent className="p-4 flex flex-col items-center justify-center">
-                          <IconComponent className="h-8 w-8 text-primary mb-2" />
+                          <IconComponent className="h-8 w-8 text-primary" />
                           <span className="text-sm font-semibold">{category.name}</span>
                         </CardContent>
                       </Card>
@@ -113,13 +113,13 @@ const Index = () => {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {[...Array(8)].map((_, i) => <ProductSkeleton key={i} />)}
           </div>
-        ) : activeProducts.length === 0 ? (
+        ) : productsToDisplay.length === 0 ? (
           <div className="text-center py-12 border rounded-lg bg-muted/50">
             <p className="text-lg text-muted-foreground">Nenhum produto ativo encontrado.</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {activeProducts.map(product => (
+            {productsToDisplay.map(product => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>

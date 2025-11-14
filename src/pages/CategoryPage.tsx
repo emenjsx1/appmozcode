@@ -15,7 +15,7 @@ const CategoryPage = () => {
   const filteredProducts = useMemo(() => {
     if (!currentCategory) return [];
     // Filtra produtos usando o category_id da categoria encontrada
-    // CORRIGIDO: Agora filtramos todos os produtos (ativos e inativos) para exibir o status
+    // Agora exibe todos os produtos (Active, Paused, Stock 0)
     return products.filter(p => p.category_id === currentCategory.id);
   }, [products, currentCategory]);
 
