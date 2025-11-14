@@ -283,7 +283,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
       
       // 1. Cria o Pedido (Order)
-      // Se o downloadLink for 'internal_deliverable', ele será substituído pelo ID do pedido real
+      // Se o status for Completed, o link DEVE ser a rota interna /deliverable/:orderId
       let finalDownloadLink = downloadLink;
       
       const { data: orderData, error: orderError } = await supabase
@@ -312,6 +312,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               .eq('id', orderId);
               
           if (updateLinkError) throw new Error(updateLinkError.message);
+          
+          // Atualiza o objeto orderData localmente para a notificação
+          orderData.download_link = finalDownloadLink;
       }
       
       // 1c. Se o pedido for concluído, registra uma notificação para o Admin

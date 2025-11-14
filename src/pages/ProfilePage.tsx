@@ -171,43 +171,35 @@ const ProfileOverview = () => {
 
 const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string, navigate: ReturnType<typeof useNavigate> }> = ({ itemName, downloadLink, orderId, navigate }) => {
   
-  // Verifica se o link é a rota interna de credenciais
+  // Assumimos que o downloadLink é sempre a rota interna /deliverable/:orderId
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
   const getIcon = () => {
+    // Se for link interno, sempre mostra a chave (credenciais)
     if (isInternalDeliverable) return <Key className="h-4 w-4 mr-2" />;
+    // Fallback para download, embora não deva ocorrer
     return <Download className="h-4 w-4 mr-2" />;
   };
 
   const getLabel = () => {
+    // Se for link interno, sempre mostra "Abrir Produto"
     if (isInternalDeliverable) return "Abrir Produto";
-    return "Fazer Download";
+    // Fallback
+    return "Acessar";
   };
 
   if (!downloadLink) {
       return <Button variant="outline" size="sm" disabled>Pendente</Button>;
   }
 
-  // Se for link interno, usamos o Link do React Router
-  if (isInternalDeliverable) {
-    return (
-        <Link to={downloadLink} className="w-full">
-            <Button variant="secondary" size="sm" className="w-full">
-                {getIcon()}
-                {getLabel()}
-            </Button>
-        </Link>
-    );
-  }
-
-  // Se for link externo (Download), usamos <a> com target="_blank"
+  // Usamos sempre o Link do React Router para navegação interna
   return (
-    <a href={downloadLink} target="_blank" rel="noopener noreferrer" className="w-full">
-        <Button variant="secondary" size="sm" className="w-full">
-            {getIcon()}
-            {getLabel()}
-        </Button>
-    </a>
+      <Link to={downloadLink} className="w-full">
+          <Button variant="secondary" size="sm" className="w-full">
+              {getIcon()}
+              {getLabel()}
+          </Button>
+      </Link>
   );
 };
 
@@ -273,6 +265,13 @@ const OrderHistory = () => {
             )}
           </CardContent>
         </Card>
+        
+        <TicketViewModal 
+            ticket={selectedTicket}
+            isOpen={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+            refetch={refetchAllData}
+        />
     </>
   );
 };
