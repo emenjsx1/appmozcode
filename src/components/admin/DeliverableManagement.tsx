@@ -49,20 +49,23 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
       supabase.from('deliverables')
         .select('*')
         .eq('product_id', productId)
-        .single()
+        .limit(1) // Usamos limit(1) em vez de single() para ser mais tolerante a RLS/406
         .then(({ data, error }) => {
-          if (data) {
-            setDeliverable(data as Deliverable);
-            setFormData({
-              platform: data.platform || '',
-              email: data.email || '',
-              password: data.password || '',
-              expiry_date: data.expiry_date ? format(new Date(data.expiry_date), 'yyyy-MM-dd') : '',
-              delivery_agent: data.delivery_agent || 'MOZCODES',
-              rules_text: data.rules_text || DEFAULT_RULES.trim(),
-            });
-          } else if (error && error.code !== 'PGRST116') {
+          if (error) {
+            console.error("Erro ao carregar credenciais:", error);
             toast.error("Erro ao carregar credenciais: " + error.message);
+            setDeliverable(null);
+          } else if (data && data.length > 0) {
+            const d = data[0];
+            setDeliverable(d as Deliverable);
+            setFormData({
+              platform: d.platform || '',
+              email: d.email || '',
+              password: d.password || '',
+              expiry_date: d.expiry_date ? format(new Date(d.expiry_date), 'yyyy-MM-dd') : '',
+              delivery_agent: d.delivery_agent || 'MOZCODES',
+              rules_text: d.rules_text || DEFAULT_RULES.trim(),
+            });
           } else {
             // Se não encontrou, reseta o formulário para o estado inicial de criação
             setDeliverable(null);
