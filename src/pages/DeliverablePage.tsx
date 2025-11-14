@@ -69,10 +69,10 @@ const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCop
 const DeliverablePage: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
-  const { currentUser, orders, products, addToCart } = useMarketplace();
+  const { currentUser, products, addToCart } = useMarketplace();
   
   const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
-  const [product, setProduct] = useState<any>(null); // Usamos 'any' temporariamente para incluir planos
+  const [product, setProduct] = useState<any>(null); 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -85,40 +85,61 @@ const DeliverablePage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     
-    // 1. Encontrar o pedido e o ID do produto
-    const order = orders.find(o => o.id === orderId);
-    const productId = order?.order_items?.[0]?.product_id;
-    
-    if (!order || !productId) {
-      setError("Pedido ou produto não encontrado ou não autorizado.");
-      setIsLoading(false);
-      return;
+    // 1. Buscar o Pedido e os Itens diretamente do Supabase
+    const { data: orderData, error: orderError } = await supabase
+        .from('orders')
+        .select('id, user_id, status, order_items(product_id)')
+        .eq('id', orderId)
+        .single();
+        
+    if (orderError || !orderData) {
+        setError("Pedido não encontrado ou você não tem permissão para acessá-lo.");
+        setIsLoading(false);
+        return;
     }
     
-    // 2. Buscar o Deliverable associado ao produto
-    const { data, error: dbError } = await supabase
-      .from('deliverables')
-      .select('*, products(title)') // Inclui o título do produto para fallback
-      .eq('product_id', productId)
-      .single();
-
-    if (dbError && dbError.code !== 'PGRST116') {
-      setError("Erro ao carregar detalhes de entrega: " + dbError.message);
+    // 1b. Verificação de segurança (redundante se RLS estiver OK, mas bom para UI)
+    if (orderData.user_id !== currentUser.auth_uid) {
+        setError("Acesso negado. Este pedido não pertence à sua conta.");
+        setIsLoading(false);
+        return;
+    }
+    
+    // 2. Extrair o ID do Produto (assumindo um item por pedido para credenciais)
+    const orderItems = orderData.order_items as { product_id: string }[];
+    const productId = orderItems?.[0]?.product_id;
+    
+    if (!productId) {
+        setError("Nenhum produto encontrado neste pedido.");
+        setIsLoading(false);
+        return;
     }
     
     // 3. Buscar detalhes completos do produto (para preço/planos de renovação)
     const productDetails = products.find(p => p.id === productId);
     setProduct(productDetails);
     
-    if (data) {
-      setDeliverable(data as Deliverable);
+    // 4. Buscar o Deliverable (Credenciais) associado ao produto
+    const { data: deliverableData, error: deliverableError } = await supabase
+      .from('deliverables')
+      .select('*, products(title)') 
+      .eq('product_id', productId) 
+      .single();
+
+    if (deliverableError && deliverableError.code !== 'PGRST116') {
+      console.error("Erro ao buscar deliverable:", deliverableError);
+      setError("Erro ao carregar detalhes de entrega: " + deliverableError.message);
+    }
+    
+    if (deliverableData) {
+      setDeliverable(deliverableData as Deliverable);
     } else {
-      setError("Credenciais de acesso não configuradas pelo administrador.");
+      setError("Credenciais de acesso não configuradas pelo administrador para este produto.");
       setDeliverable(null);
     }
     
     setIsLoading(false);
-  }, [orderId, currentUser, orders, products]);
+  }, [orderId, currentUser, products]);
 
   useEffect(() => {
     fetchDeliverableData();
