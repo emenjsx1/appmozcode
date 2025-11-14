@@ -13,7 +13,7 @@ const WALLET_ID_EMOLA = "993606";
 const UTMIFY_API_TOKEN = "fpTt4bfdEyFqx4etWWYIKYadVUHGMIlHqcsZ"; // Token Utmify fornecido
 const PUSH_CUT_URL_1 = "https://api.pushcut.io/QsggCCih4K4SGeZy3F37z/notifications/MinhaNotifica%C3%A7%C3%A3o";
 const PUSH_CUT_URL_2 = "https://api.pushcut.io/FGIMnjsUNYIAlFJ_OGbP8/notifications/MinhaNotifica%C3%A7%C3%A3o";
-const WHATSAPP_NUMBER = "258824342006"; // Número de suporte para WhatsApp
+const WHATSAPP_NUMBER = "258834175268"; // Número de suporte para WhatsApp (ATUALIZADO)
 
 interface CustomerData {
     full_name: string; // Corrigido: Usando full_name para consistência com UserProfile

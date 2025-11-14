@@ -27,7 +27,7 @@ Divulgação ou partilha externa = banimento automático.
 🕒 Por motivos de segurança, a senha será alterada automaticamente a cada 30 dias.
 O novo acesso será reenviado pelo entregador ou atualizado automaticamente na plataforma.
 
-💬 Se tiver dificuldade de acesso, contacte o suporte pelo WhatsApp: 258824342006
+💬 Se tiver dificuldade de acesso, contacte o suporte pelo WhatsApp: 258834175268
 `;
 
 // Componente auxiliar para exibir detalhes
@@ -164,7 +164,7 @@ const DeliverablePage: React.FC = () => {
   };
   
   // Suporte WhatsApp (Hardcoded no paymentApi.ts)
-  const WHATSAPP_NUMBER = "258824342006"; 
+  const WHATSAPP_NUMBER = "258834175268"; 
   const productName = product?.title || 'Produto Digital';
   const SUPPORT_LINK = getWhatsAppLink({ 
       full_name: currentUser?.full_name || 'Cliente', 
