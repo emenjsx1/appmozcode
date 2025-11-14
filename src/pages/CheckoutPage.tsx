@@ -357,7 +357,7 @@ const CheckoutPage = () => {
           <AlertDialogTitle className="text-destructive">Falha no Pagamento</AlertDialogTitle>
           <AlertDialogDescription>
             Ocorreu um erro ao processar seu pagamento. Detalhes: 
-            <p className="mt-2 font-semibold text-foreground break-words">{lastError}</p>
+            <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span>
             <br />
             Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.
           </AlertDialogDescription>
