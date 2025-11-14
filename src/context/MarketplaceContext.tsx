@@ -6,6 +6,7 @@ import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
+import { formatMetical } from '@/lib/formatters'; // <-- IMPORTAÇÃO ADICIONADA
 
 // --- Tipos ---
 export type CartItem = Product & { quantity: number; selectedPlan?: string; planPrice?: number };
