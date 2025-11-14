@@ -171,6 +171,7 @@ const ProfileOverview = () => {
 
 const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string, navigate: ReturnType<typeof useNavigate> }> = ({ itemName, downloadLink, orderId, navigate }) => {
   
+  // Verifica se o link é a rota interna de credenciais
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
   const handleAccess = (e: React.MouseEvent) => {
@@ -183,7 +184,8 @@ const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, or
     
     if (isInternalDeliverable) {
         // Navegação interna usando React Router
-        navigate(downloadLink);
+        // Usamos o downloadLink diretamente, que deve ser /deliverable/:orderId
+        navigate(downloadLink); 
         toast.info(`Abrindo página de acesso para "${itemName}".`);
     } else {
         // Link externo (Download) - Usamos <a> com target="_blank"
