@@ -111,33 +111,23 @@ const CheckoutPage = () => {
   };
   
   // Função para pré-determinar o status e o tipo de link
+  // REMOVIDO: A lógica de consulta ao DB foi removida daqui.
   const determineDeliveryStatus = useCallback(async (productId: string): Promise<{ status: Order['status'], link: string | null }> => {
-    // Assumimos que todos os produtos são de credenciais.
+    // Assumimos que todos os produtos são de credenciais e devem ser entregues instantaneamente.
+    // Se o Admin não configurou o Deliverable, o erro será tratado na DeliverablePage.
     
-    // 1. Verifica se o deliverable existe usando a tabela deliverables
-    console.log(`[Checkout] Verificando credenciais para Product ID: ${productId}`);
-    
-    const { data: deliverableData, error: deliverableError } = await supabase
-        .from('deliverables') 
-        .select('id')
-        .eq('product_id', productId)
-        .single();
-        
-    if (deliverableError && deliverableError.code !== 'PGRST116') {
-        console.error("[Checkout] Erro ao buscar deliverable:", deliverableError);
-    }
-        
-    if (deliverableData) {
-        console.log("[Checkout] Credenciais ENCONTRADAS. Status: Completed.");
-        // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
+    // Se o produto for do tipo credencial, assumimos COMPLETED e link interno.
+    const productDetails = products.find(p => p.id === productId);
+    if (productDetails && ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails.type || '')) {
+        console.log("[Checkout] Produto é credencial. Assumindo Status: Completed.");
         return { status: 'Completed', link: 'internal_deliverable' };
-    } else {
-        console.log("[Checkout] Credenciais NÃO ENCONTRADAS. Status: Pending.");
-        // Credenciais NÃO encontradas: Pedido será 'Pending'
-        toast.warning("Credenciais de entrega não configuradas. O pedido será marcado como Pendente para revisão do Admin.");
-        return { status: 'Pending', link: null };
     }
-  }, []);
+    
+    // Fallback para produtos que não são credenciais (ou se o tipo for 'other')
+    console.log("[Checkout] Produto não é credencial ou tipo desconhecido. Assumindo Status: Pending.");
+    return { status: 'Pending', link: null };
+    
+  }, [products]);
 
 
   const createOrderAndNotify = useCallback(async (
