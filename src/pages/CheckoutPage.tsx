@@ -118,11 +118,12 @@ const CheckoutPage = () => {
     const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails.type || '');
 
     if (isCredentialProduct) {
-        // 1. Verifica se o deliverable existe usando a VIEW segura
+        // 1. Verifica se o deliverable existe usando a tabela deliverables
         console.log(`[Checkout] Verificando credenciais para Product ID: ${productDetails.id}`);
         
+        // CORREÇÃO: Usar a tabela 'deliverables' que existe, e o RLS garantirá a segurança.
         const { data: deliverableData, error: deliverableError } = await supabase
-            .from('deliverable_status') // Usando a VIEW segura
+            .from('deliverables') 
             .select('id')
             .eq('product_id', productDetails.id)
             .single();
@@ -155,7 +156,7 @@ const CheckoutPage = () => {
     determinedLinkType: string | null
   ) => {
     if (!currentUser || cart.length === 0) return null;
-    
+
     const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
     const productName = cart.map(item => item.title).join(', ');
     const customerData = {
