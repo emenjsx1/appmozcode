@@ -4,14 +4,15 @@ import { useMarketplace } from '@/context/MarketplaceContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Key, RefreshCw, Edit, Loader2, AlertTriangle } from 'lucide-react';
+import { Key, RefreshCw, Edit, Loader2, AlertTriangle, PlusCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Deliverable } from '@/types/data';
 import { supabase } from '@/integrations/supabase/client';
 import { useAllDeliverables } from '@/hooks/use-supabase-data';
 import { format, isPast, isFuture, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import DeliverableEditModal from './DeliverableEditModal'; // Importado
+import DeliverableEditModal from './DeliverableEditModal'; 
+import DeliverableAddModal from './DeliverableAddModal'; // Importado
 
 const getExpiryBadge = (expiryDate: string | null) => {
   if (!expiryDate) return <Badge variant="secondary">Sem Validade</Badge>;
@@ -29,15 +30,16 @@ const getExpiryBadge = (expiryDate: string | null) => {
 };
 
 const AdminDeliverables: React.FC = () => {
-  const { isAdmin, refetchAllData } = useMarketplace();
+  const { isAdmin, products } = useMarketplace();
   const { data: deliverables = [], isLoading, refetch } = useAllDeliverables(isAdmin);
   
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false); // Novo estado para adição
   const [selectedDeliverable, setSelectedDeliverable] = useState<Deliverable | null>(null);
 
   const handleEdit = (deliverable: Deliverable) => {
     setSelectedDeliverable(deliverable);
-    setIsModalOpen(true);
+    setIsEditModalOpen(true);
   };
   
   if (isLoading) {
@@ -46,9 +48,14 @@ const AdminDeliverables: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-bold flex items-center">
-        <Key className="h-7 w-7 mr-3" /> Gerenciamento de Entregáveis
-      </h2>
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold flex items-center">
+          <Key className="h-7 w-7 mr-3" /> Gerenciamento de Entregáveis
+        </h2>
+        <Button onClick={() => setIsAddModalOpen(true)} className="rounded-2xl">
+          <PlusCircle className="mr-2 h-4 w-4" /> Adicionar Credencial
+        </Button>
+      </div>
       <p className="text-muted-foreground">Gerencie as credenciais de acesso e datas de renovação dos produtos digitais.</p>
       
       <Card>
@@ -100,14 +107,24 @@ const AdminDeliverables: React.FC = () => {
       {selectedDeliverable && (
         <DeliverableEditModal
           deliverable={selectedDeliverable}
-          isOpen={isModalOpen}
+          isOpen={isEditModalOpen}
           onClose={() => {
-            setIsModalOpen(false);
+            setIsEditModalOpen(false);
             setSelectedDeliverable(null);
             refetch(); // Refetch data after closing modal
           }}
         />
       )}
+      
+      <DeliverableAddModal
+        products={products}
+        isOpen={isAddModalOpen}
+        onClose={() => {
+          setIsAddModalOpen(false);
+          refetch();
+        }}
+        refetch={refetch}
+      />
     </div>
   );
 };
