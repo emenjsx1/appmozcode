@@ -29,11 +29,11 @@ import DeliverablePage from "./pages/DeliverablePage"; // Importado
 const queryClient = new QueryClient();
 
 const AppContent = () => {
-  const isLoading = usePageTransition();
+  // Removido: const isLoading = usePageTransition();
   
   return (
     <>
-      {isLoading && <PageLoader />}
+      {/* Removido: {isLoading && <PageLoader />} */}
       <Routes>
         {/* Rotas de Autenticação */}
         <Route path="/login" element={<Layout><LoginPage /></Layout>} />
