@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
 import { Button } from '@/components/ui/button';
-import { formatMetical } from '@/lib/formatters';
+import { formatMetical } from '@/lib/formatters'; // Importação garantida
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
