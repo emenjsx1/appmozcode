@@ -118,11 +118,11 @@ const CheckoutPage = () => {
     const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails.type || '');
 
     if (isCredentialProduct) {
-        // 1. Verifica se o deliverable existe
+        // 1. Verifica se o deliverable existe usando a VIEW segura
         console.log(`[Checkout] Verificando credenciais para Product ID: ${productDetails.id}`);
         
         const { data: deliverableData, error: deliverableError } = await supabase
-            .from('deliverables')
+            .from('deliverable_status') // Usando a VIEW segura
             .select('id')
             .eq('product_id', productDetails.id)
             .single();
