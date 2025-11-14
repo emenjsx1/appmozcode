@@ -14,23 +14,34 @@ interface HeroBannerProps {
 }
 
 const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLink, imageUrl }) => {
+  
+  // Verifica se a URL da imagem é o placeholder genérico
+  const isPlaceholder = imageUrl === '/placeholder.svg';
+
   return (
     <div className="w-full overflow-hidden rounded-xl shadow-xl">
-      {/* Container que define a altura: 75vh no mobile, altura automática (baseada em 16/5) no desktop */}
+      {/* Container que define a altura e adiciona o fundo sólido se for placeholder */}
       <div className={cn(
-        "relative w-full h-[75vh] lg:h-auto", // h-[75vh] para mobile
-        "lg:aspect-[16/5]" // Proporção 16:5 para desktop
+        "relative w-full h-[75vh] lg:h-auto", 
+        "lg:aspect-[16/5]",
+        isPlaceholder && "bg-primary/20 dark:bg-primary/10" // Fundo sólido se for placeholder
       )}>
+        
+        {/* Imagem de Fundo */}
         <img
           src={imageUrl}
           alt={title}
-          className="absolute inset-0 w-full h-full object-cover"
+          className={cn(
+            "absolute inset-0 w-full h-full object-cover",
+            isPlaceholder && "opacity-50" // Diminui a opacidade da imagem se for placeholder
+          )}
         />
         
         {/* Overlay de Conteúdo com Gradiente */}
         <div className={cn(
             "absolute inset-0 flex items-center p-6 sm:p-10 md:p-16",
-            "bg-gradient-to-r from-black/60 to-transparent" // Gradiente escuro para legibilidade
+            // Gradiente sutil para garantir legibilidade do texto branco
+            "bg-gradient-to-r from-black/50 to-transparent" 
         )}>
           <div className="max-w-lg text-white space-y-3">
             <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight">
