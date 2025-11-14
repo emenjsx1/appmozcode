@@ -8,7 +8,7 @@ interface OrderEmailData {
   orderId: string;
   total: string; // Formatado
   downloadLink: string | null;
-  items: { name: string; quantity: number; price: string }[]; // price formatado
+  items: { name: string; quantity: number; price: string; productId: string; planDetails: string | null }[]; // Adicionado productId e planDetails
 }
 
 interface TicketEmailData {
@@ -19,7 +19,7 @@ interface TicketEmailData {
   adminResponse: string;
 }
 
-type EmailType = 'order_confirmation' | 'ticket_response' | 'manual_email'; // Adicionando 'manual_email' ao tipo
+type EmailType = 'order_confirmation' | 'ticket_response' | 'manual_email' | 'welcome_signup'; // Adicionando 'manual_email' ao tipo
 
 interface ManualEmailData {
     subject: string;

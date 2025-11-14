@@ -359,6 +359,27 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (result.error) throw new Error(`Falha ao atualizar estoque: ${result.error.message}`);
           });
       }
+      
+      // 4. Prepara e envia o e-mail de confirmação (AGORA COM product_id)
+      const emailData = {
+          customerName: currentUser.full_name,
+          orderId: orderId,
+          total: formatMetical(total),
+          downloadLink: finalDownloadLink, 
+          items: cart.map(item => ({
+              name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
+              quantity: item.quantity,
+              price: formatMetical(item.planPrice || item.price),
+              productId: item.id, // Passando o ID do produto
+              planDetails: item.selectedPlan || null, // Passando detalhes do plano
+          }))
+      };
+      await sendEmailNotification({
+          type: 'order_confirmation',
+          data: emailData,
+          recipientEmail: currentUser.email,
+      });
+
 
       setCart([]);
       queryClient.invalidateQueries({ queryKey: ['orders'] });

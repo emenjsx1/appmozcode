@@ -1,8 +1,20 @@
 import { Resend } from "https://esm.sh/resend@3.5.0";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
 const resend = new Resend(RESEND_API_KEY);
+
+// Cliente Supabase com Service Role para acesso irrestrito (necessário para ler 'deliverables')
+const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+    }
+});
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,22 +22,63 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
-// Função auxiliar para verificar se a string é JSON de credenciais
-function tryParseDeliverableJson(link: string | null): any | null {
-    if (!link) return null;
-    try {
-        const data = JSON.parse(link);
-        if (data && typeof data === 'object' && 'email' in data && 'password' in data) {
-            return data;
+// Função para buscar e formatar detalhes do entregável
+async function fetchAndFormatDeliverables(items: any[]): Promise<string> {
+    let deliverablesHtml = '';
+    
+    for (const item of items) {
+        const { productId, name, quantity, price, planDetails } = item;
+        
+        // 1. Buscar o Deliverable (Credencial Mestra)
+        const { data: deliverable, error } = await supabaseAdmin
+            .from('deliverables')
+            .select('platform, email, password, rules_text')
+            .eq('product_id', productId)
+            .single();
+            
+        if (error && error.code !== 'PGRST116') {
+            console.error(`Error fetching deliverable for product ${productId}:`, error);
         }
-        return null;
-    } catch (e) {
-        return null;
+        
+        deliverablesHtml += `
+            <div style="margin-top: 20px; padding: 15px; border: 1px solid #eee; border-radius: 5px;">
+                <p style="font-size: 1.1em; font-weight: bold; color: #6c63ff;">${name} (Qtd: ${quantity})</p>
+                
+                ${deliverable ? `
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9em;">
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0; width: 30%;">Plataforma:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd;">${deliverable.platform || 'N/A'}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">E-mail da Conta:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${deliverable.email}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Senha da Conta:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${deliverable.password}</td>
+                        </tr>
+                        ${planDetails ? `
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Plano:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd;">${planDetails}</td>
+                        </tr>
+                        ` : ''}
+                    </table>
+                    <p style="margin-top: 10px; color: #cc0000; font-weight: bold;">ATENÇÃO: Leia as regras de uso na sua área de perfil antes de usar a conta.</p>
+                ` : `
+                    <p style="color: #cc0000;">⚠️ Credenciais de acesso não configuradas pelo administrador. O link de acesso será disponibilizado em breve na sua área de perfil.</p>
+                `}
+            </div>
+        `;
     }
+    
+    return deliverablesHtml;
 }
 
+
 // Função para gerar HTML simples para os e-mails
-const generateEmailHtml = (type: string, data: any): { html: string; subject: string } => {
+const generateEmailHtml = async (type: string, data: any): Promise<{ html: string; subject: string }> => {
     let subject = "Notificação MozCodes";
     let bodyContent = "";
 
@@ -33,55 +86,20 @@ const generateEmailHtml = (type: string, data: any): { html: string; subject: st
         case 'order_confirmation':
             subject = `Confirmação de Pedido #${data.orderId.substring(0, 8)} - MozCodes`;
             
-            const deliverableData = tryParseDeliverableJson(data.downloadLink);
-            let accessSection = '';
-
-            if (deliverableData) {
-                // Se for credenciais
-                accessSection = `
-                    <p style="font-size: 1.1em; font-weight: bold; color: #6c63ff; margin-top: 20px;">Detalhes de Acesso Imediato:</p>
-                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
-                        <tr>
-                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Plataforma:</td>
-                            <td style="padding: 8px; border: 1px solid #ddd;">${deliverableData.platform}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">E-mail:</td>
-                            <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${deliverableData.email}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Senha:</td>
-                            <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${deliverableData.password}</td>
-                        </tr>
-                        ${deliverableData.expiry_date ? `
-                        <tr>
-                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Validade:</td>
-                            <td style="padding: 8px; border: 1px solid #ddd;">${new Date(deliverableData.expiry_date).toLocaleDateString()}</td>
-                        </tr>
-                        ` : ''}
-                    </table>
-                    <p style="margin-top: 15px; color: #cc0000; font-weight: bold;">ATENÇÃO: Leia as regras de uso na sua área de perfil antes de usar a conta.</p>
-                `;
-            } else if (data.downloadLink) {
-                // Se for URL tradicional
-                accessSection = `
-                    <p style="margin-top: 20px;">Seu produto está pronto para download:</p>
-                    <p><a href="${data.downloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Acessar/Baixar Produtos</a></p>
-                `;
-            } else {
-                accessSection = `<p style="margin-top: 20px;">O link de acesso será disponibilizado em breve na sua área de perfil.</p>`;
-            }
+            // Busca e formata os detalhes das credenciais
+            const deliverablesHtml = await fetchAndFormatDeliverables(data.items);
 
             bodyContent = `
                 <p>Obrigado pela sua compra, ${data.customerName}!</p>
                 <p>Seu pedido <strong>#${data.orderId.substring(0, 8)}</strong> foi processado com sucesso.</p>
                 <p><strong>Total Pago:</strong> ${data.total}</p>
-                <p><strong>Itens:</strong></p>
-                <ul>
-                    ${data.items.map((item: any) => `<li>${item.quantity}x ${item.name} (${item.price})</li>`).join('')}
-                </ul>
-                ${accessSection}
-                <p style="margin-top: 20px;">Você pode ver o histórico completo na sua área de perfil.</p>
+                
+                <h3 style="font-size: 1.2em; margin-top: 25px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Detalhes de Acesso Imediato:</h3>
+                
+                ${deliverablesHtml}
+                
+                <p style="margin-top: 20px;">Você pode ver o histórico completo e as regras de uso na sua área de perfil:</p>
+                <p><a href="${data.downloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Abrir Produto na Plataforma</a></p>
             `;
             break;
         case 'ticket_response':
@@ -167,7 +185,8 @@ serve(async (req) => {
         });
       }
       
-      const { html, subject } = generateEmailHtml(type, data);
+      // A função generateEmailHtml agora é assíncrona
+      const { html, subject } = await generateEmailHtml(type, data);
 
       const sendResult = await resend.emails.send({
         from: "MozCodes <info@mozcodes.space>", // REMETENTE ATUALIZADO
