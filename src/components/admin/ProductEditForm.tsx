@@ -22,7 +22,7 @@ interface ProductEditFormProps {
 }
 
 // Tipos de produto simulados
-const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "music", "course", "other"];
+const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "other"]; // Ajustado para tipos de credencial
 const PRODUCT_STATUSES = ["Active", "Paused", "Removed"];
 
 const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, isOpen, onClose }) => {
@@ -98,12 +98,8 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
     e.preventDefault();
     setIsSubmitting(true);
     
-    // Se for um produto de credencial, definimos o download_link para a rota interna
-    const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(formData.type);
-    
-    // Se for credencial, o download_link do PRODUTO deve ser a rota interna.
-    // Se não for credencial, usamos o file_url original.
-    const downloadLink = isCredentialProduct ? `/deliverable/${product.id}` : product.file_url; 
+    // Se todos os produtos são de credenciais, o download_link deve ser a rota interna.
+    const downloadLink = `/deliverable/${product.id}`; 
 
     const payload = {
       title: formData.title,
@@ -117,7 +113,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       type: formData.type,
       thumbnail_url: imagePreview,
       is_featured: formData.is_featured,
-      // Atualiza o download_link para a rota interna se for credencial
+      // Atualiza o download_link para a rota interna
       download_link: downloadLink, 
     };
 
@@ -231,7 +227,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="type">Tipo de Produto</Label>
+              <Label htmlFor="type">Tipo de Produto (Credencial)</Label>
               <Select 
                 value={formData.type} 
                 onValueChange={(value) => handleSelectChange('type', value)}

@@ -63,6 +63,17 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
             });
           } else if (error && error.code !== 'PGRST116') {
             toast.error("Erro ao carregar credenciais: " + error.message);
+          } else {
+            // Se não encontrou, reseta o formulário para o estado inicial de criação
+            setDeliverable(null);
+            setFormData(prev => ({
+                ...prev,
+                platform: '',
+                email: '',
+                password: '',
+                expiry_date: format(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'), // 30 dias padrão
+                rules_text: DEFAULT_RULES.trim(),
+            }));
           }
           setIsLoading(false);
         });
@@ -77,6 +88,11 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     setFormData(prev => ({ ...prev, [name]: value }));
   };
   
+  const handleCopy = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    toast.info(`${label} copiado!`);
+  };
+
   const handleSaveDeliverable = async () => {
     if (!productId) {
         toast.error("Salve o produto primeiro para associar as credenciais.");
@@ -102,11 +118,11 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     };
 
     try {
-      let error;
+      let data, error;
       if (deliverable) {
         ({ error } = await supabase.from('deliverables').update(payload).eq('id', deliverable.id));
       } else {
-        ({ error } = await supabase.from('deliverables').insert(payload).select().single());
+        ({ data, error } = await supabase.from('deliverables').insert(payload).select().single());
       }
 
       if (error) throw new Error(error.message);
@@ -114,7 +130,7 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
       toast.dismiss(loadingToastId);
       toast.success(`Credenciais ${deliverable ? 'atualizadas' : 'criadas'} com sucesso!`);
       // Força o reload do estado local
-      setDeliverable(prev => ({ ...prev, ...payload, id: prev?.id || (error as any)?.id || 'new' } as Deliverable)); 
+      setDeliverable(prev => ({ ...prev, ...payload, id: prev?.id || data?.id || 'new' } as Deliverable)); 
     } catch (error) {
       toast.dismiss(loadingToastId);
       toast.error("Erro ao salvar credenciais: " + (error as Error).message);
@@ -123,11 +139,6 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     }
   };
   
-  const handleCopy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    toast.info(`${label} copiado!`);
-  };
-
   // Se o produto ainda não foi criado, não exibe o formulário de credenciais
   if (!productId) {
     return (

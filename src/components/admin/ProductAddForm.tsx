@@ -20,8 +20,8 @@ interface ProductAddFormProps {
   onClose: () => void;
 }
 
-// Tipos de produto simulados
-const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "music", "course", "other"];
+// Tipos de produto simulados (Todos são credenciais)
+const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "other"]; // Removendo 'music' e 'course' se não forem credenciais
 const PRODUCT_STATUSES = ["Active", "Paused", "Removed"];
 
 const initialFormData = {
@@ -33,7 +33,7 @@ const initialFormData = {
   stock: 0,
   status: 'Active' as Product['status'],
   category_id: '',
-  type: PRODUCT_TYPES[0],
+  type: PRODUCT_TYPES[0], // Padrão para o primeiro tipo de credencial
   thumbnail_url: '',
   is_featured: false,
 };
@@ -51,6 +51,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       setFormData({
         ...initialFormData,
         category_id: categories[0]?.id || '',
+        type: PRODUCT_TYPES[0], // Garante que o tipo padrão seja credencial
       });
       setImagePreview('');
       setNewProductId(null);
@@ -114,11 +115,9 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
         return;
     }
     
-    // Determina o link de download inicial
-    const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(formData.type);
-    // Se for credencial, o link aponta para a rota interna, usando o ID do produto como placeholder para o orderId
+    // Todos os produtos são de credenciais, então o download_link aponta para a rota interna.
     // Usamos um placeholder temporário que será substituído pelo ID real após a inserção.
-    const initialDownloadLink = isCredentialProduct ? `/deliverable/temp-id` : null; 
+    const initialDownloadLink = `/deliverable/temp-id`; 
 
     const payload = {
       title: formData.title,
@@ -148,22 +147,19 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       const productId = data.id;
       
       // Atualiza o produto com o ID real na rota interna
-      if (isCredentialProduct) {
-          const finalDownloadLink = `/deliverable/${productId}`;
-          const { error: updateError } = await supabase
-              .from('products')
-              .update({ download_link: finalDownloadLink })
-              .eq('id', productId);
-              
-          if (updateError) throw new Error(updateError.message);
-      }
+      const finalDownloadLink = `/deliverable/${productId}`;
+      const { error: updateError } = await supabase
+          .from('products')
+          .update({ download_link: finalDownloadLink })
+          .eq('id', productId);
+          
+      if (updateError) throw new Error(updateError.message);
       
-      // Se o produto foi criado, armazena o ID para o DeliverableManagement
+      // Armazena o ID para o DeliverableManagement
       setNewProductId(productId);
 
       toast.success(`Produto "${formData.title}" adicionado com sucesso! Agora adicione as credenciais.`);
       queryClient.invalidateQueries({ queryKey: ['products'] });
-      // Não fechar o modal, apenas permite que o admin preencha as credenciais
       
     } catch (error) {
       toast.error("Erro ao adicionar produto: " + (error as Error).message);
@@ -245,7 +241,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="type">Tipo de Produto</Label>
+              <Label htmlFor="type">Tipo de Produto (Credencial)</Label>
               <Select 
                 value={formData.type} 
                 onValueChange={(value) => handleSelectChange('type', value)}
