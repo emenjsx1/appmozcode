@@ -266,12 +266,7 @@ const OrderHistory = () => {
           </CardContent>
         </Card>
         
-        <TicketViewModal 
-            ticket={selectedTicket}
-            isOpen={isModalOpen}
-            onClose={() => setIsModalOpen(false)}
-            refetch={refetchAllData}
-        />
+        {/* REMOVIDO: TicketViewModal e variáveis de estado de ticket */}
     </>
   );
 };
