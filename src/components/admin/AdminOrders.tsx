@@ -76,21 +76,10 @@ const AdminOrders = () => {
     try {
       const updatePayload: Partial<Order> = { status: newStatus };
       
-      // Se concluindo, garantimos que o download_link seja a rota interna se for um produto de credencial
+      // Se concluindo, garantimos que o download_link seja a rota interna
       if (newStatus === 'Completed') {
-        const firstItem = order.order_items?.[0];
-        if (firstItem?.product_id) {
-            const productDetails = products.find(p => p.id === firstItem.product_id);
-            const isCredentialProduct = ['streaming', 'software', 'giftcard', 'credit'].includes(productDetails?.type || '');
-            
-            if (isCredentialProduct) {
-                // Define o link para a rota interna, usando o ID do pedido
-                updatePayload.download_link = `/deliverable/${order.id}`;
-            } else if (productDetails?.file_url) {
-                // Se for produto de download direto
-                updatePayload.download_link = productDetails.file_url;
-            }
-        }
+        // Como todos os produtos são de credenciais, forçamos o link interno
+        updatePayload.download_link = `/deliverable/${order.id}`;
       }
 
       const { error } = await supabase

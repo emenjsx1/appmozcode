@@ -171,28 +171,33 @@ const ProfileOverview = () => {
 
 const AccessButton: React.FC<{ itemName: string, downloadLink: string | null, orderId: string, navigate: ReturnType<typeof useNavigate> }> = ({ itemName, downloadLink, orderId, navigate }) => {
   
-  // Assumimos que o downloadLink é sempre a rota interna /deliverable/:orderId
+  // 1. Verifica se o link é a rota interna de credenciais
   const isInternalDeliverable = !!downloadLink && downloadLink.startsWith('/deliverable/');
   
   const getIcon = () => {
-    // Se for link interno, sempre mostra a chave (credenciais)
     if (isInternalDeliverable) return <Key className="h-4 w-4 mr-2" />;
-    // Fallback para download, embora não deva ocorrer
     return <Download className="h-4 w-4 mr-2" />;
   };
 
   const getLabel = () => {
-    // Se for link interno, sempre mostra "Abrir Produto"
     if (isInternalDeliverable) return "Abrir Produto";
-    // Fallback
     return "Acessar";
   };
 
   if (!downloadLink) {
       return <Button variant="outline" size="sm" disabled>Pendente</Button>;
   }
+  
+  // 2. Tratamento de erro para links incompletos (como 'internal_deliverable')
+  if (downloadLink === 'internal_deliverable') {
+      return (
+          <Button variant="destructive" size="sm" disabled onClick={() => toast.error("Link de acesso incompleto. Contate o suporte.")}>
+              <AlertTriangle className="h-4 w-4 mr-2" /> Erro no Link
+          </Button>
+      );
+  }
 
-  // Usamos sempre o Link do React Router para navegação interna
+  // 3. Usamos sempre o Link do React Router para navegação interna
   return (
       <Link to={downloadLink} className="w-full">
           <Button variant="secondary" size="sm" className="w-full">
