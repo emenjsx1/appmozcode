@@ -141,6 +141,69 @@ const CheckoutPage = () => {
   }, [products]);
 
 
+  const createOrderAndNotify = useCallback(async (
+    orderStatus: Order['status'], 
+    paymentRef: string, 
+    determinedLinkType: string | null
+  ) => {
+    if (!currentUser || cart.length === 0) return null;
+    
+    const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    const productName = cart.map(item => item.title).join(', ');
+    const customerData = {
+        full_name: contactInfo.full_name,
+        email: contactInfo.email,
+        phone: contactInfo.phone.replace(/\s/g, ''),
+    };
+    
+    // 1. Cria a ordem no DB com o status determinado
+    const orderIdFromSupabase = await checkout(
+        selectedPaymentMethod, 
+        paymentRef, 
+        orderStatus, 
+        determinedLinkType === 'internal_deliverable' ? 'internal_deliverable' : determinedLinkType || undefined
+    ); 
+    
+    // 2. Define o link final para notificações
+    let finalLink: string | null = null;
+    if (determinedLinkType === 'internal_deliverable' && orderIdFromSupabase) {
+        finalLink = `/deliverable/${orderIdFromSupabase}`;
+    } else if (typeof determinedLinkType === 'string') {
+        finalLink = determinedLinkType;
+    }
+    setFinalDownloadLink(finalLink); // Armazena o link final no estado
+
+    // 3. Envio de E-mail de Confirmação (apenas se o status for Completed ou Pending)
+    if (orderStatus !== 'Cancelled' && orderStatus !== 'Refunded') {
+        const emailData = {
+            customerName: contactInfo.full_name,
+            orderId: orderIdFromSupabase || paymentRef,
+            total: formatMetical(total),
+            downloadLink: finalLink, // Passa o link/rota interna
+            items: cart.map(item => ({
+                name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
+                quantity: item.quantity,
+                price: formatMetical(item.planPrice || item.price),
+            }))
+        };
+        await sendEmailNotification({
+            type: 'order_confirmation',
+            data: emailData,
+            recipientEmail: currentUser.email,
+        });
+    }
+    
+    // 4. Notificações de Venda (apenas se o status for Completed)
+    if (orderStatus === 'Completed') {
+        await sendPushNotifications(customerData, total, productName); 
+        trackFacebookPurchase(total, selectedPaymentMethod, productName);
+        await sendToUtmify("paid", paymentRef, customerData, total, utmData, productName);
+    }
+    
+    return orderIdFromSupabase;
+  }, [currentUser, cart, total, contactInfo, checkout, selectedPaymentMethod, utmData]);
+
+
   const handleFinalizePurchase = useCallback(async (e: React.FormEvent) => {
     if (e && 'preventDefault' in e) {
         e.preventDefault();
@@ -196,46 +259,8 @@ const CheckoutPage = () => {
         // 3a. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
         
-        // 3b. Cria a ordem no DB com o status determinado
-        // O link de download é definido AQUI, usando o ID do pedido real do Supabase
-        const orderIdFromSupabase = await checkout(
-            selectedPaymentMethod, 
-            tempOrderId, 
-            determinedStatus, 
-            determinedLinkType === 'internal_deliverable' ? 'internal_deliverable' : determinedLinkType || undefined
-        ); 
-        
-        // 3c. Define o link final para notificações
-        let finalLink: string | null = null;
-        if (determinedLinkType === 'internal_deliverable' && orderIdFromSupabase) {
-            finalLink = `/deliverable/${orderIdFromSupabase}`;
-        } else if (typeof determinedLinkType === 'string') {
-            finalLink = determinedLinkType;
-        }
-        setFinalDownloadLink(finalLink); // Armazena o link final no estado
-
-        // 3d. Envia notificações e rastreamento (apenas se o pagamento foi aprovado)
-        await sendPushNotifications(customerData, total, productName); 
-        trackFacebookPurchase(total, selectedPaymentMethod, productName);
-        await sendToUtmify("paid", tempOrderId, customerData, total, utmData, productName);
-        
-        // 3e. Envio de E-mail de Confirmação
-        const emailData = {
-            customerName: contactInfo.full_name,
-            orderId: orderIdFromSupabase || tempOrderId,
-            total: formatMetical(total),
-            downloadLink: finalLink, // Passa o link/rota interna
-            items: cart.map(item => ({
-                name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
-                quantity: item.quantity,
-                price: formatMetical(item.planPrice || item.price),
-            }))
-        };
-        await sendEmailNotification({
-            type: 'order_confirmation',
-            data: emailData,
-            recipientEmail: currentUser.email,
-        });
+        // 3b. Cria a ordem no DB e envia notificações
+        await createOrderAndNotify(determinedStatus, tempOrderId, determinedLinkType);
         
         // 4. Redireciona para o histórico de compras
         setPaymentStatus('success');
@@ -259,7 +284,41 @@ const CheckoutPage = () => {
     } finally {
         setIsProcessing(false);
     }
-  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, products, hasCriticalIssues, determineDeliveryStatus]);
+  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, products, hasCriticalIssues, determineDeliveryStatus, createOrderAndNotify]);
+  
+  
+  // NOVO: Função para criar pedido Pendente manualmente
+  const handleManualPendingOrder = useCallback(async () => {
+    setIsErrorModalOpen(false);
+    setIsProcessing(true);
+    setPaymentStatus('processing');
+    
+    const tempOrderId = Date.now().toString(); 
+    const firstItem = cart[0];
+    const { link: determinedLinkType } = await determineDeliveryStatus(firstItem.id);
+    
+    try {
+        // 1. Atualiza o perfil do usuário (nome e telefone)
+        await updateUserProfile({ phone: contactInfo.phone.replace(/\s/g, ''), full_name: contactInfo.full_name });
+        
+        // 2. Cria a ordem no DB como PENDENTE
+        await createOrderAndNotify('Pending', tempOrderId, determinedLinkType);
+        
+        // 3. Notifica o usuário e redireciona
+        toast.warning("Pedido registrado como PENDENTE. Por favor, aguarde a verificação manual do administrador.", { duration: 8000 });
+        
+        setTimeout(() => {
+            navigate('/profile/orders');
+        }, 500);
+        
+    } catch (error) {
+        toast.error("Erro ao registrar pedido pendente: " + (error as Error).message);
+    } finally {
+        setIsProcessing(false);
+        setPaymentStatus('failure'); // Mantém o status de falha para evitar loop
+    }
+  }, [cart, contactInfo, updateUserProfile, navigate, determineDeliveryStatus, createOrderAndNotify]);
+
 
   if (!currentUser || cart.length === 0 || hasCriticalIssues) {
     return null; 
@@ -297,20 +356,30 @@ const CheckoutPage = () => {
         <AlertDialogHeader>
           <AlertDialogTitle className="text-destructive">Falha no Pagamento</AlertDialogTitle>
           <AlertDialogDescription>
-            Ocorreu um erro ao processar seu pagamento. Detalhes: {lastError}
-            <br /><br />
-            Deseja tentar novamente com os mesmos dados?
+            Ocorreu um erro ao processar seu pagamento. Detalhes: 
+            <p className="mt-2 font-semibold text-foreground break-words">{lastError}</p>
+            <br />
+            Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => navigate('/cart')}>Voltar ao Carrinho</AlertDialogCancel>
-          <AlertDialogAction onClick={(e) => {
-            setIsErrorModalOpen(false);
-            // Corrigido: Passando o evento sintético correto
-            handleFinalizePurchase(e as unknown as React.FormEvent); 
-          }}>
-            Tentar Novamente
-          </AlertDialogAction>
+        <AlertDialogFooter className="flex flex-col sm:flex-row sm:justify-between">
+          <Button 
+            variant="secondary" 
+            onClick={handleManualPendingOrder}
+            className="w-full sm:w-auto mb-2 sm:mb-0"
+          >
+            Reportar Pagamento (Criar Pedido Pendente)
+          </Button>
+          <div className="flex space-x-2 w-full sm:w-auto justify-end">
+            <AlertDialogCancel onClick={() => navigate('/cart')}>Voltar ao Carrinho</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => {
+              setIsErrorModalOpen(false);
+              // Corrigido: Passando o evento sintético correto
+              handleFinalizePurchase(e as unknown as React.FormEvent); 
+            }}>
+              Tentar Novamente
+            </AlertDialogAction>
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

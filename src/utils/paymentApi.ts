@@ -61,14 +61,21 @@ export const processPaymentApi = async (
             })
         });
 
-        const responseData = await response.json();
+        let responseData: any;
+        try {
+            responseData = await response.json();
+        } catch (e) {
+            // Se a resposta não for JSON, usamos um fallback
+            responseData = { message: `Erro desconhecido na API ${method.toUpperCase()}. Status: ${response.status}` };
+        }
 
         if (response.status === 200) {
             // Sucesso na requisição, conforme a lógica do usuário
             return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." };
         } else {
-            // Erro na API
-            return { success: false, message: responseData.message || `Erro na API ${method.toUpperCase()}. Status: ${response.status}` };
+            // Erro na API (400, 500, etc.)
+            const detailedMessage = responseData.message || responseData.error || `Erro na API ${method.toUpperCase()}. Status: ${response.status}`;
+            return { success: false, message: detailedMessage };
         }
     } catch (error) {
         console.error("Erro de rede/fetch:", error);
