@@ -7,6 +7,7 @@ import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 import { formatMetical } from '@/lib/formatters'; // <-- IMPORTAÇÃO ADICIONADA
+import { sendEmailNotification } from "@/utils/email"; // Importação adicionada
 
 // --- Tipos ---
 export type CartItem = Product & { quantity: number; selectedPlan?: string; planPrice?: number };
@@ -145,8 +146,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     });
 
     return () => subscription.unsubscribe();
-  }, []);
-  
+  }, [isAdmin]); // Adicionado isAdmin para garantir que o hook de dados seja reavaliado
+
   // --- Side Effects ---
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_CART, JSON.stringify(cart));
@@ -374,11 +375,19 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               planDetails: item.selectedPlan || null, // Passando detalhes do plano
           }))
       };
-      await sendEmailNotification({
-          type: 'order_confirmation',
-          data: emailData,
-          recipientEmail: currentUser.email,
-      });
+      
+      // --- LOGGING DO ERRO DE E-MAIL ---
+      try {
+          await sendEmailNotification({
+              type: 'order_confirmation',
+              data: emailData,
+              recipientEmail: currentUser.email,
+          });
+      } catch (emailError) {
+          console.error("FATAL ERROR: Failed to send order confirmation email:", emailError);
+          // Não lançamos o erro fatal aqui para não interromper o checkout, mas logamos.
+      }
+      // --- FIM DO LOGGING DO ERRO DE E-MAIL ---
 
 
       setCart([]);
