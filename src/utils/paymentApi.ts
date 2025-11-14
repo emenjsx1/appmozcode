@@ -3,6 +3,7 @@ import { toast } from "sonner";
 // =================================================================
 // ⚠️ AVISO DE SEGURANÇA: ESTAS CHAVES ESTÃO HARDCODED NO CÓDIGO-FONTE.
 // Recomenda-se fortemente usar variáveis de ambiente para produção.
+// O ACCESS_TOKEN ATUALMENTE ESTÁ RETORNANDO 401 (Unauthorized).
 // =================================================================
 
 // Chaves fornecidas pelo usuário (HARDCODED)
@@ -76,7 +77,7 @@ export const processPaymentApi = async (
             // Sucesso na requisição, conforme a lógica do usuário
             return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." };
         } else {
-            // Erro na API (400, 500, etc.)
+            // Erro na API (400, 401, 500, etc.)
             const detailedMessage = responseData.message || responseData.error || `Erro na API ${method.toUpperCase()}. Status: ${response.status}`;
             return { success: false, message: detailedMessage };
         }
