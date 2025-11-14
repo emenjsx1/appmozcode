@@ -358,7 +358,6 @@ const CheckoutPage = () => {
           <AlertDialogDescription>
             Ocorreu um erro ao processar seu pagamento. Detalhes: 
             <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span>
-            <br />
             Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.
           </AlertDialogDescription>
         </AlertDialogHeader>
