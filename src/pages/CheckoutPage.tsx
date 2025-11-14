@@ -119,16 +119,24 @@ const CheckoutPage = () => {
 
     if (isCredentialProduct) {
         // 1. Verifica se o deliverable existe
-        const { data: deliverableData } = await supabase
+        console.log(`[Checkout] Verificando credenciais para Product ID: ${productDetails.id}`);
+        
+        const { data: deliverableData, error: deliverableError } = await supabase
             .from('deliverables')
             .select('id')
             .eq('product_id', productDetails.id)
             .single();
             
+        if (deliverableError && deliverableError.code !== 'PGRST116') {
+            console.error("[Checkout] Erro ao buscar deliverable:", deliverableError);
+        }
+            
         if (deliverableData) {
+            console.log("[Checkout] Credenciais ENCONTRADAS. Status: Completed.");
             // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
             return { status: 'Completed', link: 'internal_deliverable' };
         } else {
+            console.log("[Checkout] Credenciais NÃO ENCONTRADAS. Status: Pending.");
             // Credenciais NÃO encontradas: Pedido será 'Pending'
             toast.warning("Credenciais de entrega não configuradas. O pedido será marcado como Pendente para revisão do Admin.");
             return { status: 'Pending', link: null };
