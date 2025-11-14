@@ -47,9 +47,9 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     if (productId) {
       setIsLoading(true);
       supabase.from('deliverables')
-        .select('*')
+        .select('*, products(title)') // Adicionando o JOIN que estava falhando
         .eq('product_id', productId)
-        .limit(1) // Usamos limit(1) em vez de single() para ser mais tolerante a RLS/406
+        .limit(1) 
         .then(({ data, error }) => {
           if (error) {
             console.error("Erro ao carregar credenciais:", error);
