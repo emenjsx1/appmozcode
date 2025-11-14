@@ -1,23 +1,40 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Trash2, Minus, Plus, ShoppingCart, AlertTriangle } from 'lucide-react';
+import { Trash2, Minus, Plus, ShoppingCart, AlertTriangle, Tag, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
+import { Label } from '@/components/ui/label';
 
 const CartPage = () => {
-  const { cart, removeFromCart, updateCartQuantity, currentUser, products } = useMarketplace();
+  const { cart, removeFromCart, updateCartQuantity, currentUser, products, appliedCoupon, applyCoupon, removeCoupon } = useMarketplace();
   const navigate = useNavigate();
+  
+  const [couponInput, setCouponInput] = useState('');
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
 
   const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
   const shipping = 0.00; // Produtos digitais, frete zero
-  const total = subtotal + shipping;
   
+  // Cálculo do desconto
+  const discount = useMemo(() => {
+    if (!appliedCoupon || cart.length === 0) return 0;
+    
+    if (appliedCoupon.discount_type === 'percentage') {
+        return subtotal * (appliedCoupon.discount_value / 100);
+    } else if (appliedCoupon.discount_type === 'fixed') {
+        return appliedCoupon.discount_value;
+    }
+    return 0;
+  }, [cart, appliedCoupon, subtotal]);
+  
+  const total = subtotal + shipping - discount;
+
   // Verifica se há problemas de estoque ou indisponibilidade
   const cartIssues = useMemo(() => {
     return cart.map(item => {
@@ -49,6 +66,23 @@ const CartPage = () => {
       return;
     }
     navigate('/checkout');
+  };
+  
+  const handleApplyCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!couponInput.trim()) return;
+    
+    setIsApplyingCoupon(true);
+    try {
+        const success = await applyCoupon(couponInput.trim());
+        if (success) {
+            setCouponInput('');
+        }
+    } catch (error) {
+        // Erro tratado no contexto
+    } finally {
+        setIsApplyingCoupon(false);
+    }
   };
 
   if (cart.length === 0) {
@@ -161,37 +195,79 @@ const CartPage = () => {
           })}
         </div>
 
-        {/* Resumo do Pedido */}
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Resumo do Pedido</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex justify-between">
-              <span>Subtotal:</span>
-              <span className="font-medium">{formatMetical(subtotal)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Frete (Digital):</span>
-              <span className="font-medium">{formatMetical(shipping)}</span>
-            </div>
-            <Separator />
-            <div className="flex justify-between text-xl font-bold pt-2">
-              <span>Total:</span>
-              <span>{formatMetical(total)}</span>
-            </div>
-          </CardContent>
-          <CardFooter>
-            <Button 
-              onClick={handleProceedToCheckout} 
-              className="w-full" 
-              size="lg" 
-              disabled={cart.length === 0 || hasCriticalIssues}
-            >
-              {currentUser ? "Ir para o Checkout" : "Faça Login para Finalizar"}
-            </Button>
-          </CardFooter>
-        </Card>
+        {/* Resumo do Pedido e Cupom */}
+        <div className="lg:col-span-1 space-y-4">
+            {/* Aplicação de Cupom */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-xl flex items-center"><Tag className="h-5 w-5 mr-2" /> Cupom de Desconto</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    {appliedCoupon ? (
+                        <div className="flex justify-between items-center p-3 bg-green-100 dark:bg-green-900 rounded-lg border border-green-500">
+                            <p className="font-semibold text-green-800 dark:text-green-300">
+                                Cupom Aplicado: {appliedCoupon.code}
+                            </p>
+                            <Button size="icon" variant="ghost" onClick={removeCoupon} title="Remover Cupom">
+                                <X className="h-4 w-4 text-red-500" />
+                            </Button>
+                        </div>
+                    ) : (
+                        <form onSubmit={handleApplyCoupon} className="flex space-x-2">
+                            <Input 
+                                placeholder="Insira o código do cupom" 
+                                value={couponInput}
+                                onChange={(e) => setCouponInput(e.target.value)}
+                                disabled={isApplyingCoupon}
+                            />
+                            <Button type="submit" disabled={isApplyingCoupon || !couponInput.trim()}>
+                                {isApplyingCoupon ? "Aplicando..." : "Aplicar"}
+                            </Button>
+                        </form>
+                    )}
+                </CardContent>
+            </Card>
+            
+            {/* Resumo do Pedido */}
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle>Resumo do Pedido</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="flex justify-between">
+                  <span>Subtotal:</span>
+                  <span className="font-medium">{formatMetical(subtotal)}</span>
+                </div>
+                
+                {discount > 0 && (
+                    <div className="flex justify-between text-green-600 dark:text-green-400 font-semibold">
+                      <span>Desconto ({appliedCoupon?.discount_type === 'percentage' ? `${appliedCoupon.discount_value}%` : 'Fixo'}):</span>
+                      <span>- {formatMetical(discount)}</span>
+                    </div>
+                )}
+                
+                <div className="flex justify-between">
+                  <span>Frete (Digital):</span>
+                  <span className="font-medium">{formatMetical(shipping)}</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between text-xl font-bold pt-2">
+                  <span>Total:</span>
+                  <span>{formatMetical(total)}</span>
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button 
+                  onClick={handleProceedToCheckout} 
+                  className="w-full" 
+                  size="lg" 
+                  disabled={cart.length === 0 || hasCriticalIssues}
+                >
+                  {currentUser ? "Ir para o Checkout" : "Faça Login para Finalizar"}
+                </Button>
+              </CardFooter>
+            </Card>
+        </div>
       </div>
       
       {/* Sugestões de Upsell (Opcional) */}

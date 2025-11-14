@@ -7,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatMetical } from '@/lib/formatters';
-import { Phone, Mail, ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
+import { Phone, Mail, ArrowRight, Loader2, AlertTriangle, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
@@ -21,7 +21,7 @@ import { Order, Deliverable } from '@/types/data';
 const PAYMENT_TIMEOUT_SECONDS = 180;
 
 const CheckoutPage = () => {
-  const { cart, currentUser, checkout, updateUserProfile, products } = useMarketplace();
+  const { cart, currentUser, checkout, updateUserProfile, products, appliedCoupon, affiliateCode } = useMarketplace();
   const navigate = useNavigate();
   
   const [contactInfo, setContactInfo] = useState({
@@ -43,11 +43,25 @@ const CheckoutPage = () => {
 
   const utmData = useMemo(() => getUtmParameters(), []);
 
-  const total = useMemo(() => 
+  const subtotal = useMemo(() => 
     cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0), 
     [cart]
   );
   
+  // Cálculo do desconto
+  const discount = useMemo(() => {
+    if (!appliedCoupon || cart.length === 0) return 0;
+    
+    if (appliedCoupon.discount_type === 'percentage') {
+        return subtotal * (appliedCoupon.discount_value / 100);
+    } else if (appliedCoupon.discount_type === 'fixed') {
+        return appliedCoupon.discount_value;
+    }
+    return 0;
+  }, [cart, appliedCoupon, subtotal]);
+  
+  const total = subtotal - discount;
+
   // Verifica se há problemas de estoque ou indisponibilidade
   const cartIssues = useMemo(() => {
     return cart.map(item => {
@@ -147,7 +161,7 @@ const CheckoutPage = () => {
   ) => {
     if (!currentUser || cart.length === 0) return null;
 
-    const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    const total = subtotal - discount; // Usa o total com desconto
     const productName = cart.map(item => item.title).join(', ');
     const customerData = {
         full_name: contactInfo.full_name,
@@ -160,7 +174,9 @@ const CheckoutPage = () => {
         selectedPaymentMethod, 
         paymentRef, 
         orderStatus, 
-        determinedLinkType === 'internal_deliverable' ? 'internal_deliverable' : determinedLinkType || undefined
+        determinedLinkType === 'internal_deliverable' ? 'internal_deliverable' : determinedLinkType || undefined,
+        affiliateCode, // Passa o código de afiliado
+        appliedCoupon?.id // Passa o ID do cupom
     ); 
     
     // 2. Define o link final para notificações
@@ -202,7 +218,7 @@ const CheckoutPage = () => {
     }
     
     return orderIdFromSupabase;
-  }, [currentUser, cart, total, contactInfo, checkout, selectedPaymentMethod, utmData]);
+  }, [currentUser, cart, subtotal, discount, contactInfo, checkout, selectedPaymentMethod, utmData, affiliateCode, appliedCoupon]);
 
 
   const handleFinalizePurchase = useCallback(async (e: React.FormEvent) => {
@@ -285,7 +301,7 @@ const CheckoutPage = () => {
     } finally {
         setIsProcessing(false);
     }
-  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, products, hasCriticalIssues, determineDeliveryStatus, createOrderAndNotify]);
+  }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, products, hasCriticalIssues, determineDeliveryStatus, createOrderAndNotify, subtotal, discount]);
   
   
   // NOVO: Função para criar pedido Pendente manualmente
@@ -476,8 +492,16 @@ const CheckoutPage = () => {
             <Separator />
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span className="font-medium">{formatMetical(total)}</span>
+              <span className="font-medium">{formatMetical(subtotal)}</span>
             </div>
+            
+            {discount > 0 && (
+                <div className="flex justify-between text-green-600 dark:text-green-400 font-semibold">
+                  <span>Desconto ({appliedCoupon?.code}):</span>
+                  <span>- {formatMetical(discount)}</span>
+                </div>
+            )}
+            
             <div className="flex justify-between">
               <span>Frete (Digital):</span>
               <span className="font-medium">{formatMetical(0)}</span>
@@ -487,6 +511,13 @@ const CheckoutPage = () => {
               <span>Total a Pagar:</span>
               <span className="text-primary">{formatMetical(total)}</span>
             </div>
+            
+            {affiliateCode && (
+                <div className="text-xs text-muted-foreground pt-2 flex items-center">
+                    <Tag className="h-3 w-3 mr-1" /> Afiliado: {affiliateCode}
+                </div>
+            )}
+            
           </CardContent>
           <CardFooter>
             <Link to="/cart" className="w-full">

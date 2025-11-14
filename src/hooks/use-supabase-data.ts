@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
 
 // --- Tipos Adicionais ---
@@ -265,6 +265,34 @@ const fetchInboundEmails = async (isAdmin: boolean): Promise<InboundEmail[]> => 
     return data as InboundEmail[];
 };
 
+// NOVO: Fetch Coupons
+const fetchCoupons = async (): Promise<Coupon[]> => {
+    const { data, error } = await supabase
+        .from('coupons')
+        .select('*')
+        .order('code', { ascending: true });
+
+    if (error) {
+        console.error("Supabase Error (Coupons):", error.message);
+        throw new Error(error.message);
+    }
+    return data as Coupon[];
+};
+
+// NOVO: Fetch Affiliates
+const fetchAffiliates = async (): Promise<Affiliate[]> => {
+    const { data, error } = await supabase
+        .from('affiliates')
+        .select('*')
+        .order('code', { ascending: true });
+
+    if (error) {
+        console.error("Supabase Error (Affiliates):", error.message);
+        throw new Error(error.message);
+    }
+    return data as Affiliate[];
+};
+
 
 export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
@@ -381,5 +409,21 @@ export const useInboundEmails = (isAdmin: boolean) => {
         queryFn: () => fetchInboundEmails(isAdmin),
         enabled: isAdmin,
         staleTime: 1000 * 30,
+    });
+};
+
+export const useCoupons = () => {
+    return useQuery({
+        queryKey: ['coupons'],
+        queryFn: fetchCoupons,
+        staleTime: 1000 * 60 * 5,
+    });
+};
+
+export const useAffiliates = () => {
+    return useQuery({
+        queryKey: ['affiliates'],
+        queryFn: fetchAffiliates,
+        staleTime: 1000 * 60 * 5,
     });
 };

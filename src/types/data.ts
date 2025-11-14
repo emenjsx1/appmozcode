@@ -131,3 +131,24 @@ export type Deliverable = {
   // Dados de join
   products?: { title: string };
 };
+
+export type Coupon = {
+  id: string;
+  code: string;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: number;
+  min_purchase: number;
+  max_uses: number | null;
+  current_uses: number;
+  expiry_date: string | null;
+  is_active: boolean;
+};
+
+export type Affiliate = {
+  id: string;
+  user_id: string;
+  code: string;
+  commission_rate: number;
+  is_active: boolean;
+  created_at: string;
+};

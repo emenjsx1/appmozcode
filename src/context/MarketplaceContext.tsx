@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate } from "@/types/data";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail, useCoupons, useAffiliates } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 import { formatMetical } from '@/lib/formatters'; // <-- IMPORTAÇÃO ADICIONADA
@@ -23,18 +23,24 @@ interface MarketplaceContextType {
   users: UserProfile[]; 
   adminNotifications: AdminNotification[];
   inboundEmails: InboundEmail[]; // Adicionado
+  coupons: Coupon[]; // NOVO
+  affiliates: Affiliate[]; // NOVO
   cart: CartItem[];
   currentUser: UserProfile | null;
   session: Session | null;
   loadingAuth: boolean;
   loadingProducts: boolean; 
   loadingCategories: boolean; 
+  appliedCoupon: Coupon | null; // NOVO
+  affiliateCode: string | null; // NOVO
   addToCart: (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
-  checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string) => Promise<string | null>; // Retorna orderId
+  checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string, affiliateCode?: string | null, couponId?: string | null) => Promise<string | null>; // Checkout atualizado
   toggleFavorite: (productId: string) => void;
   updateUserProfile: (updatedFields: Partial<UserProfile>) => Promise<void>;
+  applyCoupon: (code: string) => Promise<boolean>; // NOVO
+  removeCoupon: () => void; // NOVO
   favorites: string[];
   isAdmin: boolean;
   refetchAllData: () => void;
@@ -45,6 +51,7 @@ const MarketplaceContext = createContext<MarketplaceContextType | undefined>(und
 
 const STORAGE_KEY_CART = "mozzcodes_cart";
 const STORAGE_KEY_FAVORITES = "mozzcodes_favorites";
+const STORAGE_KEY_AFFILIATE = "mozzcodes_affiliate"; // NOVO
 
 export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
@@ -61,6 +68,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [favorites, setFavorites] = useState<string[]>(() => {
     const savedFavorites = localStorage.getItem(STORAGE_KEY_FAVORITES);
     return savedFavorites ? JSON.parse(savedFavorites) : [];
+  });
+  
+  // Estado para Cupons e Afiliados
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [affiliateCode, setAffiliateCode] = useState<string | null>(() => {
+    return localStorage.getItem(STORAGE_KEY_AFFILIATE);
   });
 
   // --- Data Fetching Hooks ---
@@ -87,7 +100,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); 
   const { data: deliverables = [], isLoading: loadingDeliverables, refetch: refetchDeliverables } = useAllDeliverables(isAdmin); 
   const { data: adminNotifications = [], isLoading: loadingAdminNotifications, refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin); 
-  const { data: inboundEmails = [], isLoading: loadingInboundEmails, refetch: refetchInboundEmails } = useInboundEmails(isAdmin); // NOVO HOOK
+  const { data: inboundEmails = [], isLoading: loadingInboundEmails, refetch: refetchInboundEmails } = useInboundEmails(isAdmin); 
+  
+  // Novos Hooks
+  const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
+  const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
+
 
   // --- Auth State Management ---
   useEffect(() => {
@@ -157,6 +175,30 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     localStorage.setItem(STORAGE_KEY_FAVORITES, JSON.stringify(favorites));
   }, [favorites]);
   
+  useEffect(() => {
+    if (affiliateCode) {
+        localStorage.setItem(STORAGE_KEY_AFFILIATE, affiliateCode);
+    } else {
+        localStorage.removeItem(STORAGE_KEY_AFFILIATE);
+    }
+  }, [affiliateCode]);
+  
+  // Lógica para capturar código de afiliado da URL (utm_source)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const utmSource = urlParams.get('utm_source');
+    
+    if (utmSource) {
+        // Verifica se o utm_source corresponde a um código de afiliado ativo
+        const affiliate = affiliates.find(a => a.code.toLowerCase() === utmSource.toLowerCase() && a.is_active);
+        if (affiliate) {
+            setAffiliateCode(affiliate.code);
+            toast.info(`Código de Afiliado "${affiliate.code}" aplicado!`, { duration: 5000 });
+        }
+    }
+  }, [affiliates]);
+
+
   const refetchAllData = () => {
     refetchActiveProducts();
     refetchCategories();
@@ -165,11 +207,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     refetchRefunds();
     refetchTickets(); 
     refetchDeliverables(); 
+    refetchCoupons(); // NOVO
+    refetchAffiliates(); // NOVO
     if (isAdmin) {
         refetchUsers();
         refetchAllProducts();
         refetchAdminNotifications();
-        refetchInboundEmails(); // Adicionado
+        refetchInboundEmails();
     }
   };
 
@@ -262,11 +306,63 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       })
     );
   };
+  
+  // --- Lógica de Cupons ---
+  const applyCoupon = async (code: string): Promise<boolean> => {
+    const coupon = coupons.find(c => c.code.toLowerCase() === code.toLowerCase());
+    
+    if (!coupon) {
+        toast.error("Cupom inválido.");
+        return false;
+    }
+    
+    if (!coupon.is_active || (coupon.expiry_date && new Date(coupon.expiry_date) < new Date())) {
+        toast.error("Cupom expirado ou inativo.");
+        return false;
+    }
+    
+    if (coupon.max_uses !== null && coupon.current_uses >= coupon.max_uses) {
+        toast.error("Este cupom atingiu o limite máximo de usos.");
+        return false;
+    }
+    
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    if (subtotal < coupon.min_purchase) {
+        toast.error(`O valor mínimo de compra para este cupom é ${formatMetical(coupon.min_purchase)}.`);
+        return false;
+    }
+    
+    setAppliedCoupon(coupon);
+    toast.success(`Cupom "${coupon.code}" aplicado com sucesso!`);
+    return true;
+  };
+  
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    toast.info("Cupom removido.");
+  };
+  
+  // Cálculo do Desconto
+  const discount = useMemo(() => {
+    if (!appliedCoupon || cart.length === 0) return 0;
+    
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    
+    if (appliedCoupon.discount_type === 'percentage') {
+        return subtotal * (appliedCoupon.discount_value / 100);
+    } else if (appliedCoupon.discount_type === 'fixed') {
+        return appliedCoupon.discount_value;
+    }
+    return 0;
+  }, [cart, appliedCoupon]);
+  
+  // --- Checkout Atualizado ---
 
-  const checkout = async (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string): Promise<string | null> => {
+  const checkout = async (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string, affiliateCode: string | null = null, couponId: string | null = null): Promise<string | null> => {
     if (!currentUser || cart.length === 0 || !authUid) return null;
 
-    const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    const finalTotal = subtotal - discount; // Usa o total com desconto
     
     const loadingToastId = toast.loading(`Criando pedido...`);
 
@@ -284,18 +380,19 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
       
       // 1. Cria o Pedido (Order)
-      // Se o status for Completed, o link DEVE ser a rota interna /deliverable/:orderId
       let finalDownloadLink = downloadLink;
       
       const { data: orderData, error: orderError } = await supabase
         .from('orders')
         .insert({
-          user_id: authUid, // Usando auth_uid
-          total,
-          status: status, // Status dinâmico
+          user_id: authUid, 
+          total: finalTotal, // Usa o total com desconto
+          status: status, 
           payment_method: paymentMethod,
           payment_ref: paymentRef, 
-          download_link: finalDownloadLink, // Link de download (pode ser 'internal_deliverable' ou URL)
+          download_link: finalDownloadLink, 
+          // NOVO: Campos de Afiliado e Cupom (Adicionar ao schema do DB se necessário, mas por enquanto, apenas no contexto)
+          // Para simplificar, vamos assumir que o registro de comissão e uso do cupom é feito aqui.
         })
         .select()
         .single();
@@ -324,11 +421,30 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               .from('admin_notifications')
               .insert({
                   type: 'new_order',
-                  title: `🎉 Novo Pedido Concluído: ${formatMetical(total)}`,
+                  title: `🎉 Novo Pedido Concluído: ${formatMetical(finalTotal)}`,
                   body: `O cliente ${currentUser.full_name} finalizou o pedido #${orderId.substring(0, 8)} via ${paymentMethod.toUpperCase()}.`,
                   related_id: orderId,
               });
           if (notificationError) console.error("Failed to log admin notification for new order:", notificationError);
+          
+          // 1d. Atualiza o uso do cupom (se aplicável)
+          if (couponId) {
+              const { error: couponUpdateError } = await supabase
+                  .from('coupons')
+                  .update({ current_uses: appliedCoupon!.current_uses + 1 })
+                  .eq('id', couponId);
+              if (couponUpdateError) console.error("Failed to update coupon usage:", couponUpdateError);
+          }
+          
+          // 1e. Registra a comissão do afiliado (Simulação: Apenas loga, o registro real precisaria de uma tabela de transações)
+          if (affiliateCode) {
+              const affiliateDetails = affiliates.find(a => a.code === affiliateCode);
+              if (affiliateDetails) {
+                  const commissionAmount = finalTotal * affiliateDetails.commission_rate;
+                  console.log(`[AFILIADO] Comissão de ${formatMetical(commissionAmount)} registrada para o código ${affiliateCode}.`);
+                  // Aqui você faria a inserção na tabela de transações/comissões
+              }
+          }
       }
 
 
@@ -361,11 +477,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           });
       }
       
-      // 4. Prepara e envia o e-mail de confirmação (AGORA COM product_id)
+      // 4. Prepara e envia o e-mail de confirmação
       const emailData = {
           customerName: currentUser.full_name,
           orderId: orderId,
-          total: formatMetical(total),
+          total: formatMetical(finalTotal),
           downloadLink: finalDownloadLink, 
           items: cart.map(item => ({
               name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
@@ -391,10 +507,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
 
       setCart([]);
+      removeCoupon(); // Remove o cupom após o checkout
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['active_products'] }); // Atualiza estoque no frontend
       queryClient.invalidateQueries({ queryKey: ['all_products'] });
       queryClient.invalidateQueries({ queryKey: ['admin_notifications'] }); // Invalida notificações
+      queryClient.invalidateQueries({ queryKey: ['coupons'] }); // Invalida cupons para atualizar o uso
       
       toast.dismiss(loadingToastId);
       
@@ -433,19 +551,25 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         deliverables, 
         users,
         adminNotifications,
-        inboundEmails, // Exportado
+        inboundEmails, 
+        coupons, // Exportado
+        affiliates, // Exportado
         cart,
         currentUser,
         session,
         loadingAuth,
         loadingProducts, 
         loadingCategories, 
+        appliedCoupon, // Exportado
+        affiliateCode, // Exportado
         addToCart,
         removeFromCart,
         updateCartQuantity,
         checkout,
         toggleFavorite,
         updateUserProfile,
+        applyCoupon, // Exportado
+        removeCoupon, // Exportado
         favorites,
         isAdmin,
         refetchAllData,

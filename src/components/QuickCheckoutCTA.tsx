@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
@@ -7,11 +7,26 @@ import { ShoppingCart, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const QuickCheckoutCTA: React.FC = () => {
-  const { cart } = useMarketplace();
+  const { cart, appliedCoupon } = useMarketplace();
   const location = useLocation();
   
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const total = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+  
+  const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+  
+  // Cálculo do desconto (copiado do contexto/checkout)
+  const discount = useMemo(() => {
+    if (!appliedCoupon || cart.length === 0) return 0;
+    
+    if (appliedCoupon.discount_type === 'percentage') {
+        return subtotal * (appliedCoupon.discount_value / 100);
+    } else if (appliedCoupon.discount_type === 'fixed') {
+        return appliedCoupon.discount_value;
+    }
+    return 0;
+  }, [cart, appliedCoupon, subtotal]);
+  
+  const total = subtotal - discount;
 
   // Condição de exibição:
   // 1. Deve haver itens no carrinho.
@@ -35,7 +50,7 @@ const QuickCheckoutCTA: React.FC = () => {
         <div className="flex items-center space-x-4">
           <ShoppingCart className="h-6 w-6 text-primary hidden sm:block" />
           <div>
-            <p className="text-sm font-medium text-muted-foreground hidden sm:block">Seu Carrinho:</p>
+            <p className="text-sm font-medium text-muted-foreground hidden sm:block">Total a Pagar:</p>
             <p className="text-base font-bold">
               {cartItemCount} {cartItemCount > 1 ? 'itens' : 'item'} - {formatMetical(total)}
             </p>
