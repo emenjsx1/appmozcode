@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { getWhatsAppLink } from '@/utils/paymentApi';
 import SEO from '@/components/SEO';
+import { formatMetical } from '@/lib/formatters'; // Importação adicionada
 
 // Regras Padrão (copiadas do DeliverableManagement)
 const DEFAULT_RULES = `
@@ -238,7 +239,7 @@ const DeliverablePage: React.FC = () => {
             {/* Ação de Renovação */}
             {product && (
                 <Card className={cn(
-                    "p-4 flex justify-between items-center",
+                    "p-4 flex justify-between items-center flex-wrap gap-4", // Adicionado flex-wrap e gap-4 para mobile
                     isExpired ? "bg-destructive/10 border-destructive" : "bg-yellow-100/50 dark:bg-yellow-900/20 border-yellow-500"
                 )}>
                     <div>
@@ -256,7 +257,7 @@ const DeliverablePage: React.FC = () => {
                     <Button 
                         onClick={handleRenew} 
                         size="lg" 
-                        className="bg-primary hover:bg-primary/90"
+                        className="bg-primary hover:bg-primary/90 w-full sm:w-auto" // Ajuste de largura para mobile
                     >
                         Renovar Agora ({formatMetical(product.price)})
                     </Button>
