@@ -17,7 +17,6 @@ import { cn } from '@/lib/utils';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { Order, Deliverable } from '@/types/data';
-import ProcessingModal from '@/components/ProcessingModal'; // Importado
 
 const PAYMENT_TIMEOUT_SECONDS = 180;
 
@@ -354,8 +353,31 @@ const CheckoutPage = () => {
     return null; 
   }
   
-  // Componente Modal de Processamento (AGORA USANDO O COMPONENTE ISOLADO)
-  // Removido o componente local ProcessingModal
+  // Componente Modal de Processamento (Refatorado para AlertDialog)
+  const ProcessingModal = () => (
+    <AlertDialog open={paymentStatus === 'processing'}>
+        <AlertDialogContent className="w-full max-w-sm text-center p-6">
+            <AlertDialogHeader>
+                <AlertDialogTitle className="text-primary flex flex-col items-center">
+                    <Loader2 className="h-10 w-10 animate-spin mb-3" />
+                    Processando pagamento...
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-muted-foreground">
+                    Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.
+                    <p className="mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</p>
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Separator />
+            <div className="text-sm text-destructive font-semibold">
+                Tempo restante: {Math.floor(timer / 60).toString().padStart(2, '0')}:{Math.floor(timer % 60).toString().padStart(2, '0')}
+            </div>
+            <AlertDialogFooter className="flex justify-center">
+                {/* Não permite fechar o modal durante o processamento */}
+                <Button variant="outline" disabled>Aguardando...</Button>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+  );
   
   // Componente Modal de Erro Interativo
   const ErrorRetryModal = () => (
@@ -394,12 +416,7 @@ const CheckoutPage = () => {
 
   return (
     <div className="space-y-8 pb-20 lg:pb-0">
-      {/* Usando o componente isolado e otimizado */}
-      <ProcessingModal 
-        isOpen={paymentStatus === 'processing'} 
-        timer={timer} 
-        paymentMethod={selectedPaymentMethod} 
-      />
+      <ProcessingModal />
       <ErrorRetryModal />
       
       <h1 className="text-4xl font-bold">Finalizar Compra</h1>
