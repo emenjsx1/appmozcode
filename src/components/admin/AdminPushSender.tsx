@@ -4,12 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Send, Loader2, Bell } from 'lucide-react';
+import { Send, Loader2, Bell, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
 
 // URL de envio de notificação PushAlert (Simulação)
-// Na produção, isso deveria ser um endpoint seguro no backend/Edge Function
+// Na produção, isso DEVE ser um endpoint seguro no backend/Edge Function
 const PUSHALERT_API_URL = "https://api.pushalert.co/api/v1/send"; 
 
 const AdminPushSender: React.FC = () => {
@@ -27,14 +27,14 @@ const AdminPushSender: React.FC = () => {
     }
     
     setIsSubmitting(true);
-    const loadingToastId = toast.loading("Enviando notificação push para todos os inscritos...");
+    const loadingToastId = toast.loading("Simulando envio de notificação PushAlert...");
     
-    // --- SIMULAÇÃO DE ENVIO ---
+    // --- SIMULAÇÃO DE ENVIO VIA PUSHALERT ---
     try {
-        // Na vida real, você faria uma chamada segura para o seu backend/Edge Function
-        // que usaria a API Key do PushAlert para enviar a notificação.
+        // NOTA: Para que isso funcione de verdade, você precisa de um backend seguro 
+        // (como uma Edge Function) que use sua API Key e Auth Token do PushAlert.
         
-        // Exemplo de payload (requer API Key real):
+        // Exemplo de payload que seria enviado do backend:
         /*
         const payload = {
             title: title,
@@ -44,19 +44,14 @@ const AdminPushSender: React.FC = () => {
             // auth_token: "SEU_TOKEN_AQUI"
         };
         
-        const response = await fetch(PUSHALERT_API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-        });
-        
-        if (!response.ok) throw new Error("Falha na API PushAlert.");
+        // Chamada real (feita do backend):
+        // const response = await fetch(PUSHALERT_API_URL, { ... });
         */
         
         await new Promise(resolve => setTimeout(resolve, 2000)); // Simula delay de API
 
         toast.dismiss(loadingToastId);
-        toast.success(`Notificação push enviada com sucesso!`, {
+        toast.success(`Notificação PushAlert simulada com sucesso!`, {
             description: `Título: "${title}". Mensagem: "${message}".`,
             duration: 5000,
         });
@@ -67,7 +62,7 @@ const AdminPushSender: React.FC = () => {
         
     } catch (error) {
         toast.dismiss(loadingToastId);
-        toast.error("Erro ao enviar notificação push: " + (error as Error).message);
+        toast.error("Erro na simulação de envio: " + (error as Error).message);
     } finally {
         setIsSubmitting(false);
     }
@@ -77,10 +72,16 @@ const AdminPushSender: React.FC = () => {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center text-xl">
-          <Bell className="h-5 w-5 mr-2" /> Envio Manual de Push Notification
+          <Bell className="h-5 w-5 mr-2" /> Envio Manual de Push Notification (PushAlert)
         </CardTitle>
       </CardHeader>
       <CardContent>
+        <div className="p-3 mb-4 bg-yellow-100/50 border border-yellow-300 rounded-lg text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">
+            <p className="text-sm font-medium flex items-center">
+                <AlertTriangle className="h-4 w-4 mr-2 flex-shrink-0" /> 
+                Atenção: O envio real de Push Notifications requer a configuração da API Key do PushAlert em um endpoint seguro (backend/Edge Function). Esta interface apenas simula o sucesso.
+            </p>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           
           <div className="space-y-2">
