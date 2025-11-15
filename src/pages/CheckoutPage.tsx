@@ -203,30 +203,51 @@ const CheckoutPage = () => {
                 planDetails: item.selectedPlan || null,
             }))
         };
-        await sendEmailNotification({
-            type: 'order_confirmation',
-            data: emailData,
-            recipientEmail: currentUser.email,
-        });
+        // Usando try/catch local para evitar que a falha do email quebre o fluxo principal
+        try {
+            await sendEmailNotification({
+                type: 'order_confirmation',
+                data: emailData,
+                recipientEmail: currentUser.email,
+            });
+        } catch (e) {
+            console.error("Falha ao enviar email de confirmação:", e);
+        }
     } else if (orderStatus === 'Pending') {
         const emailData = {
             customerName: contactInfo.full_name,
             orderId: orderIdFromSupabase || paymentRef,
             total: formatMetical(total),
-            // NÃO INCLUIR downloadLink no payload de PENDING
         };
-        await sendEmailNotification({
-            type: 'order_pending',
-            data: emailData,
-            recipientEmail: currentUser.email,
-        });
+        try {
+            await sendEmailNotification({
+                type: 'order_pending',
+                data: emailData,
+                recipientEmail: currentUser.email,
+            });
+        } catch (e) {
+            console.error("Falha ao enviar email de pendência:", e);
+        }
     }
     
     // 4. Notificações de Venda (apenas se o status for Completed)
     if (orderStatus === 'Completed') {
-        await sendPushNotifications(customerData, total, productName); 
-        trackFacebookPurchase(total, selectedPaymentMethod, productName);
-        await sendToUtmify("paid", paymentRef, customerData, total, utmData, productName);
+        // Usando try/catch para APIs externas que podem falhar no Android
+        try {
+            await sendPushNotifications(customerData, total, productName); 
+        } catch (e) {
+            console.error("Falha ao enviar Push Notifications:", e);
+        }
+        try {
+            trackFacebookPurchase(total, selectedPaymentMethod, productName);
+        } catch (e) {
+            console.error("Falha ao rastrear Facebook Purchase:", e);
+        }
+        try {
+            await sendToUtmify("paid", paymentRef, customerData, total, utmData, productName);
+        } catch (e) {
+            console.error("Falha ao enviar para Utmify (paid):", e);
+        }
     }
     
     return orderIdFromSupabase;
@@ -247,51 +268,64 @@ const CheckoutPage = () => {
         return;
     }
 
+    // --- Início do Processamento ---
     setIsProcessing(true);
     setPaymentStatus('processing');
     setTimer(PAYMENT_TIMEOUT_SECONDS);
     
-    // ID temporário para Utmify/API
     const tempOrderId = Date.now().toString(); 
     const productName = cart.map(item => item.title).join(', ');
     
-    // CustomerData formatado para Utmify/Pushcut
     const customerData = {
         full_name: contactInfo.full_name,
         email: contactInfo.email,
         phone: phone,
     };
     
-    // Determina o status e o tipo de link com base no primeiro item do carrinho
     const firstItem = cart[0];
-    const { status: determinedStatus, link: determinedLinkType } = await determineDeliveryStatus(firstItem.id);
+    let determinedStatus: Order['status'] = 'Completed';
+    let determinedLinkType: string | null = null;
     
-    setFinalOrderStatus(determinedStatus);
-
     try {
-        // 1. Envia status WAITING_PAYMENT para Utmify
-        await sendToUtmify("waiting_payment", tempOrderId, customerData, total, utmData, productName);
+        // 1. Determina o status de entrega
+        const deliveryCheck = await determineDeliveryStatus(firstItem.id);
+        determinedStatus = deliveryCheck.status;
+        determinedLinkType = deliveryCheck.link;
+        setFinalOrderStatus(determinedStatus);
+        
+        // 2. Envia status WAITING_PAYMENT para Utmify (com try/catch)
+        try {
+            await sendToUtmify("waiting_payment", tempOrderId, customerData, total, utmData, productName);
+        } catch (e) {
+            console.error("Falha ao enviar para Utmify (waiting_payment):", e);
+        }
 
-        // 2. Tenta processar o pagamento via API externa
+        // 3. Tenta processar o pagamento via API externa
         const paymentResult = await processPaymentApi(selectedPaymentMethod, total, phone, tempOrderId);
 
         if (!paymentResult.success) {
             setPaymentStatus('failure');
             setLastError(paymentResult.message);
             setIsErrorModalOpen(true);
-            await sendToUtmify("failed", tempOrderId, customerData, total, utmData, productName);
+            
+            // Envia status FAILED para Utmify (com try/catch)
+            try {
+                await sendToUtmify("failed", tempOrderId, customerData, total, utmData, productName);
+            } catch (e) {
+                console.error("Falha ao enviar para Utmify (failed):", e);
+            }
             return;
         }
         
-        // 3. Se a API externa retornar status 200 (paymentResult.success === true):
+        // 4. Se a API externa retornar sucesso (paymentResult.success === true):
         
-        // 3a. Atualiza o perfil do usuário (nome e telefone)
+        // 4a. Atualiza o perfil do usuário (nome e telefone)
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
         
-        // 3b. Cria a ordem no DB e envia notificações
+        // 4b. Cria a ordem no DB e envia notificações
         await createOrderAndNotify(determinedStatus, tempOrderId, determinedLinkType);
         
-        // 4. Redireciona para o histórico de compras
+        // 5. Redireciona para o histórico de compras
         setPaymentStatus('success');
         
         const successMessage = determinedStatus === 'Completed' 
@@ -305,12 +339,20 @@ const CheckoutPage = () => {
         }, 500); // Redirecionamento rápido
 
     } catch (error) {
+        // --- Tratamento de Erro Fatal ---
         setPaymentStatus('failure');
         const errorMessage = (error as Error).message;
         setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
         setIsErrorModalOpen(true);
-        await sendToUtmify("failed", tempOrderId, customerData, total, utmData, productName);
+        
+        // Envia status FAILED para Utmify (com try/catch)
+        try {
+            await sendToUtmify("failed", tempOrderId, customerData, total, utmData, productName);
+        } catch (e) {
+            console.error("Falha ao enviar para Utmify (failed):", e);
+        }
     } finally {
+        // Garante que o estado de processamento seja limpo, independentemente do resultado
         setIsProcessing(false);
     }
   }, [currentUser, cart, total, utmData, selectedPaymentMethod, contactInfo, updateUserProfile, checkout, navigate, products, hasCriticalIssues, determineDeliveryStatus, createOrderAndNotify, subtotal, discount]);
