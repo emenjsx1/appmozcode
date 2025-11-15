@@ -20,7 +20,7 @@ serve(async (req) => {
   }
   
   if (!PUSHALERT_API_KEY) {
-      console.error("PUSHALERT_API_KEY not configured.");
+      console.error("PUSHALERT_API_KEY not configured. Check Supabase Secrets.");
       return new Response(JSON.stringify({ error: "PushAlert API Key not configured" }), {
           status: 500,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
