@@ -16,7 +16,8 @@ import AdminTickets from '@/components/admin/AdminTickets';
 import AdminDeliverables from '@/components/admin/AdminDeliverables'; 
 import AdminNotificationsPage from '@/components/admin/AdminNotificationsPage'; 
 import AdminInboundEmails from '@/components/admin/AdminInboundEmails'; 
-import AdminCommunication from '@/components/admin/AdminCommunication'; // Importado
+import AdminCommunication from '@/components/admin/AdminCommunication'; 
+import AdminCoupons from '@/components/admin/AdminCoupons'; // Importado
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -56,7 +57,7 @@ const AdminDashboard = () => {
         return 'E-mails Recebidos';
       case 'notifications': 
         return 'Notificações do Sistema';
-      case 'communication': // NOVO TÍTULO
+      case 'communication': 
         return 'Ferramentas de Comunicação';
       case 'orders':
         return 'Pedidos e Vendas';
@@ -64,6 +65,8 @@ const AdminDashboard = () => {
         return 'Gerenciamento de Produtos';
       case 'categories': 
         return 'Gerenciamento de Categorias';
+      case 'coupons': // NOVO TÍTULO
+        return 'Gerenciamento de Cupons';
       case 'users':
         return 'Gerenciamento de Usuários';
       case 'reviews':
@@ -142,14 +145,15 @@ const AdminDashboard = () => {
             <Route path="/dashboard" element={<AdminOverview />} />
             <Route path="/inbox" element={<AdminInboundEmails />} />
             <Route path="/notifications" element={<AdminNotificationsPage />} /> 
-            <Route path="/communication" element={<AdminCommunication />} /> {/* NOVA ROTA */}
+            <Route path="/communication" element={<AdminCommunication />} /> 
             <Route path="/orders" element={<AdminOrders />} />
             <Route path="/products" element={<AdminProducts />} />
+            <Route path="/deliverables" element={<AdminDeliverables />} /> 
             <Route path="/categories" element={<AdminCategories />} /> 
+            <Route path="/coupons" element={<AdminCoupons />} /> {/* NOVA ROTA */}
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
             <Route path="/tickets" element={<AdminTickets />} /> 
-            <Route path="/deliverables" element={<AdminDeliverables />} /> 
             <Route path="/refunds" element={<AdminRefunds />} />
             <Route path="/reports" element={<AdminReports />} />
             <Route path="/settings" element={<AdminSettings />} />
