@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { formatMetical } from '@/lib/formatters';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface CheckoutSummaryMobileProps {
@@ -29,7 +29,11 @@ const CheckoutSummaryMobile: React.FC<CheckoutSummaryMobileProps> = ({ total, is
           disabled={isProcessing}
           onClick={onSubmit}
         >
-          {isProcessing ? "Processando..." : (
+          {isProcessing ? (
+            <>
+                <Loader2 className="h-5 w-5 animate-spin mr-2" /> Processando...
+            </>
+          ) : (
             <>
               Pagar ({selectedPaymentMethod.toUpperCase()}) <ArrowRight className="ml-2 h-4 w-4" />
             </>
