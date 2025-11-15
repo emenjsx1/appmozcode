@@ -5,7 +5,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom'; 
-import AdminEmailSender from './AdminEmailSender'; // Importado
+import AdminEmailSender from './AdminEmailSender'; 
+import AdminPushSender from './AdminPushSender'; // Importado
 
 const GeneralSettings = () => (
   <div className="space-y-4">
@@ -53,10 +54,16 @@ const IntegrationSettings = () => (
 );
 
 const CommunicationSettings = () => (
-  <div className="space-y-4">
+  <div className="space-y-6">
     <h3 className="text-xl font-semibold">Comunicação por E-mail</h3>
     <p className="text-muted-foreground">Envie e-mails manuais para clientes específicos ou para toda a base de usuários.</p>
     <AdminEmailSender />
+    
+    <Separator />
+    
+    <h3 className="text-xl font-semibold">Comunicação por Push Notification</h3>
+    <p className="text-muted-foreground">Envie alertas instantâneos para todos os usuários que permitiram notificações.</p>
+    <AdminPushSender />
   </div>
 );
 

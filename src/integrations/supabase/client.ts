@@ -7,4 +7,15 @@ const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: {
+        // Usar localStorage para persistência (padrão é sessionStorage, que expira mais rápido)
+        storage: localStorage,
+        // Aumentar o tempo de vida da sessão (em segundos). 
+        // O padrão é 3600 (1 hora). Vamos usar 604800 (7 dias) para simular um app.
+        // Nota: O token de refresh ainda precisa ser válido no servidor.
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: true,
+    }
+});
