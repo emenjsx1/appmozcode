@@ -14,7 +14,7 @@ import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
 import { processPaymentApi, sendToUtmify, sendPushNotifications, trackFacebookPurchase, getUtmParameters } from '@/utils/paymentApi';
 import { sendEmailNotification } from '@/utils/email'; 
 import { cn } from '@/lib/utils';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogOverlay } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { Order, Deliverable } from '@/types/data';
 
@@ -356,7 +356,9 @@ const CheckoutPage = () => {
   // Componente Modal de Processamento (Refatorado para AlertDialog)
   const ProcessingModal = () => (
     <AlertDialog open={paymentStatus === 'processing'}>
-        <AlertDialogContent className="w-full max-w-sm text-center p-6">
+        {/* Adicionando AlertDialogOverlay para garantir que o fundo seja coberto */}
+        <AlertDialogOverlay className="fixed inset-0 z-[9999] bg-background/80 backdrop-blur-sm" />
+        <AlertDialogContent className="w-full max-w-sm text-center p-6 z-[10000] bg-card rounded-lg shadow-2xl">
             <AlertDialogHeader>
                 <AlertDialogTitle className="text-primary flex flex-col items-center">
                     <Loader2 className="h-10 w-10 animate-spin mb-3" />
