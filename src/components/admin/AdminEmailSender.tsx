@@ -11,8 +11,28 @@ import { sendEmailNotification } from '@/utils/email';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 
-// Assuntos e Mensagens Pré-escritas
+// Assuntos e Mensagens Pré-escritas (EXPANDIDO)
 const PRESET_EMAILS = [
+    { 
+        id: 'lancamento_oficial', 
+        subject: '🚀 Lançamento Oficial MOZCODES: 10% OFF com MOZCODES2025!', 
+        body: 'Olá,\n\nTemos o prazer de anunciar o Lançamento Oficial do Marketplace MozCodes! Agora você pode comprar seus produtos digitais favoritos com mais segurança e rapidez.\n\nPara celebrar, use o cupom **MOZCODES2025** e ganhe 10% de desconto em qualquer compra durante o período de lançamento.\n\nNão perca tempo, explore o site e aproveite!\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
+    { 
+        id: 'novidades_semana', 
+        subject: '✨ Novidades da Semana: Novos Produtos e Atualizações!', 
+        body: 'Olá,\n\nConfira as novidades que acabamos de adicionar ao nosso catálogo esta semana! Temos novos softwares, créditos premium e serviços exclusivos.\n\nVisite a seção de Novidades para não perder nada.\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
+    { 
+        id: 'incentivo_compra', 
+        subject: '⏳ Última Chance: Seu Desconto Exclusivo Expira em 24h!', 
+        body: 'Olá,\n\nNotamos que você ainda não finalizou sua compra. Queremos garantir que você não perca esta oportunidade!\n\nUse o cupom **ULTIMA24H** para um desconto extra e finalize seu pedido agora. Esta oferta expira em 24 horas!\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
+    { 
+        id: 'agradecimento_pos_compra', 
+        subject: '🙏 Obrigado por Comprar na MozCodes!', 
+        body: 'Olá,\n\nAgradecemos por escolher a MozCodes. Esperamos que você esteja satisfeito com seu produto digital.\n\nSe tiver um momento, gostaríamos de pedir sua avaliação para nos ajudar a melhorar.\n\nAtenciosamente,\nEquipe MozCodes' 
+    },
     { 
         id: 'promo_geral', 
         subject: '🎉 Grande Promoção: Descontos de até 50%!', 
