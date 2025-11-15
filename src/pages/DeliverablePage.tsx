@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowLeft, RefreshCw } from 'lucide-react';
+import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowLeft, RefreshCw, Link as LinkIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Deliverable, Order } from '@/types/data';
@@ -39,23 +39,37 @@ interface DetailItemProps {
     isMonospace?: boolean;
     isDate?: boolean;
     isExpired?: boolean;
+    isLink?: boolean;
 }
 
-const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCopy, isMonospace, isDate, isExpired }) => (
+const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCopy, isMonospace, isDate, isExpired, isLink }) => (
     <div className="space-y-2">
         <p className="text-sm font-medium text-muted-foreground flex items-center">
             <Icon className="h-4 w-4 mr-2" /> {label}
         </p>
         <div className="flex items-center space-x-2">
-            <Input 
-                value={value} 
-                readOnly 
-                className={cn(
-                    "bg-muted font-semibold", 
-                    isMonospace && "font-mono text-sm",
-                    isDate && (isExpired ? "text-destructive" : "text-primary")
-                )} 
-            />
+            {isLink ? (
+                <a 
+                    href={value} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    className="flex-grow"
+                >
+                    <Button variant="default" className="w-full justify-start truncate">
+                        <ExternalLink className="h-4 w-4 mr-2" /> {value}
+                    </Button>
+                </a>
+            ) : (
+                <Input 
+                    value={value} 
+                    readOnly 
+                    className={cn(
+                        "bg-muted font-semibold", 
+                        isMonospace && "font-mono text-sm",
+                        isDate && (isExpired ? "text-destructive" : "text-primary")
+                    )} 
+                />
+            )}
             {onCopy && (
                 <Button size="icon" variant="secondary" type="button" onClick={onCopy}>
                     <Copy className="h-4 w-4" />
@@ -247,12 +261,12 @@ const DeliverablePage: React.FC = () => {
         <div className="space-y-6">
             {/* Credenciais */}
             <Card>
-                <CardHeader><CardTitle className="text-xl">Credenciais de Acesso</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-xl">
+                    {deliverable.delivery_type === 'link' ? 'Link de Acesso Direto' : 'Credenciais de Acesso'}
+                </CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid md:grid-cols-2 gap-4">
                         <DetailItem icon={Key} label="Plataforma" value={deliverable.platform} onCopy={() => handleCopy(deliverable.platform, 'Plataforma')} />
-                        <DetailItem icon={Mail} label="E-mail" value={deliverable.email} onCopy={() => handleCopy(deliverable.email, 'E-mail')} isMonospace={true} />
-                        <DetailItem icon={Key} label="Senha" value={deliverable.password} onCopy={() => handleCopy(deliverable.password, 'Senha')} isMonospace={true} />
                         <DetailItem 
                             icon={Calendar} 
                             label="Renovação Prevista" 
@@ -261,7 +275,26 @@ const DeliverablePage: React.FC = () => {
                             isExpired={isExpired}
                         />
                     </div>
+                    
                     <Separator />
+                    
+                    {deliverable.delivery_type === 'credentials' ? (
+                        <div className="grid md:grid-cols-2 gap-4">
+                            <DetailItem icon={Mail} label="E-mail" value={deliverable.email} onCopy={() => handleCopy(deliverable.email, 'E-mail')} isMonospace={true} />
+                            <DetailItem icon={Key} label="Senha" value={deliverable.password} onCopy={() => handleCopy(deliverable.password, 'Senha')} isMonospace={true} />
+                        </div>
+                    ) : (
+                        <DetailItem 
+                            icon={LinkIcon} 
+                            label="Link de Acesso" 
+                            value={deliverable.access_link || 'N/A'} 
+                            onCopy={() => handleCopy(deliverable.access_link || '', 'Link de Acesso')} 
+                            isLink={true}
+                        />
+                    )}
+                    
+                    <Separator />
+                    
                     <div className="grid md:grid-cols-2 gap-4">
                         <DetailItem icon={User} label="Entregador" value={deliverable.delivery_agent || 'MOZCODES'} />
                         <div className="space-y-2">

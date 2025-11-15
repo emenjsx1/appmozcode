@@ -57,16 +57,18 @@ async function fetchAndFormatDeliverables(orderId: string, items: any[]): Promis
     for (const item of items) {
         const { productId, name, quantity, planDetails } = item;
         
-        // 2. Buscar o Deliverable (Credencial Mestra)
+        // 2. Buscar o Deliverable (Credencial Mestra) - AGORA BUSCA NOVOS CAMPOS
         const { data: deliverable, error: deliverableError } = await supabaseAdmin
             .from('deliverables')
-            .select('platform, email, password, rules_text')
+            .select('platform, email, password, rules_text, access_link, delivery_type')
             .eq('product_id', productId)
             .single();
             
         if (deliverableError && deliverableError.code !== 'PGRST116') {
             console.error(`Error fetching deliverable for product ${productId}:`, deliverableError);
         }
+        
+        const isLinkDelivery = deliverable?.delivery_type === 'link';
         
         deliverablesHtml += `
             <div style="margin-top: 20px; padding: 15px; border: 1px solid #eee; border-radius: 5px;">
@@ -78,6 +80,12 @@ async function fetchAndFormatDeliverables(orderId: string, items: any[]): Promis
                             <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0; width: 30%;">Plataforma:</td>
                             <td style="padding: 8px; border: 1px solid #ddd;">${deliverable.platform || 'N/A'}</td>
                         </tr>
+                        ${isLinkDelivery ? `
+                        <tr>
+                            <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Link de Acesso:</td>
+                            <td style="padding: 8px; border: 1px solid #ddd;"><a href="${deliverable.access_link}" target="_blank" style="color: #6c63ff; word-break: break-all;">${deliverable.access_link}</a></td>
+                        </tr>
+                        ` : `
                         <tr>
                             <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">E-mail da Conta:</td>
                             <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${deliverable.email}</td>
@@ -86,6 +94,7 @@ async function fetchAndFormatDeliverables(orderId: string, items: any[]): Promis
                             <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Senha da Conta:</td>
                             <td style="padding: 8px; border: 1px solid #ddd; font-family: monospace;">${deliverable.password}</td>
                         </tr>
+                        `}
                         ${planDetails ? `
                         <tr>
                             <td style="padding: 8px; border: 1px solid #ddd; background-color: #f0f0f0;">Plano:</td>

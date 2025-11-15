@@ -5,11 +5,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { Key, Loader2, AlertTriangle, MessageSquare, Copy, CheckCircle } from 'lucide-react';
+import { Key, Loader2, AlertTriangle, MessageSquare, Copy, CheckCircle, Link as LinkIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { Link } from 'react-router-dom';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface DeliverableManagementProps {
   productId: string | null; // ID do produto associado
@@ -40,6 +41,8 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     expiry_date: '',
     delivery_agent: 'MOZCODES',
     rules_text: DEFAULT_RULES.trim(),
+    access_link: '', // NOVO
+    delivery_type: 'credentials' as 'credentials' | 'link', // NOVO
   });
 
   // 1. Carregar Deliverable existente
@@ -47,7 +50,7 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     if (productId) {
       setIsLoading(true);
       supabase.from('deliverables')
-        .select('*, products(title)') // Adicionando o JOIN que estava falhando
+        .select('*, products(title)') 
         .eq('product_id', productId)
         .limit(1) 
         .then(({ data, error }) => {
@@ -65,6 +68,8 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
               expiry_date: d.expiry_date ? format(new Date(d.expiry_date), 'yyyy-MM-dd') : '',
               delivery_agent: d.delivery_agent || 'MOZCODES',
               rules_text: d.rules_text || DEFAULT_RULES.trim(),
+              access_link: d.access_link || '', // NOVO
+              delivery_type: d.delivery_type || 'credentials', // NOVO
             });
           } else {
             // Se não encontrou, reseta o formulário para o estado inicial de criação
@@ -76,6 +81,8 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
                 password: '',
                 expiry_date: format(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'), // 30 dias padrão
                 rules_text: DEFAULT_RULES.trim(),
+                access_link: '',
+                delivery_type: 'credentials',
             }));
           }
           setIsLoading(false);
@@ -91,6 +98,10 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
     setFormData(prev => ({ ...prev, [name]: value }));
   };
   
+  const handleSelectChange = (name: keyof typeof formData, value: string) => {
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+  
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     toast.info(`${label} copiado!`);
@@ -101,8 +112,14 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
         toast.error("Salve o produto primeiro para associar as credenciais.");
         return;
     }
-    if (!formData.platform || !formData.email || !formData.password) {
-        toast.error("Preencha Plataforma, E-mail e Senha.");
+    
+    if (formData.delivery_type === 'credentials' && (!formData.platform || !formData.email || !formData.password)) {
+        toast.error("Preencha Plataforma, E-mail e Senha para entrega por credenciais.");
+        return;
+    }
+    
+    if (formData.delivery_type === 'link' && (!formData.platform || !formData.access_link)) {
+        toast.error("Preencha Plataforma e Link de Acesso para entrega por link.");
         return;
     }
     
@@ -118,6 +135,10 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
       ...formData,
       product_id: productId,
       expiry_date: calculatedExpiryDate,
+      // Limpa campos não utilizados com base no tipo de entrega
+      email: formData.delivery_type === 'link' ? '' : formData.email,
+      password: formData.delivery_type === 'link' ? '' : formData.password,
+      access_link: formData.delivery_type === 'credentials' ? '' : formData.access_link,
     };
 
     try {
@@ -161,44 +182,76 @@ const DeliverableManagement: React.FC<DeliverableManagementProps> = ({ productId
         <Key className="h-5 w-5 mr-2" /> Gerenciamento de Credenciais (Entregável)
       </h3>
       <p className="text-sm text-muted-foreground">
-        Configure as credenciais que serão exibidas na página de acesso do cliente.
+        Configure as informações que serão exibidas na página de acesso do cliente.
       </p>
       
       <Separator />
       
-      {/* Formulário de Credenciais */}
+      {/* Seleção do Tipo de Entrega */}
+      <div className="space-y-2">
+        <Label htmlFor="delivery_type">Tipo de Entrega</Label>
+        <Select 
+            value={formData.delivery_type} 
+            onValueChange={(value) => handleSelectChange('delivery_type', value)}
+            disabled={isSubmitting}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Selecione o Tipo" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="credentials">E-mail e Senha (Conta Partilhada)</SelectItem>
+            <SelectItem value="link">Link de Acesso Direto (Chave/URL)</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      
+      {/* Campos Comuns */}
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="platform">Plataforma (Ex: Netflix)</Label>
+          <Label htmlFor="platform">Plataforma (Ex: Netflix, Chave Externa)</Label>
           <Input id="platform" name="platform" value={formData.platform} onChange={handleChange} required disabled={isSubmitting} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="expiry_date">Validade / Renovação (Data de Troca)</Label>
           <Input id="expiry_date" name="expiry_date" type="date" value={formData.expiry_date} onChange={handleChange} disabled={isSubmitting} />
-          <p className="text-xs text-muted-foreground">Se vazio, será calculado automaticamente para 30 dias a partir de hoje.</p>
+          <p className="text-xs text-muted-foreground">Se vazio, será calculado automaticamente para 30 dias.</p>
         </div>
       </div>
       
-      <div className="grid grid-cols-2 gap-4">
+      {/* Campos Condicionais */}
+      {formData.delivery_type === 'credentials' ? (
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="email">E-MAIL da Conta</Label>
+            <div className="flex items-center space-x-2">
+              <Input id="email" name="email" type="email" value={formData.email} onChange={handleChange} required disabled={isSubmitting} />
+              <Button size="icon" variant="secondary" type="button" onClick={() => handleCopy(formData.email, 'E-mail')}>
+                  <Copy className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">SENHA da Conta</Label>
+            <div className="flex items-center space-x-2">
+              <Input id="password" name="password" type="text" value={formData.password} onChange={handleChange} required disabled={isSubmitting} />
+              <Button size="icon" variant="secondary" type="button" onClick={() => handleCopy(formData.password, 'Senha')}>
+                  <Copy className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : (
         <div className="space-y-2">
-          <Label htmlFor="email">E-MAIL da Conta</Label>
+          <Label htmlFor="access_link">Link de Acesso Direto (URL)</Label>
           <div className="flex items-center space-x-2">
-            <Input id="email" name="email" type="email" value={formData.email} onChange={handleChange} required disabled={isSubmitting} />
-            <Button size="icon" variant="secondary" type="button" onClick={() => handleCopy(formData.email, 'E-mail')}>
+            <Input id="access_link" name="access_link" type="url" value={formData.access_link} onChange={handleChange} required disabled={isSubmitting} placeholder="https://link-de-acesso.com/chave-unica" />
+            <Button size="icon" variant="secondary" type="button" onClick={() => handleCopy(formData.access_link, 'Link de Acesso')}>
                 <Copy className="h-4 w-4" />
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground">Este link será exibido diretamente ao cliente.</p>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">SENHA da Conta</Label>
-          <div className="flex items-center space-x-2">
-            <Input id="password" name="password" type="text" value={formData.password} onChange={handleChange} required disabled={isSubmitting} />
-            <Button size="icon" variant="secondary" type="button" onClick={() => handleCopy(formData.password, 'Senha')}>
-                <Copy className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
+      )}
       
       <div className="space-y-2">
         <Label htmlFor="rules_text">Regras e Penalidades</Label>

@@ -127,6 +127,8 @@ export type Deliverable = {
   expiry_date: string | null;
   delivery_agent: string | null;
   rules_text: string | null;
+  access_link: string | null; // NOVO
+  delivery_type: 'credentials' | 'link'; // NOVO
   created_at: string;
   // Dados de join
   products?: { title: string };
