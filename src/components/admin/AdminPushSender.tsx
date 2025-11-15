@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Send, Loader2, Bell, AlertTriangle, Image as ImageIcon } from 'lucide-react';
+import { Send, Loader2, Bell, AlertTriangle, Image as ImageIcon, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
 
