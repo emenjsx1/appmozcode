@@ -5,8 +5,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom'; 
-import AdminEmailSender from './AdminEmailSender'; 
-import AdminPushSender from './AdminPushSender'; // Importado
 
 const GeneralSettings = () => (
   <div className="space-y-4">
@@ -53,21 +51,6 @@ const IntegrationSettings = () => (
   </div>
 );
 
-const CommunicationSettings = () => (
-  <div className="space-y-6">
-    <h3 className="text-xl font-semibold">Comunicação por E-mail</h3>
-    <p className="text-muted-foreground">Envie e-mails manuais para clientes específicos ou para toda a base de usuários.</p>
-    <AdminEmailSender />
-    
-    <Separator />
-    
-    <h3 className="text-xl font-semibold">Comunicação por Push Notification</h3>
-    <p className="text-muted-foreground">Envie alertas instantâneos para todos os usuários que permitiram notificações.</p>
-    <AdminPushSender />
-  </div>
-);
-
-
 const AdminSettings = () => {
   return (
     <div className="space-y-6">
@@ -91,9 +74,6 @@ const AdminSettings = () => {
               <TabsTrigger value="notifications" className="justify-start flex-shrink-0">
                 <Bell className="mr-2 h-4 w-4" /> Notificações
               </TabsTrigger>
-              <TabsTrigger value="communication" className="justify-start flex-shrink-0">
-                <Mail className="mr-2 h-4 w-4" /> Comunicação
-              </TabsTrigger>
               <TabsTrigger value="integrations" className="justify-start flex-shrink-0">
                 <Zap className="mr-2 h-4 w-4" /> Integrações
               </TabsTrigger>
@@ -112,9 +92,6 @@ const AdminSettings = () => {
               </TabsContent>
               <TabsContent value="notifications">
                 <NotificationSettings />
-              </TabsContent>
-              <TabsContent value="communication">
-                <CommunicationSettings />
               </TabsContent>
               <TabsContent value="integrations">
                 <IntegrationSettings />

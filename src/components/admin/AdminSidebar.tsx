@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag, MessageSquare, Mailbox, Key, Bell } from 'lucide-react';
+import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag, MessageSquare, Mailbox, Key, Bell, MessageCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,8 @@ interface AdminSidebarProps {
 const navItems = [
   { name: 'Visão Geral', path: '/admin/dashboard', icon: LayoutDashboard },
   { name: 'Notificações', path: '/admin/notifications', icon: Bell }, 
-  { name: 'E-mails Recebidos', path: '/admin/inbox', icon: Mailbox }, // NOME ATUALIZADO
+  { name: 'E-mails Recebidos', path: '/admin/inbox', icon: Mailbox },
+  { name: 'Comunicação', path: '/admin/communication', icon: MessageCircle }, // NOVO ITEM
   { name: 'Pedidos e Vendas', path: '/admin/orders', icon: ShoppingBag },
   { name: 'Produtos', path: '/admin/products', icon: Package },
   { name: 'Entregáveis', path: '/admin/deliverables', icon: Key }, 

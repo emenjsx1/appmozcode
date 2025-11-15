@@ -15,7 +15,8 @@ import AdminCategories from '@/components/admin/AdminCategories';
 import AdminTickets from '@/components/admin/AdminTickets'; 
 import AdminDeliverables from '@/components/admin/AdminDeliverables'; 
 import AdminNotificationsPage from '@/components/admin/AdminNotificationsPage'; 
-import AdminInboundEmails from '@/components/admin/AdminInboundEmails'; // Importado
+import AdminInboundEmails from '@/components/admin/AdminInboundEmails'; 
+import AdminCommunication from '@/components/admin/AdminCommunication'; // Importado
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -52,9 +53,11 @@ const AdminDashboard = () => {
       case 'dashboard':
         return 'Visão Geral';
       case 'inbox': 
-        return 'E-mails Recebidos'; // Título atualizado
+        return 'E-mails Recebidos';
       case 'notifications': 
         return 'Notificações do Sistema';
+      case 'communication': // NOVO TÍTULO
+        return 'Ferramentas de Comunicação';
       case 'orders':
         return 'Pedidos e Vendas';
       case 'products':
@@ -137,8 +140,9 @@ const AdminDashboard = () => {
           <Routes>
             <Route path="/" element={<AdminOverview />} />
             <Route path="/dashboard" element={<AdminOverview />} />
-            <Route path="/inbox" element={<AdminInboundEmails />} /> {/* Rota atualizada */}
+            <Route path="/inbox" element={<AdminInboundEmails />} />
             <Route path="/notifications" element={<AdminNotificationsPage />} /> 
+            <Route path="/communication" element={<AdminCommunication />} /> {/* NOVA ROTA */}
             <Route path="/orders" element={<AdminOrders />} />
             <Route path="/products" element={<AdminProducts />} />
             <Route path="/categories" element={<AdminCategories />} /> 
