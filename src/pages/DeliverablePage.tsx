@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowLeft, RefreshCw, Link as LinkIcon } from 'lucide-react';
+import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowLeft, RefreshCw, Link as LinkIcon, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Deliverable, Order } from '@/types/data';
@@ -148,15 +148,15 @@ const DeliverablePage: React.FC = () => {
       .from('deliverables')
       .select('*, products(title)') 
       .eq('product_id', productId) 
-      .single();
+      .limit(1); // CORREÇÃO: Usando .limit(1) em vez de .single()
 
     if (deliverableError && deliverableError.code !== 'PGRST116') {
       console.error("Erro ao buscar deliverable:", deliverableError);
       setError("Erro ao carregar detalhes de entrega: " + deliverableError.message);
     }
     
-    if (deliverableData) {
-      setDeliverable(deliverableData as Deliverable);
+    if (deliverableData && deliverableData.length > 0) {
+      setDeliverable(deliverableData[0] as Deliverable); // Pega o primeiro item
     } else {
       setError("Credenciais de acesso não configuradas pelo administrador para este produto.");
       setDeliverable(null);

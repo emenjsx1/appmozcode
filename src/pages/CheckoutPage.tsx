@@ -135,13 +135,13 @@ const CheckoutPage = () => {
         .from('deliverables') 
         .select('id')
         .eq('product_id', productId)
-        .single();
+        .limit(1); // CORREÇÃO: Usando .limit(1) em vez de .single()
         
     if (deliverableError && deliverableError.code !== 'PGRST116') {
         console.error("[Checkout] Erro ao buscar deliverable:", deliverableError);
     }
         
-    if (deliverableData) {
+    if (deliverableData && deliverableData.length > 0) { // Verificando o array
         console.log("[Checkout] Credenciais ENCONTRADAS. Status: Completed.");
         // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
         return { status: 'Completed', link: 'internal_deliverable' };

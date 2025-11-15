@@ -57,17 +57,18 @@ async function fetchAndFormatDeliverables(orderId: string, items: any[]): Promis
     for (const item of items) {
         const { productId, name, quantity, planDetails } = item;
         
-        // 2. Buscar o Deliverable (Credencial Mestra) - AGORA BUSCA NOVOS CAMPOS
-        const { data: deliverable, error: deliverableError } = await supabaseAdmin
+        // 2. Buscar o Deliverable (Credencial Mestra) - CORREÇÃO: Usando .limit(1)
+        const { data: deliverableResult, error: deliverableError } = await supabaseAdmin
             .from('deliverables')
             .select('platform, email, password, rules_text, access_link, delivery_type')
             .eq('product_id', productId)
-            .single();
+            .limit(1); // CORREÇÃO APLICADA
             
         if (deliverableError && deliverableError.code !== 'PGRST116') {
             console.error(`Error fetching deliverable for product ${productId}:`, deliverableError);
         }
         
+        const deliverable = deliverableResult?.[0]; // Pega o primeiro item do array
         const isLinkDelivery = deliverable?.delivery_type === 'link';
         
         deliverablesHtml += `
