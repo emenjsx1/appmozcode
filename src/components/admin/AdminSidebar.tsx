@@ -55,7 +55,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ isCollapsed, toggleCollapse
         {!isCollapsed && (
           <Link to="/" className="transition-colors">
             {/* SUBSTITUÍDO: Texto MOZCODES pela imagem da logo */}
-            <img src="/logo.png" alt="MOZCODES Logo" className="h-6 w-auto" />
+            <img src="/logo.png" alt="MOZCODES Logo" className="h-8 w-auto" />
           </Link>
         )}
         <Button 

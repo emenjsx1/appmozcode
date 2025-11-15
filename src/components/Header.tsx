@@ -124,7 +124,7 @@ const Header = () => {
         <div className="flex items-center space-x-4">
           <Link to="/" className="flex items-center space-x-2">
             {/* SUBSTITUÍDO: Texto MOZCODES pela imagem da logo */}
-            <img src="/logo.png" alt="MOZCODES Logo" className="h-8 w-auto" />
+            <img src="/logo.png" alt="MOZCODES Logo" className="h-10 w-auto" />
           </Link>
           
           {/* Catalog Button (Desktop) */}
