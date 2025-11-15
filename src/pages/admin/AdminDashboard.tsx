@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, LogOut } from 'lucide-react';
+import { Menu, LogOut, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import AdminOverview from '@/components/admin/AdminOverview';
 import AdminProducts from '@/components/admin/AdminProducts';
@@ -17,7 +17,7 @@ import AdminDeliverables from '@/components/admin/AdminDeliverables';
 import AdminNotificationsPage from '@/components/admin/AdminNotificationsPage'; 
 import AdminInboundEmails from '@/components/admin/AdminInboundEmails'; 
 import AdminCommunication from '@/components/admin/AdminCommunication'; 
-import AdminCoupons from '@/components/admin/AdminCoupons'; // Importado
+import AdminCoupons from '@/components/admin/AdminCoupons'; 
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -25,14 +25,21 @@ import NotFound from '@/pages/NotFound';
 import ThemeToggle from '@/components/ThemeToggle';
 
 const AdminDashboard = () => {
-  const { logout } = useMarketplace();
+  const { logout, refetchAllData } = useMarketplace(); // Adicionado refetchAllData
   const navigate = useNavigate(); 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isRefetching, setIsRefetching] = useState(false);
   const location = useLocation();
 
   const toggleCollapse = () => {
     setIsCollapsed(!isCollapsed);
+  };
+  
+  const handleRefetch = async () => {
+    setIsRefetching(true);
+    await refetchAllData();
+    setIsRefetching(false);
   };
   
   // Função de logout que redireciona
@@ -65,7 +72,7 @@ const AdminDashboard = () => {
         return 'Gerenciamento de Produtos';
       case 'categories': 
         return 'Gerenciamento de Categorias';
-      case 'coupons': // NOVO TÍTULO
+      case 'coupons': 
         return 'Gerenciamento de Cupons';
       case 'users':
         return 'Gerenciamento de Usuários';
@@ -129,8 +136,22 @@ const AdminDashboard = () => {
           {/* Actions */}
           <div className="flex items-center space-x-4">
             <ThemeToggle /> {/* Toggle de Tema */}
+            
+            {/* Botão de Atualizar Dados */}
+            <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleRefetch}
+                disabled={isRefetching}
+                className={cn("rounded-2xl", isRefetching && "animate-pulse")}
+                title="Atualizar todos os dados do Supabase"
+            >
+                <RefreshCw className={cn("h-4 w-4", isRefetching && "animate-spin")} />
+                <span className="hidden sm:inline ml-2">{isRefetching ? "Atualizando..." : "Atualizar Dados"}</span>
+            </Button>
+            
             <Link to="/">
-              <Button variant="outline" size="sm" className="rounded-2xl">Voltar ao Site</Button>
+              <Button variant="outline" size="sm" className="rounded-2xl hidden sm:inline-flex">Voltar ao Site</Button>
             </Link>
             <Button onClick={handleLogout} variant="destructive" size="sm" className="rounded-2xl">
               <LogOut className="h-4 w-4 mr-2" /> Sair
@@ -150,7 +171,7 @@ const AdminDashboard = () => {
             <Route path="/products" element={<AdminProducts />} />
             <Route path="/deliverables" element={<AdminDeliverables />} /> 
             <Route path="/categories" element={<AdminCategories />} /> 
-            <Route path="/coupons" element={<AdminCoupons />} /> {/* NOVA ROTA */}
+            <Route path="/coupons" element={<AdminCoupons />} /> 
             <Route path="/users" element={<AdminUsers />} />
             <Route path="/reviews" element={<AdminReviews />} />
             <Route path="/tickets" element={<AdminTickets />} /> 
