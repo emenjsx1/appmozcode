@@ -1,6 +1,6 @@
 import { Resend } from "https://esm.sh/resend@3.5.0";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
+import { createClient } = 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -123,18 +123,26 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
             
             // O downloadLink é a rota interna (/deliverable/:orderId). Precisamos prefixar com o domínio.
             const fullDownloadLink = data.downloadLink ? `${DOMAIN}${data.downloadLink}` : `${DOMAIN}/profile/orders`;
+            
+            // Condicional para o botão de acesso
+            const accessButtonHtml = currentStatus === 'Completed' ? `
+                <p style="margin-top: 20px;">Você pode ver o histórico completo e as regras de uso na sua área de perfil:</p>
+                <p><a href="${fullDownloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Abrir Produto na Plataforma</a></p>
+            ` : `
+                <p style="margin-top: 20px;">Você pode acompanhar o status na sua área de perfil:</p>
+                <p><a href="${DOMAIN}/profile/orders" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Ver Meus Pedidos</a></p>
+            `;
 
             bodyContent = `
                 <p>Obrigado pela sua compra, ${data.customerName}!</p>
-                <p>Seu pedido <strong>#${data.orderId.substring(0, 8)}</strong> foi processado com sucesso e está <strong>CONCLUÍDO</strong>.</p>
+                <p>Seu pedido <strong>#${data.orderId.substring(0, 8)}</strong> foi processado com sucesso e está <strong>${currentStatus.toUpperCase()}</strong>.</p>
                 <p><strong>Total Pago:</strong> ${data.total}</p>
                 
                 <h3 style="font-size: 1.2em; margin-top: 25px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Detalhes de Acesso Imediato:</h3>
                 
                 ${deliverablesHtml}
                 
-                <p style="margin-top: 20px;">Você pode ver o histórico completo e as regras de uso na sua área de perfil:</p>
-                <p><a href="${fullDownloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Abrir Produto na Plataforma</a></p>
+                ${accessButtonHtml}
             `;
             break;
             
