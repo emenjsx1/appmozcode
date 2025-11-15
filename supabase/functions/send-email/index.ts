@@ -151,7 +151,8 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
                 <p style="margin-top: 15px;">
                     <a href="https://wa.me/258834175268" style="color: #25D366; text-decoration: none; font-weight: bold;">WhatsApp: 258 83 417 5268</a>
                 </p>
-                <p style="margin-top: 20px;">Você pode acompanhar o status na sua área de perfil: <a href="${DOMAIN}/profile/orders">Meus Pedidos</a></p>
+                <p style="margin-top: 20px;">Você pode acompanhar o status na sua área de perfil:</p>
+                <p><a href="${DOMAIN}/profile/orders" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Ver Meus Pedidos</a></p>
             `;
             break;
             

@@ -75,6 +75,7 @@ const DeliverablePage: React.FC = () => {
   const [product, setProduct] = useState<any>(null); 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [orderStatus, setOrderStatus] = useState<Order['status'] | null>(null); // NOVO: Status do Pedido
   
   const fetchDeliverableData = useCallback(async () => {
     if (!orderId || !currentUser) {
@@ -101,6 +102,15 @@ const DeliverablePage: React.FC = () => {
     // 1b. Verificação de segurança (redundante se RLS estiver OK, mas bom para UI)
     if (orderData.user_id !== currentUser.auth_uid) {
         setError("Acesso negado. Este pedido não pertence à sua conta.");
+        setIsLoading(false);
+        return;
+    }
+    
+    setOrderStatus(orderData.status as Order['status']); // Define o status do pedido
+    
+    // 1c. VERIFICAÇÃO CRÍTICA DE STATUS
+    if (orderData.status !== 'Completed') {
+        setError(`O acesso às credenciais está bloqueado. Status do Pedido: ${orderData.status}.`);
         setIsLoading(false);
         return;
     }
@@ -188,12 +198,21 @@ const DeliverablePage: React.FC = () => {
   }
   
   if (error || !deliverable) {
+    // Se houver erro OU se o status não for Completed (tratado acima)
     return (
         <div className="flex justify-center items-center min-h-[60vh]">
             <Card className="w-full max-w-lg text-center p-6">
                 <CardHeader><CardTitle className="text-destructive text-2xl">Acesso Indisponível</CardTitle></CardHeader>
                 <CardContent>
                     <p className="text-muted-foreground">{error || "Credenciais não encontradas."}</p>
+                    
+                    {orderStatus && orderStatus !== 'Completed' && (
+                        <div className="mt-4 p-3 bg-yellow-100/50 border border-yellow-500 rounded-lg text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">
+                            <p className="font-bold">Status do Pedido: {orderStatus}</p>
+                            <p className="text-sm mt-1">Aguarde a conclusão do pedido pelo administrador para acessar as credenciais.</p>
+                        </div>
+                    )}
+                    
                     <p className="mt-4">Se o problema persistir, entre em contato com o suporte:</p>
                     <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
                         <Button variant="secondary" className="mt-4">
