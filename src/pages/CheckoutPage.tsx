@@ -213,6 +213,7 @@ const CheckoutPage = () => {
             customerName: contactInfo.full_name,
             orderId: orderIdFromSupabase || paymentRef,
             total: formatMetical(total),
+            // NÃO INCLUIR downloadLink no payload de PENDING
         };
         await sendEmailNotification({
             type: 'order_pending',
