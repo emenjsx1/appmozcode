@@ -59,6 +59,23 @@ const fetchActiveProducts = async (): Promise<Product[]> => {
   return data as Product[];
 };
 
+// NOVO: Busca produtos em destaque
+const fetchFeaturedProducts = async (): Promise<Product[]> => {
+    const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .eq('status', 'Active')
+        .eq('is_featured', true) // Filtra por destaque
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error("Supabase Error (Featured Products):", error.message);
+        throw new Error(error.message);
+    }
+    return data as Product[];
+};
+
+
 // NOVO: Busca todos os produtos para o Admin
 const fetchAllProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase
@@ -329,6 +346,15 @@ export const useActiveProducts = () => {
     queryFn: fetchActiveProducts,
     staleTime: 1000 * 60 * 5,
   });
+};
+
+// Hook para produtos em destaque (Frontend)
+export const useFeaturedProducts = () => {
+    return useQuery({
+        queryKey: ['featured_products'],
+        queryFn: fetchFeaturedProducts,
+        staleTime: 1000 * 60 * 5,
+    });
 };
 
 // Hook para todos os produtos (Admin)

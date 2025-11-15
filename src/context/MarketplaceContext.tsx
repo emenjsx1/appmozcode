@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate } from "@/types/data";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@supabase/supabase-js";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail, useCoupons, useAffiliates } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification, useInboundEmails, useCoupons, useAffiliates, useFeaturedProducts } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 import { formatMetical } from '@/lib/formatters'; // <-- IMPORTAÇÃO ADICIONADA
@@ -14,6 +14,7 @@ export type CartItem = Product & { quantity: number; selectedPlan?: string; plan
 
 interface MarketplaceContextType {
   products: Product[];
+  featuredProducts: Product[]; // NOVO: Produtos em destaque
   categories: Category[];
   orders: Order[];
   reviews: Review[];
@@ -82,6 +83,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   // Busca produtos ativos para o frontend
   const { data: activeProducts = [], isLoading: loadingActiveProducts, refetch: refetchActiveProducts } = useActiveProducts();
+  // Busca produtos em destaque
+  const { data: featuredProducts = [], isLoading: loadingFeaturedProducts, refetch: refetchFeaturedProducts } = useFeaturedProducts();
   // Busca todos os produtos para o Admin
   const { data: allProducts = [], isLoading: loadingAllProducts, refetch: refetchAllProducts } = useAllProducts(isAdmin);
   
@@ -201,6 +204,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const refetchAllData = () => {
     refetchActiveProducts();
+    refetchFeaturedProducts(); // NOVO
     refetchCategories();
     refetchReviews();
     refetchOrders();
@@ -543,6 +547,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     <MarketplaceContext.Provider
       value={{
         products,
+        featuredProducts, // EXPORTADO
         categories,
         orders,
         reviews,

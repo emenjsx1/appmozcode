@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import ProductCard from '@/components/ProductCard';
 import { Button } from '@/components/ui/button';
@@ -41,11 +41,14 @@ const ProductSkeleton = () => (
 
 
 const Index = () => {
-  const { products, categories, loadingProducts, loadingCategories } = useMarketplace();
+  const { products, featuredProducts, categories, loadingProducts, loadingCategories } = useMarketplace();
   const location = useLocation();
   
-  // Usa a lista completa de produtos (que já exclui 'Removed' no hook)
-  const productsToDisplay = products;
+  // Filtra os produtos que NÃO estão em destaque para a seção "Todos os Produtos"
+  const nonFeaturedProducts = useMemo(() => {
+    const featuredIds = new Set(featuredProducts.map(p => p.id));
+    return products.filter(p => !featuredIds.has(p.id));
+  }, [products, featuredProducts]);
 
   return (
     <div className="space-y-12 p-4 md:p-0">
@@ -104,8 +107,26 @@ const Index = () => {
           <CarouselNext />
         </Carousel>
       </section>
+      
+      {/* Produtos em Destaque (NOVA SEÇÃO) */}
+      {loadingProducts ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {[...Array(4)].map((_, i) => <ProductSkeleton key={i} />)}
+        </div>
+      ) : featuredProducts.length > 0 && (
+        <section>
+          <h2 className="text-2xl font-bold mb-6 border-l-4 border-primary pl-3 flex items-center">
+            <Zap className="h-6 w-6 mr-2 text-yellow-500 fill-yellow-500" /> Produtos em Destaque
+          </h2>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {featuredProducts.map(product => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      )}
 
-      {/* Lista de Produtos em Grade Dupla */}
+      {/* Lista de Todos os Outros Produtos */}
       <section>
         <h2 className="text-2xl font-bold mb-6 border-l-4 border-primary pl-3">Todos os Produtos</h2>
         
@@ -113,13 +134,13 @@ const Index = () => {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {[...Array(8)].map((_, i) => <ProductSkeleton key={i} />)}
           </div>
-        ) : productsToDisplay.length === 0 ? (
+        ) : nonFeaturedProducts.length === 0 ? (
           <div className="text-center py-12 border rounded-lg bg-muted/50">
             <p className="text-lg text-muted-foreground">Nenhum produto ativo encontrado.</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {productsToDisplay.map(product => (
+            {nonFeaturedProducts.map(product => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
