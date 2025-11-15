@@ -18,7 +18,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       {isLoading && <PageLoader />} {/* Renderiza o loader aqui */}
       <Header />
       {/* Ajustando o padding superior para compensar o cabeçalho fixo (h-20 mobile + search bar, h-24 desktop + nav) */}
-      <main className="flex-grow px-4 md:px-6 py-8 pb-20 lg:pb-8 max-w-screen-2xl mx-auto w-full pt-[80px] lg:pt-[80px]">
+      <main className="flex-grow px-4 md:px-6 py-8 pb-20 lg:pb-8 max-w-screen-2xl mx-auto w-full pt-[70px] lg:pt-[70px]">
         {children}
       </main>
       <QuickCheckoutCTA />
