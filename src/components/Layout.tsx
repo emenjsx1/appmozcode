@@ -17,8 +17,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     <div className="flex flex-col min-h-screen">
       {isLoading && <PageLoader />} {/* Renderiza o loader aqui */}
       <Header />
-      {/* Removendo 'container mx-auto' do main para permitir que o conteúdo se estenda, mas mantendo padding responsivo */}
-      <main className="flex-grow px-4 md:px-6 py-8 pb-20 lg:pb-8 max-w-screen-2xl mx-auto w-full">
+      {/* Adicionando padding superior para compensar o cabeçalho fixo (h-20 mobile + search bar, h-24 desktop + nav) */}
+      <main className="flex-grow px-4 md:px-6 py-8 pb-20 lg:pb-8 max-w-screen-2xl mx-auto w-full pt-[140px] md:pt-[140px] lg:pt-[140px]">
         {children}
       </main>
       <QuickCheckoutCTA />
