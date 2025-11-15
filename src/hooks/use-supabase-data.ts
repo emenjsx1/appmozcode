@@ -44,12 +44,12 @@ const fetchCategories = async (): Promise<Category[]> => {
   })) as Category[];
 };
 
-// NOVO: Busca produtos que NÃO estejam 'Removed' para o frontend (inclui Active e Paused)
+// CORRIGIDO: Busca apenas produtos com status 'Active' para o frontend
 const fetchActiveProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase
     .from('products')
     .select('*')
-    .neq('status', 'Removed') // Exclui apenas os removidos
+    .eq('status', 'Active') // Filtra apenas produtos ativos
     .order('created_at', { ascending: false });
 
   if (error) {
