@@ -188,13 +188,13 @@ const CheckoutPage = () => {
     }
     setFinalDownloadLink(finalLink); // Armazena o link final no estado
 
-    // 3. Envio de E-mail de Confirmação (apenas se o status for Completed ou Pending)
-    if (orderStatus !== 'Cancelled' && orderStatus !== 'Refunded') {
+    // 3. Envio de E-mail de Confirmação/Pendente
+    if (orderStatus === 'Completed') {
         const emailData = {
             customerName: contactInfo.full_name,
             orderId: orderIdFromSupabase || paymentRef,
             total: formatMetical(total),
-            downloadLink: finalLink, // Passa o link/rota interna
+            downloadLink: finalLink, 
             items: cart.map(item => ({
                 name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
                 quantity: item.quantity,
@@ -205,6 +205,17 @@ const CheckoutPage = () => {
         };
         await sendEmailNotification({
             type: 'order_confirmation',
+            data: emailData,
+            recipientEmail: currentUser.email,
+        });
+    } else if (orderStatus === 'Pending') {
+        const emailData = {
+            customerName: contactInfo.full_name,
+            orderId: orderIdFromSupabase || paymentRef,
+            total: formatMetical(total),
+        };
+        await sendEmailNotification({
+            type: 'order_pending',
             data: emailData,
             recipientEmail: currentUser.email,
         });

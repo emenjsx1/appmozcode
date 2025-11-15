@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { isWithinInterval } from 'date-fns';
 import { DateRange } from 'react-day-picker';
 import DateRangePicker from './DateRangePicker'; // Importado
+import { sendEmailNotification } from '@/utils/email'; // Importado
 
 // Tipos de filtro de data (mantido para o Select de Status)
 type DateFilter = 'all' | 'today' | 'yesterday' | 'last_7' | 'last_14' | 'last_30' | 'last_90';
@@ -39,7 +40,7 @@ const isInternalDeliverableLink = (link: string | null): boolean => {
 
 
 const AdminOrders = () => {
-  const { orders, refetchAllData, products } = useMarketplace();
+  const { orders, refetchAllData, products, users } = useMarketplace();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined); // Usando DateRange
@@ -88,6 +89,23 @@ const AdminOrders = () => {
         .eq('id', order.id);
 
       if (error) throw new Error(error.message);
+      
+      // --- Lógica de Notificação de Cancelamento ---
+      if (newStatus === 'Cancelled') {
+          const customer = users.find(u => u.auth_uid === order.user_id);
+          if (customer) {
+              await sendEmailNotification({
+                  type: 'order_cancelled',
+                  data: {
+                      customerName: customer.full_name,
+                      orderId: order.id,
+                      reason: 'Cancelado pela administração.',
+                  },
+                  recipientEmail: customer.email,
+              });
+          }
+      }
+      // --- Fim da Lógica de Notificação ---
 
       toast.dismiss(loadingToastId);
       toast.success(`Status do Pedido #${order.id.substring(0, 8)} alterado para ${newStatus}.`);

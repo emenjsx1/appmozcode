@@ -8,7 +8,7 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const resend = new Resend(RESEND_API_KEY);
 
-// Cliente Supabase com Service Role para acesso irrestrito (necessário para ler 'deliverables')
+// Cliente Supabase com Service Role para acesso irrestrito
 const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: {
         autoRefreshToken: false,
@@ -22,22 +22,50 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
-// Função para buscar e formatar detalhes do entregável
-async function fetchAndFormatDeliverables(items: any[]): Promise<string> {
+// Função para buscar e formatar detalhes do entregável (AGORA VERIFICA O STATUS DO PEDIDO)
+async function fetchAndFormatDeliverables(orderId: string, items: any[]): Promise<{ html: string, status: string }> {
     let deliverablesHtml = '';
     
-    for (const item of items) {
-        const { productId, name, quantity, price, planDetails } = item;
+    // 1. Buscar o status do pedido
+    const { data: order, error: orderError } = await supabaseAdmin
+        .from('orders')
+        .select('status')
+        .eq('id', orderId)
+        .single();
         
-        // 1. Buscar o Deliverable (Credencial Mestra)
-        const { data: deliverable, error } = await supabaseAdmin
+    if (orderError || !order) {
+        console.error(`Error fetching order status for ${orderId}:`, orderError);
+        return { html: '<p style="color: #cc0000;">Erro ao verificar o status do pedido.</p>', status: 'Error' };
+    }
+    
+    const status = order.status;
+    
+    if (status !== 'Completed') {
+        // Se o pedido não estiver concluído, NÃO enviamos credenciais.
+        return { 
+            html: `
+                <p style="color: #cc0000; font-weight: bold;">
+                    ⚠️ O seu pedido está atualmente com o status: ${status}.
+                    Detalhes de acesso não estão disponíveis até que o pagamento seja confirmado e o pedido seja concluído.
+                </p>
+            `,
+            status: status
+        };
+    }
+
+    // Se estiver concluído, buscamos as credenciais
+    for (const item of items) {
+        const { productId, name, quantity, planDetails } = item;
+        
+        // 2. Buscar o Deliverable (Credencial Mestra)
+        const { data: deliverable, error: deliverableError } = await supabaseAdmin
             .from('deliverables')
             .select('platform, email, password, rules_text')
             .eq('product_id', productId)
             .single();
             
-        if (error && error.code !== 'PGRST116') {
-            console.error(`Error fetching deliverable for product ${productId}:`, error);
+        if (deliverableError && deliverableError.code !== 'PGRST116') {
+            console.error(`Error fetching deliverable for product ${productId}:`, deliverableError);
         }
         
         deliverablesHtml += `
@@ -73,7 +101,7 @@ async function fetchAndFormatDeliverables(items: any[]): Promise<string> {
         `;
     }
     
-    return deliverablesHtml;
+    return { html: deliverablesHtml, status: status };
 }
 
 
@@ -87,17 +115,18 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
 
     switch (type) {
         case 'order_confirmation':
-            subject = `Confirmação de Pedido #${data.orderId.substring(0, 8)} - MozCodes`;
+            // Esta função agora lida com pedidos CONCLUÍDOS
+            subject = `Confirmação de Pedido #${data.orderId.substring(0, 8)} - Concluído!`;
             
-            // Busca e formata os detalhes das credenciais
-            const deliverablesHtml = await fetchAndFormatDeliverables(data.items);
+            // Busca e formata os detalhes das credenciais (só se o status for Completed)
+            const { html: deliverablesHtml, status: currentStatus } = await fetchAndFormatDeliverables(data.orderId, data.items);
             
             // O downloadLink é a rota interna (/deliverable/:orderId). Precisamos prefixar com o domínio.
             const fullDownloadLink = data.downloadLink ? `${DOMAIN}${data.downloadLink}` : `${DOMAIN}/profile/orders`;
 
             bodyContent = `
                 <p>Obrigado pela sua compra, ${data.customerName}!</p>
-                <p>Seu pedido <strong>#${data.orderId.substring(0, 8)}</strong> foi processado com sucesso.</p>
+                <p>Seu pedido <strong>#${data.orderId.substring(0, 8)}</strong> foi processado com sucesso e está <strong>CONCLUÍDO</strong>.</p>
                 <p><strong>Total Pago:</strong> ${data.total}</p>
                 
                 <h3 style="font-size: 1.2em; margin-top: 25px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Detalhes de Acesso Imediato:</h3>
@@ -108,6 +137,37 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
                 <p><a href="${fullDownloadLink}" style="background-color: #6c63ff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Abrir Produto na Plataforma</a></p>
             `;
             break;
+            
+        case 'order_pending': // NOVO TIPO
+            subject = `Seu Pedido #${data.orderId.substring(0, 8)} Está Pendente de Revisão`;
+            bodyContent = `
+                <p>Olá ${data.customerName},</p>
+                <p>Obrigado pelo seu pedido <strong>#${data.orderId.substring(0, 8)}</strong> no valor de ${data.total}.</p>
+                <p style="color: #ff9900; font-weight: bold;">
+                    ⚠️ O seu pedido foi registrado como PENDENTE e requer análise da administração.
+                </p>
+                <p>Isso pode ocorrer devido a uma falha na confirmação automática do pagamento ou se o pedido foi reportado manualmente.</p>
+                <p>Nossa equipe irá analisar e atualizar o status em breve. Se o status não mudar em 30 minutos, por favor, abra um ticket de suporte ou envie uma mensagem no WhatsApp:</p>
+                <p style="margin-top: 15px;">
+                    <a href="https://wa.me/258834175268" style="color: #25D366; text-decoration: none; font-weight: bold;">WhatsApp: 258 83 417 5268</a>
+                </p>
+                <p style="margin-top: 20px;">Você pode acompanhar o status na sua área de perfil: <a href="${DOMAIN}/profile/orders">Meus Pedidos</a></p>
+            `;
+            break;
+            
+        case 'order_cancelled': // NOVO TIPO
+            subject = `Seu Pedido #${data.orderId.substring(0, 8)} Foi Cancelado`;
+            bodyContent = `
+                <p>Olá ${data.customerName},</p>
+                <p>Informamos que o seu pedido <strong>#${data.orderId.substring(0, 8)}</strong> foi CANCELADO.</p>
+                <p>Motivo: ${data.reason || 'Cancelado pela administração.'}</p>
+                <p>Se você já efetuou o pagamento, por favor, entre em contato imediatamente com o suporte para solicitar o reembolso.</p>
+                <p style="margin-top: 20px;">
+                    <a href="https://wa.me/258834175268" style="color: #25D366; text-decoration: none; font-weight: bold;">Suporte WhatsApp</a>
+                </p>
+            `;
+            break;
+            
         case 'ticket_response':
             subject = `Atualização do Ticket #${data.ticketId.substring(0, 8)} - ${data.subject}`;
             bodyContent = `
@@ -125,7 +185,7 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
             subject = data.subject;
             bodyContent = data.body; // Assume que o corpo já é HTML ou texto com <br>
             break;
-        case 'welcome_signup': // NOVO TIPO
+        case 'welcome_signup': 
             subject = `Bem-vindo(a) à MozCodes, ${data.customerName}!`;
             bodyContent = `
                 <p>Olá ${data.customerName},</p>

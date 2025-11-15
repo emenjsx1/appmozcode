@@ -11,6 +11,18 @@ interface OrderEmailData {
   items: { name: string; quantity: number; price: string; productId: string; planDetails: string | null }[]; // Adicionado productId e planDetails
 }
 
+interface OrderPendingData {
+    customerName: string;
+    orderId: string;
+    total: string;
+}
+
+interface OrderCancelledData {
+    customerName: string;
+    orderId: string;
+    reason: string;
+}
+
 interface TicketEmailData {
   customerName: string;
   ticketId: string;
@@ -19,7 +31,7 @@ interface TicketEmailData {
   adminResponse: string;
 }
 
-type EmailType = 'order_confirmation' | 'ticket_response' | 'manual_email' | 'welcome_signup'; // Adicionando 'manual_email' ao tipo
+type EmailType = 'order_confirmation' | 'order_pending' | 'order_cancelled' | 'ticket_response' | 'manual_email' | 'welcome_signup'; // Adicionando novos tipos
 
 interface ManualEmailData {
     subject: string;
@@ -28,7 +40,7 @@ interface ManualEmailData {
 
 interface SendEmailPayload {
   type: EmailType;
-  data: OrderEmailData | TicketEmailData | ManualEmailData;
+  data: OrderEmailData | OrderPendingData | OrderCancelledData | TicketEmailData | ManualEmailData;
   recipientEmail: string;
 }
 
