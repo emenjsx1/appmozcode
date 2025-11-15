@@ -90,10 +90,11 @@ const AdminOrders = () => {
 
       if (error) throw new Error(error.message);
       
-      // --- Lógica de Notificação de Cancelamento ---
-      if (newStatus === 'Cancelled') {
-          const customer = users.find(u => u.auth_uid === order.user_id);
-          if (customer) {
+      const customer = users.find(u => u.auth_uid === order.user_id);
+      
+      // --- Lógica de Notificação de Status ---
+      if (customer) {
+          if (newStatus === 'Cancelled') {
               await sendEmailNotification({
                   type: 'order_cancelled',
                   data: {
@@ -103,12 +104,33 @@ const AdminOrders = () => {
                   },
                   recipientEmail: customer.email,
               });
+          } else if (newStatus === 'Completed') {
+              // Prepara dados para confirmação (incluindo itens para a Edge Function buscar credenciais)
+              const items = order.order_items?.map(item => ({
+                  name: item.product_name,
+                  quantity: item.quantity,
+                  price: formatMetical(item.price),
+                  productId: item.product_id,
+                  planDetails: item.plan_details,
+              })) || [];
+              
+              await sendEmailNotification({
+                  type: 'order_confirmation',
+                  data: {
+                      customerName: customer.full_name,
+                      orderId: order.id,
+                      total: formatMetical(order.total),
+                      downloadLink: updatePayload.download_link, // Passa o link atualizado
+                      items: items,
+                  },
+                  recipientEmail: customer.email,
+              });
           }
       }
       // --- Fim da Lógica de Notificação ---
 
       toast.dismiss(loadingToastId);
-      toast.success(`Status do Pedido #${order.id.substring(0, 8)} alterado para ${newStatus}.`);
+      toast.success(`Status do Pedido #${order.id.substring(0, 8)} alterado para ${newStatus}. Um e-mail foi enviado ao cliente.`);
       refetchAllData();
 
     } catch (error) {
@@ -130,6 +152,11 @@ const AdminOrders = () => {
   const handleViewDetails = (order: Order) => {
     setSelectedOrder(order);
     setIsModalOpen(true);
+  };
+  
+  // Função auxiliar para obter o telefone do usuário
+  const getUserPhone = (userId: string) => {
+      return users.find(u => u.auth_uid === userId)?.phone || 'N/A';
   };
 
   return (
@@ -171,6 +198,7 @@ const AdminOrders = () => {
                 <TableRow>
                   <TableHead className="w-[100px]">ID</TableHead>
                   <TableHead>Cliente</TableHead>
+                  <TableHead>Telefone</TableHead> {/* NOVO CAMPO */}
                   <TableHead>Produto</TableHead>
                   <TableHead>Data</TableHead>
                   <TableHead className="text-right">Total</TableHead>
@@ -183,6 +211,7 @@ const AdminOrders = () => {
                   <TableRow key={order.id}>
                     <TableCell className="font-medium">{order.id.substring(0, 8)}...</TableCell>
                     <TableCell>{order.user_full_name || 'N/A'}</TableCell>
+                    <TableCell className="font-mono text-sm">{getUserPhone(order.user_id)}</TableCell> {/* EXIBIÇÃO DO TELEFONE */}
                     <TableCell className="max-w-[200px] truncate">
                         {order.order_items?.[0]?.product_name || 'N/A'}
                     </TableCell>

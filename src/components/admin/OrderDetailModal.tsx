@@ -5,6 +5,7 @@ import { formatMetical } from '@/lib/formatters';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { useMarketplace } from '@/context/MarketplaceContext'; // Importado
 
 interface OrderDetailModalProps {
   order: Order | null;
@@ -28,7 +29,13 @@ const getStatusBadge = (status: Order['status']) => {
 };
 
 const OrderDetailModal: React.FC<OrderDetailModalProps> = ({ order, isOpen, onClose }) => {
+  const { users } = useMarketplace();
+  
   if (!order) return null;
+  
+  // Busca o perfil do usuário para obter o telefone
+  const customerProfile = users.find(u => u.auth_uid === order.user_id);
+  const customerPhone = customerProfile?.phone || 'N/A';
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -58,14 +65,20 @@ const OrderDetailModal: React.FC<OrderDetailModalProps> = ({ order, isOpen, onCl
               <p>{new Date(order.created_at).toLocaleString()}</p>
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Método de Pagamento</p>
-              <p>{order.payment_method || 'N/A'}</p>
+              <p className="text-sm font-medium text-muted-foreground">Telefone</p>
+              <p className="font-mono">{customerPhone}</p>
             </div>
           </div>
           
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-muted-foreground">Referência de Pagamento</p>
-            <p className="break-all bg-muted p-2 rounded text-sm">{order.payment_ref || 'N/A'}</p>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <p className="text-sm font-medium text-muted-foreground">Método de Pagamento</p>
+              <p>{order.payment_method || 'N/A'}</p>
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-muted-foreground">Referência de Pagamento</p>
+              <p className="break-all bg-muted p-2 rounded text-sm">{order.payment_ref || 'N/A'}</p>
+            </div>
           </div>
 
           <Separator />
