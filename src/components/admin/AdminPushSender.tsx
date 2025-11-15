@@ -4,18 +4,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Send, Loader2, Bell, AlertTriangle } from 'lucide-react';
+import { Send, Loader2, Bell, AlertTriangle, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
 
 // URL de envio de notificação PushAlert (Simulação)
-// Na produção, isso DEVE ser um endpoint seguro no backend/Edge Function
 const PUSHALERT_API_URL = "https://api.pushalert.co/api/v1/send"; 
 
 const AdminPushSender: React.FC = () => {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState(''); // NOVO: URL da Imagem
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -31,21 +31,15 @@ const AdminPushSender: React.FC = () => {
     
     // --- SIMULAÇÃO DE ENVIO VIA PUSHALERT ---
     try {
-        // NOTA: Para que isso funcione de verdade, você precisa de um backend seguro 
-        // (como uma Edge Function) que use sua API Key e Auth Token do PushAlert.
-        
-        // Exemplo de payload que seria enviado do backend:
+        // No backend, você enviaria a URL da imagem no payload para o PushAlert
         /*
         const payload = {
             title: title,
             message: message,
             url: targetUrl || window.location.origin,
-            // api_key: "SUA_CHAVE_AQUI", 
-            // auth_token: "SEU_TOKEN_AQUI"
+            image: imageUrl, // Campo de imagem
+            // ...
         };
-        
-        // Chamada real (feita do backend):
-        // const response = await fetch(PUSHALERT_API_URL, { ... });
         */
         
         await new Promise(resolve => setTimeout(resolve, 2000)); // Simula delay de API
@@ -59,6 +53,7 @@ const AdminPushSender: React.FC = () => {
         setTitle('');
         setMessage('');
         setTargetUrl('');
+        setImageUrl('');
         
     } catch (error) {
         toast.dismiss(loadingToastId);
@@ -106,6 +101,22 @@ const AdminPushSender: React.FC = () => {
                 rows={3} 
                 disabled={isSubmitting} 
             />
+          </div>
+          
+          <div className="space-y-2">
+            <Label htmlFor="imageUrl">URL da Imagem/Ícone (Opcional)</Label>
+            <div className="flex items-center space-x-2">
+                <Input 
+                    id="imageUrl" 
+                    type="url"
+                    value={imageUrl} 
+                    onChange={(e) => setImageUrl(e.target.value)} 
+                    placeholder="Ex: https://mozcodes.space/promo.png"
+                    disabled={isSubmitting} 
+                />
+                <ImageIcon className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+            </div>
+            <p className="text-xs text-muted-foreground">Use uma imagem atraente para melhorar o visual da notificação.</p>
           </div>
           
           <div className="space-y-2">
