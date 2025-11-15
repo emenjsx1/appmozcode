@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
 import { processPaymentApi, sendToUtmify, sendPushNotifications, trackFacebookPurchase, getUtmParameters } from '@/utils/paymentApi';
-import { sendEmailNotification } from '@/utils/email'; // Importação corrigida
+import { sendEmailNotification } from '@/utils/email'; 
 import { cn } from '@/lib/utils';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
@@ -135,13 +135,13 @@ const CheckoutPage = () => {
         .from('deliverables') 
         .select('id')
         .eq('product_id', productId)
-        .limit(1); // CORREÇÃO: Usando .limit(1) em vez de .single()
+        .limit(1); 
         
     if (deliverableError && deliverableError.code !== 'PGRST116') {
         console.error("[Checkout] Erro ao buscar deliverable:", deliverableError);
     }
         
-    if (deliverableData && deliverableData.length > 0) { // Verificando o array
+    if (deliverableData && deliverableData.length > 0) { 
         console.log("[Checkout] Credenciais ENCONTRADAS. Status: Completed.");
         // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
         return { status: 'Completed', link: 'internal_deliverable' };
@@ -353,29 +353,30 @@ const CheckoutPage = () => {
     return null; 
   }
   
-  // Componente Modal de Processamento
+  // Componente Modal de Processamento (Refatorado para AlertDialog)
   const ProcessingModal = () => (
-    <div className={cn(
-        "fixed inset-0 z-[9999] flex items-center justify-center bg-background/90 backdrop-blur-sm transition-opacity duration-300",
-        paymentStatus === 'processing' ? 'opacity-100 visible' : 'opacity-0 invisible'
-    )}>
-        <Card className="w-full max-w-sm text-center p-6">
-            <CardContent className="space-y-4">
-                {paymentStatus === 'processing' && (
-                    <>
-                        <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
-                        <h3 className="text-xl font-bold">Processando pagamento...</h3>
-                        <p className="text-muted-foreground">Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.</p>
-                        <p className="text-sm font-medium">Aguarde a confirmação após digitar o PIN no seu telefone.</p>
-                        <Separator />
-                        <p id="contador" className="text-sm text-destructive font-semibold">
-                            Tempo restante: {Math.floor(timer / 60).toString().padStart(2, '0')}:{Math.floor(timer % 60).toString().padStart(2, '0')}
-                        </p>
-                    </>
-                )}
-            </CardContent>
-        </Card>
-    </div>
+    <AlertDialog open={paymentStatus === 'processing'}>
+        <AlertDialogContent className="w-full max-w-sm text-center p-6">
+            <AlertDialogHeader>
+                <AlertDialogTitle className="text-primary flex flex-col items-center">
+                    <Loader2 className="h-10 w-10 animate-spin mb-3" />
+                    Processando pagamento...
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-muted-foreground">
+                    Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.
+                    <p className="mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</p>
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Separator />
+            <div className="text-sm text-destructive font-semibold">
+                Tempo restante: {Math.floor(timer / 60).toString().padStart(2, '0')}:{Math.floor(timer % 60).toString().padStart(2, '0')}
+            </div>
+            <AlertDialogFooter className="flex justify-center">
+                {/* Não permite fechar o modal durante o processamento */}
+                <Button variant="outline" disabled>Aguardando...</Button>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
   );
   
   // Componente Modal de Erro Interativo
