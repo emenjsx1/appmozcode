@@ -227,8 +227,8 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
             </head>
             <body>
                 <div class="container">
-                    <div class="header">
-                        <h2>MOZCODES</h2>
+                    <div class="header" style="background-color: #6c63ff; color: white; padding: 15px; text-align: center; border-radius: 5px 5px 0 0;">
+                        <img src="${DOMAIN}/logo.png" alt="MOZCODES Logo" style="height: 30px; width: auto; max-width: 150px; display: block; margin: 0 auto;">
                     </div>
                     <div style="padding: 20px;">
                         ${bodyContent}

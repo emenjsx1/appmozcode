@@ -53,8 +53,9 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ isCollapsed, toggleCollapse
       {/* Header / Toggle */}
       <div className={cn("flex items-center p-4 h-16", isCollapsed ? "justify-center" : "justify-between")}>
         {!isCollapsed && (
-          <Link to="/" className="text-xl font-bold text-sidebar-primary transition-colors">
-            MOZCODES
+          <Link to="/" className="transition-colors">
+            {/* SUBSTITUÍDO: Texto MOZCODES pela imagem da logo */}
+            <img src="/logo.png" alt="MOZCODES Logo" className="h-6 w-auto" />
           </Link>
         )}
         <Button 
