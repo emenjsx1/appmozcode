@@ -32,7 +32,7 @@ const ProfileOverview = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [profileImage, setProfileImage] = useState(currentUser.avatar_url || '');
   
-  const isAffiliate = affiliates.some(a => a.user_id === currentUser.auth_uid);
+  const isAffiliate = affiliates.some(a => a.user_id === currentUser?.auth_uid);
 
   // Filtra pedidos do usuário logado (RLS já deve fazer isso, mas filtramos por segurança/UI)
   const userOrders = orders.filter(o => o.user_id === currentUser.auth_uid);
@@ -334,7 +334,7 @@ const TicketViewModal: React.FC<TicketViewModalProps> = ({ ticket, isOpen, onClo
                 <div className="flex-grow overflow-hidden">
                     <TicketChat 
                         ticket={ticket} 
-                        onMessageSent={refetch} 
+                        onMessageSent={refetch} // Passa a função de refetch para atualizar o histórico após o envio
                         isAdminView={false} 
                     />
                 </div>
@@ -390,6 +390,11 @@ const ProfileTickets = () => {
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">Criado em: {new Date(ticket.created_at).toLocaleDateString()}</p>
                         <p className="text-sm mt-2 line-clamp-1">{ticket.description}</p>
+                        
+                        {/* Acesso seguro a users_profiles */}
+                        {ticket.users_profiles?.full_name && (
+                            <p className="text-xs text-muted-foreground mt-1">Cliente: {ticket.users_profiles.full_name}</p>
+                        )}
                     </div>
                     <Button size="sm" onClick={() => handleOpenChat(ticket)}>
                         <MessageSquare className="h-4 w-4 mr-1" /> Ver Chat

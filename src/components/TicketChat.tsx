@@ -9,7 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useMarketplace } from '@/context/MarketplaceContext';
 
-// Tipo para uma mensagem de chat (simulada no admin_response por enquanto)
+// Tipo para uma mensagem de chat
 interface ChatMessage {
     id: number;
     sender: 'user' | 'admin';
@@ -45,25 +45,20 @@ const parseChatHistory = (ticket: Ticket): ChatMessage[] => {
             let sender: 'user' | 'admin' = 'user';
             let content = line;
             
-            if (line.startsWith('[ADMIN')) {
+            // Ignora a primeira linha se for a descrição inicial (já adicionada acima)
+            if (index === 0 && line === ticket.description) {
+                return;
+            }
+            
+            // Verifica se a linha é uma mensagem formatada
+            if (line.startsWith('[ADMIN -')) {
                 sender = 'admin';
                 content = line.replace(/\[ADMIN - .*?\]: /, '').trim();
-            } else if (line.startsWith('[CLIENTE')) {
+            } else if (line.startsWith('[CLIENTE -')) {
                 sender = 'user';
                 content = line.replace(/\[CLIENTE - .*?\]: /, '').trim();
             } else {
-                // Ignora linhas que não são mensagens formatadas, exceto a primeira (descrição)
-                if (index === 0 && history.length === 0) {
-                    // Se a descrição não foi adicionada acima, adiciona a primeira linha como user
-                    history.push({
-                        id: index,
-                        sender: 'user',
-                        content: line,
-                        timestamp: new Date(ticket.created_at).toISOString(),
-                    });
-                    return;
-                }
-                // Se a linha não for formatada e não for a descrição inicial, ignora
+                // Se não for formatada e não for a descrição inicial, ignora
                 return;
             }
             
@@ -78,54 +73,26 @@ const parseChatHistory = (ticket: Ticket): ChatMessage[] => {
         });
     }
     
-    // Remove a descrição inicial se ela foi duplicada ou se o admin_response já contém o histórico completo
-    // Para simplificar, vamos apenas garantir que a descrição inicial seja a primeira mensagem
+    // Remove duplicatas (se a descrição inicial foi acidentalmente incluída no admin_response)
     const uniqueHistory = history.reduce((acc, current) => {
-        const x = acc.find(item => item.content === current.content && item.sender === current.sender);
-        if (!x) {
-            return acc.concat([current]);
+        const isDuplicate = acc.some(item => item.content === current.content && item.sender === current.sender);
+        if (!isDuplicate) {
+            acc.push(current);
         }
         return acc;
     }, [] as ChatMessage[]);
     
-    // Se o admin_response existe, ele é o histórico completo. Se não, a descrição é a única mensagem.
-    if (ticket.admin_response) {
-        // Se o admin_response existe, ele já contém a descrição inicial (ou deveria).
-        // Vamos usar a lógica de parsing mais simples que concatena.
-        
-        const lines = ticket.admin_response.split('\n').filter(line => line.trim() !== '');
-        
-        return lines.map((line, index) => {
-            let sender: 'user' | 'admin' = 'user';
-            let content = line;
-            
-            if (line.startsWith('[ADMIN')) {
-                sender = 'admin';
-                content = line.replace(/\[ADMIN - .*?\]: /, '').trim();
-            } else if (line.startsWith('[CLIENTE')) {
-                sender = 'user';
-                content = line.replace(/\[CLIENTE - .*?\]: /, '').trim();
-            } else if (index === 0) {
-                // A primeira linha não formatada é a descrição original
-                sender = 'user';
-            }
-            
-            return {
-                id: index,
-                sender: sender,
-                content: content,
-                timestamp: new Date(ticket.created_at).toISOString(), // Simplificado
-            };
-        });
+    // Garante que a descrição inicial seja a primeira, se existir
+    if (ticket.description && uniqueHistory[0]?.content !== ticket.description) {
+        return [{
+            id: 0,
+            sender: 'user',
+            content: ticket.description,
+            timestamp: new Date(ticket.created_at).toISOString(),
+        }, ...uniqueHistory];
     }
     
-    // Se não houver admin_response, apenas a descrição inicial
-    return [{
-        id: 0,
-        sender: 'user',
-        content: ticket.description,
-        timestamp: new Date(ticket.created_at).toISOString(),
-    }];
+    return uniqueHistory;
 };
 
 
@@ -155,14 +122,16 @@ const TicketChat: React.FC<TicketChatProps> = ({ ticket, isAdminView, onMessageS
         const newMessage = `${prefix}${message.trim()}`;
         
         // Concatenamos a nova mensagem com o histórico existente (admin_response)
-        // Se admin_response for nulo, usamos a descrição inicial como ponto de partida.
+        // Se admin_response for nulo, usamos a descrição inicial como ponto de partida, formatando-a.
         let baseHistory = ticket.admin_response || ticket.description || '';
         
-        // Se a baseHistory for apenas a descrição inicial, garantimos que ela seja a primeira linha
+        // Se a baseHistory for apenas a descrição inicial, garantimos que ela seja formatada como [CLIENTE - ...]:
         if (!ticket.admin_response && ticket.description) {
-            baseHistory = ticket.description;
+            const clientName = ticket.users_profiles?.full_name || 'Cliente';
+            baseHistory = `[CLIENTE - ${clientName}]: ${ticket.description}`;
         }
         
+        // Adiciona a nova mensagem, garantindo que haja pelo menos uma quebra de linha
         const newAdminResponse = baseHistory + '\n\n' + newMessage;
 
         try {
@@ -170,7 +139,7 @@ const TicketChat: React.FC<TicketChatProps> = ({ ticket, isAdminView, onMessageS
                 .from('tickets')
                 .update({ 
                     admin_response: newAdminResponse,
-                    // Se o cliente responder, o status volta para 'In Progress'
+                    // Se o cliente responder, o status volta para 'In Progress' se estiver 'Closed'
                     status: (ticket.status === 'Closed' && !isAdminView) ? 'In Progress' : ticket.status,
                 })
                 .eq('id', ticket.id);
