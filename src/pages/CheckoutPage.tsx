@@ -18,7 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { supabase } from '@/integrations/supabase/client';
 import { Order, Deliverable } from '@/types/data';
 
-// Removendo PAYMENT_TIMEOUT_SECONDS
+const PAYMENT_TIMEOUT_SECONDS = 180;
 
 const CheckoutPage = () => {
   const { cart, currentUser, checkout, updateUserProfile, products, appliedCoupon, affiliateCode } = useMarketplace();
@@ -31,7 +31,8 @@ const CheckoutPage = () => {
   });
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'mpesa' | 'emola'>('mpesa');
   const [isProcessing, setIsProcessing] = useState(false);
-  // Removendo paymentStatus e timer
+  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'processing' | 'success' | 'failure'>('idle');
+  const [timer, setTimer] = useState(PAYMENT_TIMEOUT_SECONDS);
   const [isErrorModalOpen, setIsErrorModalOpen] = useState(false);
   const [lastError, setLastError] = useState('');
   
@@ -97,7 +98,22 @@ const CheckoutPage = () => {
     }
   }, [currentUser, cart, navigate, hasCriticalIssues]);
   
-  // Removendo useEffect do timer
+  // Timer para o popup de processamento
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (paymentStatus === 'processing' && timer > 0) {
+      interval = setInterval(() => {
+        setTimer(prev => prev - 1);
+      }, 1000);
+    } else if (timer === 0 && paymentStatus === 'processing') {
+      setPaymentStatus('failure');
+      setLastError("Tempo limite de pagamento excedido. Tente novamente.");
+      setIsErrorModalOpen(true);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [paymentStatus, timer]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -254,7 +270,8 @@ const CheckoutPage = () => {
 
     // --- Início do Processamento ---
     setIsProcessing(true);
-    // Removendo setPaymentStatus('processing');
+    setPaymentStatus('processing');
+    setTimer(PAYMENT_TIMEOUT_SECONDS);
     
     const tempOrderId = Date.now().toString(); 
     const productName = cart.map(item => item.title).join(', ');
@@ -287,7 +304,7 @@ const CheckoutPage = () => {
         const paymentResult = await processPaymentApi(selectedPaymentMethod, total, phone, tempOrderId);
 
         if (!paymentResult.success) {
-            // setPaymentStatus('failure'); // Removido
+            setPaymentStatus('failure');
             setLastError(paymentResult.message);
             setIsErrorModalOpen(true);
             
@@ -309,7 +326,7 @@ const CheckoutPage = () => {
         await createOrderAndNotify(determinedStatus, tempOrderId, determinedLinkType);
         
         // 5. Redireciona para o histórico de compras
-        // setPaymentStatus('success'); // Removido
+        setPaymentStatus('success');
         
         const successMessage = determinedStatus === 'Completed' 
             ? "Pagamento Aprovado! ✅ Seu pedido foi concluído e está disponível no histórico de compras."
@@ -317,12 +334,13 @@ const CheckoutPage = () => {
             
         toast.success(successMessage, { duration: 5000 });
         
-        // Redirecionamento imediato
-        navigate('/profile/orders');
+        setTimeout(() => {
+            navigate('/profile/orders');
+        }, 500); // Redirecionamento rápido
 
     } catch (error) {
         // --- Tratamento de Erro Fatal ---
-        // setPaymentStatus('failure'); // Removido
+        setPaymentStatus('failure');
         const errorMessage = (error as Error).message;
         setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
         setIsErrorModalOpen(true);
@@ -344,7 +362,7 @@ const CheckoutPage = () => {
   const handleManualPendingOrder = useCallback(async () => {
     setIsErrorModalOpen(false);
     setIsProcessing(true);
-    // Removendo setPaymentStatus('processing');
+    setPaymentStatus('processing');
     
     const tempOrderId = Date.now().toString(); 
     const firstItem = cart[0];
@@ -360,13 +378,15 @@ const CheckoutPage = () => {
         // 3. Notifica o usuário e redireciona
         toast.warning("Pedido registrado como PENDENTE. Por favor, aguarde a verificação manual do administrador.", { duration: 8000 });
         
-        navigate('/profile/orders');
+        setTimeout(() => {
+            navigate('/profile/orders');
+        }, 500);
         
     } catch (error) {
         toast.error("Erro ao registrar pedido pendente: " + (error as Error).message);
     } finally {
         setIsProcessing(false);
-        // setPaymentStatus('failure'); // Removido
+        setPaymentStatus('failure'); // Mantém o status de falha para evitar loop
     }
   }, [cart, contactInfo, updateUserProfile, navigate, determineDeliveryStatus, createOrderAndNotify]);
 
@@ -375,7 +395,33 @@ const CheckoutPage = () => {
     return null; 
   }
   
-  // Removendo ProcessingModal
+  // Componente Modal de Processamento (Refatorado para AlertDialog)
+  const ProcessingModal = () => (
+    <AlertDialog open={paymentStatus === 'processing'}>
+        {/* Adicionando AlertDialogOverlay para garantir que o fundo seja coberto */}
+        <AlertDialogOverlay className="fixed inset-0 z-[9999] bg-background/80 backdrop-blur-sm" />
+        <AlertDialogContent className="w-full max-w-sm text-center p-6 z-[10000] bg-card rounded-lg shadow-2xl">
+            <AlertDialogHeader>
+                <AlertDialogTitle className="text-primary flex flex-col items-center">
+                    <Loader2 className="h-10 w-10 animate-spin mb-3" />
+                    Processando pagamento...
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-muted-foreground">
+                    Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.
+                    <p className="mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</p>
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Separator />
+            <div className="text-sm text-destructive font-semibold">
+                Tempo restante: {Math.floor(timer / 60).toString().padStart(2, '0')}:{Math.floor(timer % 60).toString().padStart(2, '0')}
+            </div>
+            <AlertDialogFooter className="flex justify-center">
+                {/* Não permite fechar o modal durante o processamento */}
+                <Button variant="outline" disabled>Aguardando...</Button>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+  );
   
   // Componente Modal de Erro Interativo
   const ErrorRetryModal = () => (
@@ -414,7 +460,7 @@ const CheckoutPage = () => {
 
   return (
     <div className="space-y-8 pb-20 lg:pb-0">
-      {/* Removendo ProcessingModal */}
+      <ProcessingModal />
       <ErrorRetryModal />
       
       <h1 className="text-4xl font-bold">Finalizar Compra</h1>
@@ -479,9 +525,9 @@ const CheckoutPage = () => {
                 type="submit" 
                 className="w-full hidden lg:flex bg-destructive hover:bg-destructive/90"
                 size="lg" 
-                disabled={isProcessing}
+                disabled={isProcessing || paymentStatus === 'processing'}
               >
-                {isProcessing ? <Loader2 className="h-6 w-6 animate-spin mr-2" /> : `Pagar com ${selectedPaymentMethod.toUpperCase()} - ${formatMetical(total)}`}
+                {isProcessing ? "Processando Pagamento..." : `Pagar com ${selectedPaymentMethod.toUpperCase()} - ${formatMetical(total)}`}
               </Button>
             </form>
           </CardContent>
@@ -541,7 +587,7 @@ const CheckoutPage = () => {
       {/* Mobile Summary Bar */}
       <CheckoutSummaryMobile 
         total={total}
-        isProcessing={isProcessing}
+        isProcessing={isProcessing || paymentStatus === 'processing'}
         selectedPaymentMethod={selectedPaymentMethod}
         onSubmit={handleFinalizePurchase}
       />
