@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate } from "@/types/data";
 import { toast } from "sonner";
-import { supabase } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client"; // CORRIGIDO
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification, useInboundEmails, useCoupons, useAffiliates, useFeaturedProducts } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
