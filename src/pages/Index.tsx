@@ -60,9 +60,9 @@ const Index = () => {
       
       {/* Hero Banner */}
       <HeroBanner 
-        title="Super Promoção de Verão!"
-        subtitle="Descontos de até 50% em todos os softwares e créditos premium. Não perca!"
-        ctaText="Ver Ofertas"
+        title="As Melhores Ofertas Estão Aqui!"
+        subtitle="Explore nosso catálogo de produtos digitais com segurança e rapidez."
+        ctaText="Ver Catálogo"
         ctaLink="/category/destaques" // Aponta para a nova categoria 'destaques'
         mobileImageUrl="/MOB.png" // Imagem para mobile (4:3)
         desktopImageUrl="/PC.png" // Imagem para desktop (5:2)
