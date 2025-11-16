@@ -6,7 +6,7 @@ import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth";
-import { formatMetical } from "@/lib/formatters";
+import { formatMetical } from '@/lib/formatters';
 import { sendEmailNotification } from "@/utils/email";
 
 // --- Tipos ---
@@ -93,6 +93,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const products = isAdmin ? allProducts : activeProducts;
   const loadingProducts = isAdmin ? loadingAllProducts : loadingActiveProducts;
 
+
   const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
   const { data: reviews = [], isLoading: loadingReviews, refetch: refetchReviews } = useReviews();
   const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(authUid, isAdmin);
@@ -112,6 +113,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Novos Hooks
   const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
   const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
+
 
   // --- Auth State Management ---
   useEffect(() => {
@@ -203,6 +205,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
     }
   }, [affiliates]);
+
 
   const refetchAllData = () => {
     queryClient.invalidateQueries(); // Invalida todas as queries para forçar o refetch
@@ -396,30 +399,20 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (!productDetails) continue;
 
               // 1. Busca credenciais disponíveis
-              let query = supabase
+              const { data: availableItems, error: fetchError } = await supabase
                   .from('product_items')
                   .select('id, delivery_count, max_deliveries')
                   .eq('product_id', cartItem.id)
-                  .eq('is_available', true);
-                  
-              // APLICANDO FILTRO CONDICIONAL LIMPO (SEM .or() complexo)
-              if (productDetails.delivery_model === 'fixed') {
-                  // Modelo Fixed: A credencial só é elegível se delivery_count < max_deliveries
-                  query = query.lt('delivery_count', productDetails.max_deliveries);
-              } else if (productDetails.delivery_model === 'unit') {
-                  // Modelo Unit: A credencial só é elegível se delivery_count < 1 (nunca entregue)
-                  query = query.lt('delivery_count', 1);
-              }
-              
-              // Limita a quantidade necessária
-              query = query.limit(cartItem.quantity);
-
-              const { data: availableItems, error: fetchError } = await query;
+                  .eq('is_available', true)
+                  .or(
+                      `delivery_model.eq.unit,and(delivery_model.eq.fixed,delivery_count.lt.${productDetails.max_deliveries})`
+                  )
+                  .limit(cartItem.quantity); // Tenta pegar a quantidade necessária
 
               if (fetchError) throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
               
               if (availableItems.length < cartItem.quantity) {
-                  // Se não houver credenciais suficientes, falha o checkout
+                  // Se não houver credenciais suficientes, falha o checkout (ou muda para Pending)
                   throw new Error(`Estoque de credenciais insuficiente para ${cartItem.title}. Disponível: ${availableItems.length}.`);
               }
               
@@ -538,6 +531,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           // --- FIM da Lógica de Entrega ---
       }
 
+
       // 3. Cria os Itens do Pedido (Order Items)
       const orderItemsPayload = cart.map(item => ({
         order_id: orderId,
@@ -593,6 +587,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       } catch (emailError) {
           console.error("FATAL ERROR: Failed to send order confirmation email:", emailError);
       }
+
 
       setCart([]);
       removeCoupon(); // Remove o cupom após o checkout

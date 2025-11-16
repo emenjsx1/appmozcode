@@ -14,7 +14,7 @@ import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
 import { processPaymentApi, sendToUtmify, sendPushNotifications, trackFacebookPurchase, getUtmParameters } from '@/utils/paymentApi';
 import { sendEmailNotification } from '@/utils/email'; 
 import { cn } from '@/lib/utils';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogOverlay } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { Order, Deliverable } from '@/types/data';
 
@@ -124,11 +124,33 @@ const CheckoutPage = () => {
     return /^(84|85|86|87)\d{7}$/.test(phone);
   };
   
-  // Lógica de status simplificada: Se o carrinho está válido, assumimos que a entrega será automática.
-  const determineDeliveryStatus = useCallback((): { status: Order['status'], link: string | null } => {
-    // Se o carrinho passou pela validação inicial (hasCriticalIssues === false),
-    // assumimos que o estoque é suficiente e a entrega é automática.
-    return { status: 'Completed', link: 'internal_deliverable' };
+  // Função para pré-determinar o status e o tipo de link
+  const determineDeliveryStatus = useCallback(async (productId: string): Promise<{ status: Order['status'], link: string | null }> => {
+    // Assumimos que todos os produtos são de credenciais.
+    
+    // 1. Verifica se o deliverable existe usando a tabela deliverables
+    console.log(`[Checkout] Verificando credenciais para Product ID: ${productId}`);
+    
+    const { data: deliverableData, error: deliverableError } = await supabase
+        .from('deliverables') 
+        .select('id')
+        .eq('product_id', productId)
+        .limit(1); 
+        
+    if (deliverableError && deliverableError.code !== 'PGRST116') {
+        console.error("[Checkout] Erro ao buscar deliverable:", deliverableError);
+    }
+        
+    if (deliverableData && deliverableData.length > 0) { 
+        console.log("[Checkout] Credenciais ENCONTRADAS. Status: Completed.");
+        // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
+        return { status: 'Completed', link: 'internal_deliverable' };
+    } else {
+        console.log("[Checkout] Credenciais NÃO ENCONTRADAS. Status: Pending.");
+        // Credenciais NÃO encontradas: Pedido será 'Pending'
+        toast.warning("Credenciais de entrega não configuradas. O pedido será marcado como Pendente para revisão do Admin.");
+        return { status: 'Pending', link: null };
+    }
   }, []);
 
 
@@ -260,13 +282,17 @@ const CheckoutPage = () => {
         phone: phone,
     };
     
-    // 1. Determina o status de entrega (agora simplificado)
-    const deliveryCheck = determineDeliveryStatus();
-    let determinedStatus = deliveryCheck.status;
-    let determinedLinkType = deliveryCheck.link;
-    setFinalOrderStatus(determinedStatus);
+    const firstItem = cart[0];
+    let determinedStatus: Order['status'] = 'Completed';
+    let determinedLinkType: string | null = null;
     
     try {
+        // 1. Determina o status de entrega
+        const deliveryCheck = await determineDeliveryStatus(firstItem.id);
+        determinedStatus = deliveryCheck.status;
+        determinedLinkType = deliveryCheck.link;
+        setFinalOrderStatus(determinedStatus);
+        
         // 2. Envia status WAITING_PAYMENT para Utmify (com try/catch)
         try {
             await sendToUtmify("waiting_payment", tempOrderId, customerData, total, utmData, productName);
@@ -281,9 +307,6 @@ const CheckoutPage = () => {
             setPaymentStatus('failure');
             setLastError(paymentResult.message);
             setIsErrorModalOpen(true);
-            
-            // LOGGING DO ERRO DA API PARA DEPURACAO
-            console.error("ERRO DA API DE PAGAMENTO:", paymentResult.message);
             
             // Envia status FAILED para Utmify (com try/catch)
             try {
@@ -300,7 +323,6 @@ const CheckoutPage = () => {
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
         
         // 4b. Cria a ordem no DB e envia notificações
-        // Se a alocação de credenciais falhar DENTRO do checkout, ele lançará um erro aqui.
         await createOrderAndNotify(determinedStatus, tempOrderId, determinedLinkType);
         
         // 5. Redireciona para o histórico de compras
@@ -317,14 +339,11 @@ const CheckoutPage = () => {
         }, 500); // Redirecionamento rápido
 
     } catch (error) {
-        // --- Tratamento de Erro Fatal (inclui falha de alocação de credenciais no checkout) ---
+        // --- Tratamento de Erro Fatal ---
         setPaymentStatus('failure');
         const errorMessage = (error as Error).message;
         setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
         setIsErrorModalOpen(true);
-        
-        // LOGGING DO ERRO FATAL
-        console.error("ERRO FATAL NO CHECKOUT:", error);
         
         // Envia status FAILED para Utmify (com try/catch)
         try {
@@ -346,8 +365,8 @@ const CheckoutPage = () => {
     setPaymentStatus('processing');
     
     const tempOrderId = Date.now().toString(); 
-    // A lógica de status agora é simplificada para PENDING
-    const { link: determinedLinkType } = determineDeliveryStatus();
+    const firstItem = cart[0];
+    const { link: determinedLinkType } = await determineDeliveryStatus(firstItem.id);
     
     try {
         // 1. Atualiza o perfil do usuário (nome e telefone)
@@ -376,21 +395,20 @@ const CheckoutPage = () => {
     return null; 
   }
   
-  // Componente Modal de Processamento (Corrigido: Removendo AlertDialogOverlay customizado)
+  // Componente Modal de Processamento (Refatorado para AlertDialog)
   const ProcessingModal = () => (
     <AlertDialog open={paymentStatus === 'processing'}>
-        {/* O overlay é gerado automaticamente pelo AlertDialog.Content */}
+        {/* Adicionando AlertDialogOverlay para garantir que o fundo seja coberto */}
+        <AlertDialogOverlay className="fixed inset-0 z-[9999] bg-background/80 backdrop-blur-sm" />
         <AlertDialogContent className="w-full max-w-sm text-center p-6 z-[10000] bg-card rounded-lg shadow-2xl">
             <AlertDialogHeader>
                 <AlertDialogTitle className="text-primary flex flex-col items-center">
                     <Loader2 className="h-10 w-10 animate-spin mb-3" />
                     Processando pagamento...
                 </AlertDialogTitle>
-                {/* CORREÇÃO: Usando AlertDialogDescription e aplanando o conteúdo */}
-                <AlertDialogDescription className="text-muted-foreground text-sm">
-                    Enviando pedido via <span className="font-bold">{selectedPaymentMethod.toUpperCase()}</span>.
-                    <br />
-                    <span className="block mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</span>
+                <AlertDialogDescription className="text-muted-foreground">
+                    Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.
+                    <p className="mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</p>
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <Separator />
@@ -405,17 +423,15 @@ const CheckoutPage = () => {
     </AlertDialog>
   );
   
-  // Componente Modal de Erro Interativo (Corrigido)
+  // Componente Modal de Erro Interativo
   const ErrorRetryModal = () => (
     <AlertDialog open={isErrorModalOpen} onOpenChange={setIsErrorModalOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="text-destructive">Falha no Pagamento</AlertDialogTitle>
-          {/* CORREÇÃO: Usando AlertDialogDescription e aplanando o conteúdo */}
-          <AlertDialogDescription className="text-sm text-muted-foreground space-y-2">
+          <AlertDialogDescription>
             Ocorreu um erro ao processar seu pagamento. Detalhes: 
             <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span>
-            <br /><br />
             Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.
           </AlertDialogDescription>
         </AlertDialogHeader>
