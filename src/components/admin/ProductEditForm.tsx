@@ -13,6 +13,7 @@ import { Image as ImageIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import DeliverableManagement from './DeliverableManagement';
+import { useMarketplace } from '@/context/MarketplaceContext'; // Importado
 
 interface ProductEditFormProps {
   product: Product;
@@ -28,6 +29,8 @@ const DELIVERY_MODELS = ["unit", "fixed"]; // Modelos de entrega
 
 const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, isOpen, onClose }) => {
   const queryClient = useQueryClient();
+  const { productItems } = useMarketplace(); // Usando productItems do contexto
+  
   const [formData, setFormData] = useState({
     title: product.title,
     slug: product.slug,
@@ -46,6 +49,15 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imagePreview, setImagePreview] = useState(product.thumbnail_url);
+  
+  // Calcula o estoque real de credenciais disponíveis (apenas para modelo 'unit')
+  const availableUnitStock = useMemo(() => {
+    if (formData.delivery_model === 'unit') {
+        return productItems.filter(item => item.product_id === product.id && item.is_available).length;
+    }
+    return formData.stock; // Mantém o valor manual para 'fixed'
+  }, [productItems, product.id, formData.delivery_model, formData.stock]);
+
 
   useEffect(() => {
     setFormData({
@@ -104,6 +116,9 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
     e.preventDefault();
     setIsSubmitting(true);
     
+    // Se for 'unit', o estoque é sempre a contagem de credenciais disponíveis
+    const finalStock = formData.delivery_model === 'unit' ? availableUnitStock : formData.stock;
+    
     // Se todos os produtos são de credenciais, o download_link deve ser a rota interna.
     const downloadLink = `/deliverable/${product.id}`; 
 
@@ -113,7 +128,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       description: formData.description,
       long_description: formData.long_description,
       price: formData.price,
-      stock: formData.stock,
+      stock: finalStock, // Usando o estoque calculado/final
       status: formData.status,
       category_id: formData.category_id,
       type: formData.type,
@@ -195,7 +210,20 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
             </div>
             <div className="space-y-2">
               <Label htmlFor="stock">Estoque</Label>
-              <Input id="stock" name="stock" type="number" step="1" value={formData.stock} onChange={handleChange} required className="bg-input" />
+              <Input 
+                id="stock" 
+                name="stock" 
+                type="number" 
+                step="1" 
+                value={formData.delivery_model === 'unit' ? availableUnitStock : formData.stock} 
+                onChange={handleChange} 
+                required 
+                className="bg-input" 
+                disabled={formData.delivery_model === 'unit'} // Desabilita se for 'unit'
+              />
+              {formData.delivery_model === 'unit' && (
+                  <p className="text-xs text-muted-foreground">Estoque calculado automaticamente pelo número de credenciais disponíveis.</p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="status">Disponibilidade</Label>

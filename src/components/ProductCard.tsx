@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,17 +14,27 @@ interface ProductCardProps {
 }
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
-  const { toggleFavorite, favorites, addToCart, reviews } = useMarketplace();
+  const { toggleFavorite, favorites, addToCart, reviews, productItems } = useMarketplace();
   const isFavorite = favorites.includes(product.id);
   
-  // Cálculo de rating e reviews count (apenas reviews APROVADOS)
+  // 1. Cálculo de rating e reviews count (apenas reviews APROVADOS)
   const productReviews = reviews.filter(r => r.product_id === product.id && r.status === 'Approved');
   const reviewsCount = productReviews.length;
   const averageRating = reviewsCount > 0 
     ? productReviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount 
     : 0;
     
-  const isUnavailable = product.status !== 'Active' || product.stock <= 0;
+  // 2. Cálculo do Estoque Real
+  const realStock = useMemo(() => {
+    if (product.delivery_model === 'unit') {
+        // Para modelo 'unit', o estoque é o número de credenciais disponíveis
+        return productItems.filter(item => item.product_id === product.id && item.is_available).length;
+    }
+    // Para modelo 'fixed', usamos o campo stock do produto (que deve ser 0 ou 1)
+    return product.stock; 
+  }, [product.delivery_model, product.stock, product.id, productItems]);
+    
+  const isUnavailable = product.status !== 'Active' || realStock <= 0;
   const isPaused = product.status === 'Paused';
 
   const handleBuyClick = (e: React.MouseEvent) => {
@@ -62,10 +72,10 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         {/* Indicador de Status */}
         {isUnavailable && (
             <Badge className="absolute top-2 left-2 bg-destructive hover:bg-destructive/90 text-white">
-                {product.stock <= 0 ? 'Esgotado' : 'Indisponível'}
+                {realStock <= 0 ? 'Esgotado' : 'Indisponível'}
             </Badge>
         )}
-        {isPaused && product.stock > 0 && (
+        {isPaused && realStock > 0 && (
             <Badge className="absolute top-2 left-2 bg-yellow-500 hover:bg-yellow-500/90 text-black">
                 Pausado
             </Badge>
@@ -96,7 +106,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         >
           {isUnavailable ? (
             <>
-                <AlertTriangle className="h-4 w-4 mr-2" /> {product.stock <= 0 ? 'Esgotado' : 'Indisponível'}
+                <AlertTriangle className="h-4 w-4 mr-2" /> {realStock <= 0 ? 'Esgotado' : 'Indisponível'}
             </>
           ) : (
             <>

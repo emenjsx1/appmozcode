@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Product, Category } from '@/types/data';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -13,6 +13,7 @@ import { Image as ImageIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import DeliverableManagement from './DeliverableManagement';
+import { useMarketplace } from '@/context/MarketplaceContext'; // Importado
 
 interface ProductAddFormProps {
   categories: Category[];
@@ -44,10 +45,21 @@ const initialFormData = {
 
 const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onClose }) => {
   const queryClient = useQueryClient();
+  const { productItems } = useMarketplace(); // Usando productItems do contexto
+  
   const [formData, setFormData] = useState(initialFormData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imagePreview, setImagePreview] = useState('');
   const [newProductId, setNewProductId] = useState<string | null>(null); // Para passar ao DeliverableManagement
+
+  // Calcula o estoque real de credenciais disponíveis (apenas para modelo 'unit')
+  const availableUnitStock = useMemo(() => {
+    if (formData.delivery_model === 'unit' && newProductId) {
+        return productItems.filter(item => item.product_id === newProductId && item.is_available).length;
+    }
+    return formData.stock; // Mantém o valor manual para 'fixed' ou 0 se não houver ID
+  }, [productItems, newProductId, formData.delivery_model, formData.stock]);
+
 
   useEffect(() => {
     // Reset form when opening for a new product
@@ -122,6 +134,9 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
     }
     
     const initialDownloadLink = `/deliverable/temp-id`; 
+    
+    // Se for 'unit', o estoque inicial é 0, pois as credenciais ainda não foram adicionadas.
+    const initialStock = formData.delivery_model === 'unit' ? 0 : formData.stock;
 
     const payload = {
       title: formData.title,
@@ -129,7 +144,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       description: formData.description,
       long_description: formData.long_description,
       price: formData.price,
-      stock: formData.stock,
+      stock: initialStock, // Estoque inicial
       status: formData.status,
       category_id: formData.category_id,
       type: formData.type,
@@ -205,7 +220,20 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
             </div>
             <div className="space-y-2">
               <Label htmlFor="stock">Estoque</Label>
-              <Input id="stock" name="stock" type="number" step="1" value={formData.stock} onChange={handleChange} required className="bg-input" disabled={!!newProductId} />
+              <Input 
+                id="stock" 
+                name="stock" 
+                type="number" 
+                step="1" 
+                value={formData.delivery_model === 'unit' ? availableUnitStock : formData.stock} 
+                onChange={handleChange} 
+                required 
+                className="bg-input" 
+                disabled={formData.delivery_model === 'unit' || !!newProductId} // Desabilita se for 'unit' ou se o produto já foi criado
+              />
+              {formData.delivery_model === 'unit' && (
+                  <p className="text-xs text-muted-foreground">Estoque calculado automaticamente pelo número de credenciais disponíveis.</p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="status">Disponibilidade</Label>
