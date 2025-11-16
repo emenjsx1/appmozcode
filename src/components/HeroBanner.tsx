@@ -20,17 +20,17 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
   
   return (
     <div className="w-full overflow-hidden rounded-xl shadow-xl">
-      {/* Container que define a proporção: 16/9 no mobile, 3/1 no desktop */}
+      {/* Container que define a proporção: 4/3 no mobile, 5/2 (1500x600) no desktop */}
       <div className={cn(
-        "relative w-full aspect-[16/9]", // Proporção 16:9 para mobile (mais compacto)
-        "lg:aspect-[3/1]" // Proporção 3:1 para desktop (mais largo e menos alto)
+        "relative w-full aspect-[4/3]", // Proporção 4:3 para mobile (800x600)
+        "lg:aspect-[5/2]" // Proporção 5:2 para desktop (1500x600)
       )}>
         
         {/* Imagem Responsiva usando <picture> */}
         <picture className="absolute inset-0 w-full h-full">
-            {/* Desktop Image (3:1) */}
+            {/* Desktop Image (5:2) */}
             <source media="(min-width: 1024px)" srcSet={desktopImageUrl} />
-            {/* Mobile Image (16:9) */}
+            {/* Mobile Image (4:3) */}
             <img
                 src={mobileImageUrl}
                 alt={title}
@@ -40,11 +40,11 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
         
         {/* Overlay de Conteúdo */}
         <div className={cn(
-            "absolute inset-0 flex flex-col justify-end p-6 sm:p-10 md:p-16", // Mantendo o justify-end
+            "absolute inset-0 flex flex-col justify-end p-6 sm:p-10 md:p-16", // Alterado items-center para justify-end
             // Gradiente sutil na esquerda para garantir a legibilidade do texto branco
             "bg-gradient-to-r from-black/40 to-transparent" 
         )}>
-          <div className="max-w-lg text-white space-y-3 pb-4">
+          <div className="max-w-lg text-white space-y-3 pb-4"> {/* Adicionado pb-4 para padding inferior */}
             {title && (
                 <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight drop-shadow-lg">
                     {title}
