@@ -93,7 +93,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const products = isAdmin ? allProducts : activeProducts;
   const loadingProducts = isAdmin ? loadingAllProducts : loadingActiveProducts;
 
-
   const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
   const { data: reviews = [], isLoading: loadingReviews, refetch: refetchReviews } = useReviews();
   const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(authUid, isAdmin);
@@ -113,7 +112,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Novos Hooks
   const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
   const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
-
 
   // --- Auth State Management ---
   useEffect(() => {
@@ -205,7 +203,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
     }
   }, [affiliates]);
-
 
   const refetchAllData = () => {
     queryClient.invalidateQueries(); // Invalida todas as queries para forçar o refetch
@@ -379,7 +376,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     try {
       // 0. Verificação final de estoque antes de criar o pedido
-      const stockUpdates: { id: string; newStock: number; deliveryModel: 'unit' | 'fixed' }[] = [];
+      const stockUpdates: { id: string; newStock: number }[] = [];
       for (const item of cart) {
           const productDetails = products.find(p => p.id === item.id);
           if (!productDetails) throw new Error(`Produto ${item.title} não encontrado.`);
@@ -387,11 +384,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           if (productDetails.stock < item.quantity) {
               throw new Error(`Estoque insuficiente para ${item.title}. Disponível: ${productDetails.stock}.`);
           }
-          stockUpdates.push({ 
-              id: item.id, 
-              newStock: productDetails.stock - item.quantity,
-              deliveryModel: productDetails.delivery_model,
-          });
+          stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
       }
       
       // --- NOVO: Lógica de Alocação de Credenciais (Product Items) ---
@@ -409,9 +402,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                   .eq('product_id', cartItem.id)
                   .eq('is_available', true);
                   
-              // Aplicar filtro de delivery_count apenas se o modelo for 'fixed'
+              // CORREÇÃO APLICADA AQUI: Usamos a lógica condicional baseada no modelo do produto
               if (productDetails.delivery_model === 'fixed') {
+                  // Modelo Fixed: A credencial só é elegível se delivery_count < max_deliveries
                   query = query.lt('delivery_count', productDetails.max_deliveries);
+              } else if (productDetails.delivery_model === 'unit') {
+                  // Modelo Unit: A credencial só é elegível se delivery_count < 1 (ou seja, nunca entregue)
+                  // Como a coluna max_deliveries em product_items é 1 para 'unit', podemos usar:
+                  query = query.lt('delivery_count', 1);
               }
               
               // Limita a quantidade necessária
@@ -541,7 +539,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           // --- FIM da Lógica de Entrega ---
       }
 
-
       // 3. Cria os Itens do Pedido (Order Items)
       const orderItemsPayload = cart.map(item => ({
         order_id: orderId,
@@ -559,19 +556,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (itemsError) throw new Error(itemsError.message);
       
       // 4. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
+      // NOTA: Para 'unit', o estoque é atualizado automaticamente pelo Admin ao adicionar/remover credenciais.
+      // Para 'fixed', o estoque é manual.
       if (status === 'Completed') {
-          const updatePromises = stockUpdates.map(update => {
-              // Se for modelo 'unit', NÃO atualizamos o stock aqui, pois ele é gerenciado pela contagem de product_items.
-              if (update.deliveryModel === 'unit') {
-                  return Promise.resolve({ error: null }); // Não faz nada
-              }
-              
-              // Se for modelo 'fixed', atualizamos o stock manualmente (se necessário)
-              return supabase.from('products')
+          const updatePromises = stockUpdates.map(update => 
+              supabase.from('products')
                   .update({ stock: update.newStock })
-                  .eq('id', update.id);
-          });
-          
+                  .eq('id', update.id)
+          );
           const updateResults = await Promise.all(updatePromises);
           updateResults.forEach(result => {
               if (result.error) throw new Error(`Falha ao atualizar estoque: ${result.error.message}`);
@@ -602,7 +594,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       } catch (emailError) {
           console.error("FATAL ERROR: Failed to send order confirmation email:", emailError);
       }
-
 
       setCart([]);
       removeCoupon(); // Remove o cupom após o checkout
