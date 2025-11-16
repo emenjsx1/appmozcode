@@ -398,21 +398,28 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               const productDetails = products.find(p => p.id === cartItem.id);
               if (!productDetails) continue;
 
-              // 1. Busca credenciais disponíveis
-              const { data: availableItems, error: fetchError } = await supabase
+              // 1. Constrói a query de busca de credenciais baseada no modelo de entrega
+              let query = supabase
                   .from('product_items')
                   .select('id, delivery_count, max_deliveries')
                   .eq('product_id', cartItem.id)
                   .eq('is_available', true)
-                  .or(
-                      `delivery_model.eq.unit,and(delivery_model.eq.fixed,delivery_count.lt.${productDetails.max_deliveries})`
-                  )
-                  .limit(cartItem.quantity); // Tenta pegar a quantidade necessária
+                  .limit(cartItem.quantity); 
+                  
+              // Filtro específico para modelo 'fixed' (onde delivery_count < max_deliveries)
+              if (productDetails.delivery_model === 'fixed') {
+                  query = query.lt('delivery_count', productDetails.max_deliveries);
+              }
+              
+              const { data: availableItems, error: fetchError } = await query;
 
-              if (fetchError) throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
+              if (fetchError) {
+                  // Captura o erro de coluna inexistente aqui
+                  console.error("Erro ao buscar credenciais:", fetchError);
+                  throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
+              }
               
               if (availableItems.length < cartItem.quantity) {
-                  // Se não houver credenciais suficientes, falha o checkout (ou muda para Pending)
                   throw new Error(`Estoque de credenciais insuficiente para ${cartItem.title}. Disponível: ${availableItems.length}.`);
               }
               
