@@ -406,10 +406,11 @@ const CheckoutPage = () => {
                     <Loader2 className="h-10 w-10 animate-spin mb-3" />
                     Processando pagamento...
                 </AlertDialogTitle>
-                <AlertDialogDescription className="text-muted-foreground">
-                    Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.
+                {/* CORREÇÃO: Usando div em vez de AlertDialogDescription para evitar aninhamento <p><div> */}
+                <div className="text-muted-foreground text-sm space-y-2">
+                    <p>Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.</p>
                     <div className="mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</div>
-                </AlertDialogDescription>
+                </div>
             </AlertDialogHeader>
             <Separator />
             <div className="text-sm text-destructive font-semibold">
@@ -429,11 +430,12 @@ const CheckoutPage = () => {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="text-destructive">Falha no Pagamento</AlertDialogTitle>
-          <AlertDialogDescription>
-            Ocorreu um erro ao processar seu pagamento. Detalhes: 
-            <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span>
-            <div className="mt-2">Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.</div>
-          </AlertDialogDescription>
+          {/* CORREÇÃO: Usando div em vez de AlertDialogDescription para evitar aninhamento <p><div> */}
+          <div className="text-sm text-muted-foreground space-y-2">
+            <p>Ocorreu um erro ao processar seu pagamento. Detalhes: 
+            <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span></p>
+            <p>Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.</p>
+          </div>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex flex-col sm:flex-row sm:justify-between">
           <Button 
