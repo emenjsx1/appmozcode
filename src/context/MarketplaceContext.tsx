@@ -402,13 +402,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                   .eq('product_id', cartItem.id)
                   .eq('is_available', true);
                   
-              // CORREÇÃO APLICADA AQUI: Usamos a lógica condicional baseada no modelo do produto
+              // APLICANDO FILTRO CONDICIONAL LIMPO (SEM .or() complexo)
               if (productDetails.delivery_model === 'fixed') {
                   // Modelo Fixed: A credencial só é elegível se delivery_count < max_deliveries
                   query = query.lt('delivery_count', productDetails.max_deliveries);
               } else if (productDetails.delivery_model === 'unit') {
-                  // Modelo Unit: A credencial só é elegível se delivery_count < 1 (ou seja, nunca entregue)
-                  // Como a coluna max_deliveries em product_items é 1 para 'unit', podemos usar:
+                  // Modelo Unit: A credencial só é elegível se delivery_count < 1 (nunca entregue)
                   query = query.lt('delivery_count', 1);
               }
               
