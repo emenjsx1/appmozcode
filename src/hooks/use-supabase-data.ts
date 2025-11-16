@@ -373,7 +373,7 @@ export const useActiveProducts = () => {
   return useQuery({
     queryKey: ['active_products'],
     queryFn: fetchActiveProducts,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 30, // Reduzido para 30 segundos
   });
 };
 
@@ -382,7 +382,7 @@ export const useFeaturedProducts = () => {
     return useQuery({
         queryKey: ['featured_products'],
         queryFn: fetchFeaturedProducts,
-        staleTime: 1000 * 60 * 5,
+        staleTime: 1000 * 30, // Reduzido para 30 segundos
     });
 };
 
