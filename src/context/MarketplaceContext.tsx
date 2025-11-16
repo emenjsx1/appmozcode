@@ -379,7 +379,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     try {
       // 0. Verificação final de estoque antes de criar o pedido
-      const stockUpdates: { id: string; newStock: number }[] = [];
+      const stockUpdates: { id: string; newStock: number; deliveryModel: 'unit' | 'fixed' }[] = [];
       for (const item of cart) {
           const productDetails = products.find(p => p.id === item.id);
           if (!productDetails) throw new Error(`Produto ${item.title} não encontrado.`);
@@ -387,7 +387,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           if (productDetails.stock < item.quantity) {
               throw new Error(`Estoque insuficiente para ${item.title}. Disponível: ${productDetails.stock}.`);
           }
-          stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
+          stockUpdates.push({ 
+              id: item.id, 
+              newStock: productDetails.stock - item.quantity,
+              deliveryModel: productDetails.delivery_model,
+          });
       }
       
       // --- NOVO: Lógica de Alocação de Credenciais (Product Items) ---
@@ -405,7 +409,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                   .eq('product_id', cartItem.id)
                   .eq('is_available', true);
                   
-              // CORREÇÃO: Aplicar filtro de delivery_count apenas se o modelo for 'fixed'
+              // Aplicar filtro de delivery_count apenas se o modelo for 'fixed'
               if (productDetails.delivery_model === 'fixed') {
                   query = query.lt('delivery_count', productDetails.max_deliveries);
               }
@@ -418,7 +422,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (fetchError) throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
               
               if (availableItems.length < cartItem.quantity) {
-                  // Se não houver credenciais suficientes, falha o checkout (ou muda para Pending)
+                  // Se não houver credenciais suficientes, falha o checkout
                   throw new Error(`Estoque de credenciais insuficiente para ${cartItem.title}. Disponível: ${availableItems.length}.`);
               }
               
@@ -555,14 +559,19 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (itemsError) throw new Error(itemsError.message);
       
       // 4. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
-      // NOTA: Para 'unit', o estoque é atualizado automaticamente pelo Admin ao adicionar/remover credenciais.
-      // Para 'fixed', o estoque é manual.
       if (status === 'Completed') {
-          const updatePromises = stockUpdates.map(update => 
-              supabase.from('products')
+          const updatePromises = stockUpdates.map(update => {
+              // Se for modelo 'unit', NÃO atualizamos o stock aqui, pois ele é gerenciado pela contagem de product_items.
+              if (update.deliveryModel === 'unit') {
+                  return Promise.resolve({ error: null }); // Não faz nada
+              }
+              
+              // Se for modelo 'fixed', atualizamos o stock manualmente (se necessário)
+              return supabase.from('products')
                   .update({ stock: update.newStock })
-                  .eq('id', update.id)
-          );
+                  .eq('id', update.id);
+          });
+          
           const updateResults = await Promise.all(updatePromises);
           updateResults.forEach(result => {
               if (result.error) throw new Error(`Falha ao atualizar estoque: ${result.error.message}`);
