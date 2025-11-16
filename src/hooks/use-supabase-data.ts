@@ -228,7 +228,8 @@ const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
     // REMOVIDO: is_active
     .from('users_profiles')
     .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at, referrer_id') // Adicionado referrer_id
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(1000); // Limite adicionado
 
   if (error) {
     console.error("Supabase Error (All Users):", error.message);
@@ -244,7 +245,8 @@ const fetchAllProductItems = async (): Promise<ProductItem[]> => {
         .from('product_items')
         // CORRIGIDO: products(title)
         .select('id, product_id, platform, email, password, access_link, delivery_type, expiry_date, is_available, delivery_count, max_deliveries, rules_text, created_at, products(title)') // Colunas essenciais
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(1000); // Limite adicionado
 
     if (error) {
         console.error("Supabase Error (Product Items):", error.message);
@@ -258,7 +260,8 @@ const fetchAllDeliveries = async (): Promise<Delivery[]> => {
     const { data, error } = await supabase
         .from('deliveries')
         .select('id, order_id, user_id, product_item_id, delivered_at, product_items(products(title)), orders(user_id)') // Colunas essenciais
-        .order('delivered_at', { ascending: false });
+        .order('delivered_at', { ascending: false })
+        .limit(1000); // Limite adicionado
 
     if (error) {
         console.error("Supabase Error (Deliveries):", error.message);
@@ -335,7 +338,8 @@ export const fetchAffiliateEarnings = async (userId: string | null): Promise<Aff
     const { data, error } = await supabase
         .from('affiliate_earnings')
         .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total), buyer_id:users_profiles!affiliate_earnings_buyer_id_fkey(full_name)')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(1000); // Limite adicionado
 
     if (error) {
         console.error("Supabase Error (Affiliate Earnings):", error.message);
