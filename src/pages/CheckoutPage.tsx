@@ -14,7 +14,7 @@ import CheckoutSummaryMobile from '@/components/CheckoutSummaryMobile';
 import { processPaymentApi, sendToUtmify, sendPushNotifications, trackFacebookPurchase, getUtmParameters } from '@/utils/paymentApi';
 import { sendEmailNotification } from '@/utils/email'; 
 import { cn } from '@/lib/utils';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogOverlay } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { Order, Deliverable } from '@/types/data';
 
@@ -395,11 +395,10 @@ const CheckoutPage = () => {
     return null; 
   }
   
-  // Componente Modal de Processamento (Corrigido)
+  // Componente Modal de Processamento (Corrigido: Removendo AlertDialogOverlay customizado)
   const ProcessingModal = () => (
     <AlertDialog open={paymentStatus === 'processing'}>
-        {/* Adicionando AlertDialogOverlay para garantir que o fundo seja coberto */}
-        <AlertDialogOverlay className="fixed inset-0 z-[9999] bg-background/80 backdrop-blur-sm" />
+        {/* O overlay é gerado automaticamente pelo AlertDialog.Content */}
         <AlertDialogContent className="w-full max-w-sm text-center p-6 z-[10000] bg-card rounded-lg shadow-2xl">
             <AlertDialogHeader>
                 <AlertDialogTitle className="text-primary flex flex-col items-center">
