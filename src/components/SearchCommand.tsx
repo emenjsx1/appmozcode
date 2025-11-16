@@ -53,7 +53,8 @@ const SearchCommand = () => {
       </div>
       
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Busque por produtos, categorias ou termos..." />
+        {/* CORREÇÃO: Adicionando autoFocus={false} para evitar flickering no Android */}
+        <CommandInput placeholder="Busque por produtos, categorias ou termos..." autoFocus={false} />
         <CommandList>
           <CommandEmpty>Nenhum resultado encontrado.</CommandEmpty>
 

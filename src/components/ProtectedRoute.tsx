@@ -12,9 +12,10 @@ interface ProtectedRouteProps {
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
   const { currentUser, loadingAuth } = useMarketplace(); // Adicionado loadingAuth
 
-  // 1. Se ainda estiver carregando a autenticação, mostre o loader
+  // 1. Se ainda estiver carregando a autenticação, retorne null. 
+  // O PageLoader será gerenciado pelo Layout.
   if (loadingAuth) {
-    return <PageLoader />;
+    return null; 
   }
 
   // 2. Se não estiver logado após o carregamento, redirecione
