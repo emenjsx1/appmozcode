@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth";
 import { formatMetical } from '@/lib/formatters';
 import { sendEmailNotification } from "@/utils/email";
+import { isPast } from "date-fns"; // Importando isPast
 
 // --- Tipos ---
 // Removido: selectedPlan e planPrice do CartItem, pois Product não tem mais plans
@@ -249,11 +250,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     
     const itemsForProduct = productItems.filter(item => item.product_id === productId);
     
+    // Função auxiliar para verificar se o item expirou
+    const isItemExpired = (item: ProductItem) => {
+        return item.expiry_date && isPast(new Date(item.expiry_date));
+    };
+    
     if (product.delivery_model === 'unit') {
-        // Modelo Unit: Contagem de credenciais disponíveis (is_available = true)
-        // CORREÇÃO: Garantir que o item não esteja expirado também
+        // Modelo Unit: Contagem de credenciais disponíveis (is_available = true E não expirado)
         return itemsForProduct.filter(item => 
-            item.is_available && (!item.expiry_date || new Date(item.expiry_date) > new Date())
+            item.is_available && !isItemExpired(item)
         ).length;
     }
     
@@ -261,7 +266,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const availableFixedItem = itemsForProduct.find(item => 
         item.is_available && 
         item.delivery_count < item.max_deliveries &&
-        (!item.expiry_date || new Date(item.expiry_date) > new Date()) // CORREÇÃO: Verifica validade
+        !isItemExpired(item)
     );
     
     // Se houver pelo menos um item fixo disponível, consideramos o estoque como 1 (suficiente para comprar)
@@ -399,7 +404,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return false;
     }
     
-    if (!coupon.is_active || (coupon.expiry_date && new Date(coupon.expiry_date) < new Date())) {
+    if (!coupon.is_active || (coupon.expiry_date && isPast(new Date(coupon.expiry_date)))) {
         toast.error("Cupom expirado ou inativo.");
         return false;
     }
