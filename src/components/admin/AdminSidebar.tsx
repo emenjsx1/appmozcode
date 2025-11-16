@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, Zap, RefreshCw, Tag, MessageSquare, Mailbox, Key, Bell, MessageCircle, Ticket } from 'lucide-react';
+import { LayoutDashboard, Package, Users, ListChecks, BarChart3, ShoppingBag, Settings, LogOut, Menu, X, DollarSign, RefreshCw, Tag, MessageSquare, Mailbox, Key, Bell, MessageCircle, Ticket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -20,11 +20,12 @@ const navItems = [
   { name: 'Produtos', path: '/admin/products', icon: Package },
   { name: 'Entregáveis', path: '/admin/deliverables', icon: Key }, 
   { name: 'Categorias', path: '/admin/categories', icon: Tag }, 
-  { name: 'Cupons', path: '/admin/coupons', icon: Ticket }, // NOVO ITEM
+  { name: 'Cupons', path: '/admin/coupons', icon: Ticket }, 
   { name: 'Usuários', path: '/admin/users', icon: Users },
   { name: 'Reviews', path: '/admin/reviews', icon: ListChecks },
   { name: 'Tickets', path: '/admin/tickets', icon: MessageSquare }, 
-  { name: 'Faturamento/Reembolsos', path: '/admin/refunds', icon: DollarSign },
+  { name: 'Reembolsos', path: '/admin/refunds', icon: RefreshCw }, // Ajustado ícone
+  { name: 'Saques Afiliados', path: '/admin/withdrawals', icon: DollarSign }, // NOVO ITEM
   { name: 'Relatórios', path: '/admin/reports', icon: BarChart3 },
   { name: 'Configurações', path: '/admin/settings', icon: Settings },
 ];

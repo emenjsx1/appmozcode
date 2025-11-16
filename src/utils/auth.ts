@@ -16,14 +16,22 @@ export const loginWithEmail = async (email: string, password: string) => {
 };
 
 export const signupWithEmail = async (email: string, password: string, name: string) => {
-  // Supabase Auth doesn't directly support 'name' in signup, but we can pass it via options
+  // Tenta obter o referrer_id do localStorage
+  const referrerId = localStorage.getItem("referrer_id");
+  
+  const optionsData: Record<string, any> = {
+    name: name, // This will be available in the auth.users metadata
+  };
+  
+  if (referrerId) {
+    optionsData.referrer_id = referrerId;
+  }
+  
   const { data, error } = await supabase.auth.signUp({ 
     email, 
     password,
     options: {
-      data: {
-        name: name, // This will be available in the auth.users metadata
-      }
+      data: optionsData
     }
   });
   
@@ -33,6 +41,8 @@ export const signupWithEmail = async (email: string, password: string, name: str
   }
   
   if (data.user && data.session) {
+    // Limpa o referrer_id do localStorage após o registro bem-sucedido
+    localStorage.removeItem("referrer_id");
     toast.success("Conta criada com sucesso! Você está logado.");
   } else {
     toast.info("Conta criada. Verifique seu e-mail para confirmar o cadastro.");

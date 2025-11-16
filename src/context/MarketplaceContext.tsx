@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest } from "@/types/data";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries, useAffiliateEarnings, useWithdrawRequests } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth";
 import { formatMetical } from '@/lib/formatters';
@@ -28,6 +28,8 @@ interface MarketplaceContextType {
   inboundEmails: InboundEmail[]; // Adicionado
   coupons: Coupon[]; // NOVO
   affiliates: Affiliate[]; // NOVO
+  affiliateEarnings: AffiliateEarning[]; // NOVO
+  withdrawRequests: WithdrawRequest[]; // NOVO
   cart: CartItem[];
   currentUser: UserProfile | null;
   session: Session | null;
@@ -115,6 +117,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Novos Hooks
   const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
   const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
+  const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(authUid); // NOVO
+  const { data: withdrawRequests = [], refetch: refetchWithdrawRequests } = useWithdrawRequests(authUid, isAdmin); // NOVO
 
 
   // --- Auth State Management ---
@@ -137,11 +141,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               full_name: session.user.email?.split('@')[0] || 'Usuário', 
               email: session.user.email || '',
               role: 'user', 
-              // is_active: true, // Removido do tipo, mas mantido como true no fallback
               phone: null, 
               avatar_url: null,
               payment_number: null,
               created_at: new Date().toISOString(),
+              referrer_id: null, // Default referrer_id
             });
           }
         } catch (e) {
@@ -222,6 +226,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     refetchTickets(); 
     refetchCoupons(); 
     refetchAffiliates(); 
+    refetchAffiliateEarnings(); // NOVO
+    refetchWithdrawRequests(); // NOVO
     if (isAdmin) {
         refetchUsers();
         refetchAllProducts();
@@ -279,7 +285,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
     
     setCart(prevCart => {
-      // Use apenas o ID do produto para identificar itens únicos (já que removemos planos)
+      // Use apenas o ID do produto para identificar itens únicos (já removemos planos)
       const uniqueId = product.id;
       
       const existingItem = prevCart.find(item => item.id === uniqueId);
@@ -546,14 +552,29 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (couponUpdateError) console.error("Failed to update coupon usage:", couponUpdateError);
           }
           
-          // 1e. Registra a comissão do afiliado (Simulação: Apenas loga)
-          if (affiliateCode) {
-              const affiliateDetails = affiliates.find(a => a.code === affiliateCode);
-              if (affiliateDetails) {
-                  const commissionAmount = finalTotal * affiliateDetails.commission_rate;
-                  console.log(`[AFILIADO] Comissão de ${formatMetical(commissionAmount)} registrada para o código ${affiliateCode}.`);
+          // --- NOVO: Lógica de Ganhos de Afiliado (10% Vitalício) ---
+          if (currentUser.referrer_id) {
+              const commissionRate = 0.10; // 10% fixo
+              const amountEarned = finalTotal * commissionRate;
+              
+              const { error: earningError } = await supabase
+                  .from('affiliate_earnings')
+                  .insert({
+                      referrer_id: currentUser.referrer_id,
+                      buyer_id: authUid,
+                      order_id: orderId,
+                      amount_earned: amountEarned,
+                      status: 'pending', // Sempre pendente até o admin pagar
+                  });
+                  
+              if (earningError) {
+                  console.error("Failed to insert affiliate earning:", earningError);
+                  // Não lançamos erro fatal, mas logamos
+              } else {
+                  console.log(`[AFILIADO] Comissão de ${formatMetical(amountEarned)} registrada para o referrer ${currentUser.referrer_id}.`);
               }
           }
+          // --- FIM da Lógica de Ganhos de Afiliado ---
           
           // --- 2. Registra Entregas e Atualiza Product Items (USANDO RPC) ---
           const deliveryPromises: Promise<any>[] = [];
@@ -633,33 +654,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           });
       }
       
-      // 5. Prepara e envia o e-mail de confirmação
-      const emailData = {
-          customerName: currentUser.full_name,
-          orderId: orderId,
-          total: formatMetical(finalTotal),
-          downloadLink: finalDownloadLink, 
-          items: cart.map(item => ({
-              name: item.title, // Removido planDetails
-              quantity: item.quantity,
-              price: formatMetical(item.price), // Removido planPrice
-              productId: item.id, // Passando o ID do produto
-              planDetails: null, // Removido planDetails
-          }))
-      };
+      // 5. Prepara e envia o e-mail de confirmação (Lógica movida para o CheckoutPage para melhor tratamento de erros)
+      // Apenas garantimos que o refetch ocorra
       
-      try {
-          // Envia o email com base no status final
-          await sendEmailNotification({
-              type: finalStatus === 'Completed' ? 'order_confirmation' : 'order_pending',
-              data: emailData,
-              recipientEmail: currentUser.email,
-          });
-      } catch (emailError) {
-          console.error("FATAL ERROR: Failed to send order confirmation/pending email:", emailError);
-      }
-
-
       setCart([]);
       removeCoupon(); // Remove o cupom após o checkout
       queryClient.invalidateQueries({ queryKey: ['orders'] });
@@ -669,6 +666,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       queryClient.invalidateQueries({ queryKey: ['coupons'] }); // Invalida cupons para atualizar o uso
       queryClient.invalidateQueries({ queryKey: ['product_items'] }); // Invalida credenciais
       queryClient.invalidateQueries({ queryKey: ['deliveries'] }); // Invalida histórico de entregas
+      queryClient.invalidateQueries({ queryKey: ['affiliate_earnings'] }); // NOVO
       
       toast.dismiss(loadingToastId);
       
@@ -712,6 +710,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         inboundEmails, 
         coupons, // Exportado
         affiliates, // Exportado
+        affiliateEarnings, // EXPORTADO
+        withdrawRequests, // EXPORTADO
         cart,
         currentUser,
         session,

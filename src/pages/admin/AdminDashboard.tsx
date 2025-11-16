@@ -18,6 +18,7 @@ import AdminNotificationsPage from '@/components/admin/AdminNotificationsPage';
 import AdminInboundEmails from '@/components/admin/AdminInboundEmails'; 
 import AdminCommunication from '@/components/admin/AdminCommunication'; 
 import AdminCoupons from '@/components/admin/AdminCoupons'; 
+import AdminWithdrawals from '@/components/admin/AdminWithdrawals'; // NOVO
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -85,7 +86,9 @@ const AdminDashboard = () => {
       case 'reports':
         return 'Relatórios e Estatísticas';
       case 'refunds':
-        return 'Faturamento e Reembolsos';
+        return 'Reembolsos';
+      case 'withdrawals': // NOVO
+        return 'Saques de Afiliados';
       case 'settings':
         return 'Configurações do Sistema';
       default:
@@ -176,6 +179,7 @@ const AdminDashboard = () => {
             <Route path="/reviews" element={<AdminReviews />} />
             <Route path="/tickets" element={<AdminTickets />} /> 
             <Route path="/refunds" element={<AdminRefunds />} />
+            <Route path="/withdrawals" element={<AdminWithdrawals />} /> {/* NOVO */}
             <Route path="/reports" element={<AdminReports />} />
             <Route path="/settings" element={<AdminSettings />} />
             <Route path="*" element={<NotFound />} />
