@@ -40,11 +40,11 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
         
         {/* Overlay de Conteúdo */}
         <div className={cn(
-            "absolute inset-0 flex items-center p-6 sm:p-10 md:p-16",
+            "absolute inset-0 flex flex-col justify-end p-6 sm:p-10 md:p-16", // Alterado items-center para justify-end
             // Gradiente sutil na esquerda para garantir a legibilidade do texto branco
             "bg-gradient-to-r from-black/40 to-transparent" 
         )}>
-          <div className="max-w-lg text-white space-y-3">
+          <div className="max-w-lg text-white space-y-3 pb-4"> {/* Adicionado pb-4 para padding inferior */}
             {title && (
                 <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight drop-shadow-lg">
                     {title}
