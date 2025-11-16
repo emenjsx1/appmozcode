@@ -308,6 +308,9 @@ const CheckoutPage = () => {
             setLastError(paymentResult.message);
             setIsErrorModalOpen(true);
             
+            // LOGGING DO ERRO DA API PARA DEPURACAO
+            console.error("ERRO DA API DE PAGAMENTO:", paymentResult.message);
+            
             // Envia status FAILED para Utmify (com try/catch)
             try {
                 await sendToUtmify("failed", tempOrderId, customerData, total, utmData, productName);
@@ -344,6 +347,9 @@ const CheckoutPage = () => {
         const errorMessage = (error as Error).message;
         setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
         setIsErrorModalOpen(true);
+        
+        // LOGGING DO ERRO FATAL
+        console.error("ERRO FATAL NO CHECKOUT:", error);
         
         // Envia status FAILED para Utmify (com try/catch)
         try {
