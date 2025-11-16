@@ -144,19 +144,20 @@ const DeliverablePage: React.FC = () => {
         return;
     }
     
-    // 2. Buscar a Credencial usando a View Segura
-    const { data: viewData, error: viewError } = await supabase
-        .from('user_deliverables_view')
-        .select('*')
-        .eq('order_id', orderId)
-        .single();
+    // 2. Buscar a Credencial usando o RPC (Remote Procedure Call)
+    // O RPC 'get_user_deliverable' já aplica o filtro de segurança auth.uid() = user_id
+    const { data: rpcData, error: rpcError } = await supabase.rpc('get_user_deliverable', {
+        p_order_id: orderId,
+    });
         
-    if (viewError && viewError.code !== 'PGRST116') {
-        console.error("Erro ao buscar Credencial na View:", viewError);
-        setError("Erro ao carregar detalhes de entrega: " + viewError.message);
+    if (rpcError) {
+        console.error("Erro ao buscar Credencial via RPC:", rpcError);
+        setError("Erro ao carregar detalhes de entrega: " + rpcError.message);
         setIsLoading(false);
         return;
     }
+    
+    const viewData = rpcData?.[0]; // O RPC retorna um array de resultados
     
     if (!viewData) {
         setError("Nenhuma credencial de acesso registrada para este pedido. Contacte o suporte.");
