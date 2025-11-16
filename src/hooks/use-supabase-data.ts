@@ -331,10 +331,10 @@ const fetchAffiliateEarnings = async (userId: string | null): Promise<AffiliateE
     if (!userId) return [];
     
     // CORRIGIDO: Usando o nome da coluna 'buyer_id' para o join com users_profiles
-    // Removendo o nome da relação explícita 'affiliate_earnings_buyer_id_fkey' e deixando o Supabase inferir
     const { data, error } = await supabase
         .from('affiliate_earnings')
-        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total), buyer_profile:users_profiles(full_name)')
+        // Usando 'buyer_id' como a relação para o join com users_profiles
+        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total), buyer_profile:users_profiles!affiliate_earnings_buyer_id_fkey(full_name)')
         .order('created_at', { ascending: false });
 
     if (error) {
