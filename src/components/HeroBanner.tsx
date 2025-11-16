@@ -16,10 +16,10 @@ interface HeroBannerProps {
 const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLink, imageUrl }) => {
   return (
     <div className="w-full overflow-hidden rounded-xl shadow-xl">
-      {/* Container que define a proporção: 4/3 no mobile, 16/5 no desktop */}
+      {/* Container que define a proporção: 4/3 no mobile, 16/6 no desktop */}
       <div className={cn(
-        "relative w-full aspect-[4/3]", // Proporção 4:3 para mobile (mais horizontal que 16:9)
-        "lg:aspect-[16/5]" // Proporção 16:5 para desktop
+        "relative w-full aspect-[4/3]", // Proporção 4:3 para mobile
+        "lg:aspect-[16/6]" // Proporção 16:6 para desktop (mais alto)
       )}>
         <img
           src={imageUrl}
@@ -27,10 +27,10 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
           className="absolute inset-0 w-full h-full object-cover"
         />
         
-        {/* Overlay de Conteúdo (agora sem cor de fundo, apenas um gradiente sutil para legibilidade) */}
+        {/* Overlay de Conteúdo */}
         <div className={cn(
             "absolute inset-0 flex items-center p-6 sm:p-10 md:p-16",
-            // Adicionando um gradiente preto sutil na esquerda para garantir a legibilidade do texto branco
+            // Gradiente sutil na esquerda para garantir a legibilidade do texto branco
             "bg-gradient-to-r from-black/40 to-transparent" 
         )}>
           <div className="max-w-lg text-white space-y-3">
