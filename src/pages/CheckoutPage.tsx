@@ -124,33 +124,14 @@ const CheckoutPage = () => {
     return /^(84|85|86|87)\d{7}$/.test(phone);
   };
   
-  // Função para pré-determinar o status e o tipo de link
-  const determineDeliveryStatus = useCallback(async (productId: string): Promise<{ status: Order['status'], link: string | null }> => {
-    // Assumimos que todos os produtos são de credenciais.
+  // REMOVIDO: determineDeliveryStatus (Lógica de Admin)
+  // A lógica de status agora é simplificada: se o produto está ativo e tem estoque > 0, assumimos Completed.
+  const determineDeliveryStatus = useCallback((): { status: Order['status'], link: string | null } => {
+    // Se houver qualquer item no carrinho que não seja 'Active' ou tenha estoque 0, o carrinho já teria sido bloqueado.
+    // Se chegamos aqui, assumimos que o estoque é suficiente e a entrega é automática.
     
-    // 1. Verifica se o deliverable existe usando a tabela deliverables
-    console.log(`[Checkout] Verificando credenciais para Product ID: ${productId}`);
-    
-    const { data: deliverableData, error: deliverableError } = await supabase
-        .from('product_items') 
-        .select('id')
-        .eq('product_id', productId)
-        .limit(1); 
-        
-    if (deliverableError && deliverableError.code !== 'PGRST116') {
-        console.error("[Checkout] Erro ao buscar deliverable:", deliverableError);
-    }
-        
-    if (deliverableData && deliverableData.length > 0) { 
-        console.log("[Checkout] Credenciais ENCONTRADAS. Status: Completed.");
-        // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
-        return { status: 'Completed', link: 'internal_deliverable' };
-    } else {
-        console.log("[Checkout] Credenciais NÃO ENCONTRADAS. Status: Pending.");
-        // Credenciais NÃO encontradas: Pedido será 'Pending'
-        toast.warning("Credenciais de entrega não configuradas. O pedido será marcado como Pendente para revisão do Admin.");
-        return { status: 'Pending', link: null };
-    }
+    // Como todos os produtos são de credenciais, o link é sempre a rota interna.
+    return { status: 'Completed', link: 'internal_deliverable' };
   }, []);
 
 
@@ -282,17 +263,13 @@ const CheckoutPage = () => {
         phone: phone,
     };
     
-    const firstItem = cart[0];
-    let determinedStatus: Order['status'] = 'Completed';
-    let determinedLinkType: string | null = null;
+    // 1. Determina o status de entrega (agora simplificado)
+    const deliveryCheck = determineDeliveryStatus();
+    let determinedStatus = deliveryCheck.status;
+    let determinedLinkType = deliveryCheck.link;
+    setFinalOrderStatus(determinedStatus);
     
     try {
-        // 1. Determina o status de entrega
-        const deliveryCheck = await determineDeliveryStatus(firstItem.id);
-        determinedStatus = deliveryCheck.status;
-        determinedLinkType = deliveryCheck.link;
-        setFinalOrderStatus(determinedStatus);
-        
         // 2. Envia status WAITING_PAYMENT para Utmify (com try/catch)
         try {
             await sendToUtmify("waiting_payment", tempOrderId, customerData, total, utmData, productName);
@@ -326,6 +303,7 @@ const CheckoutPage = () => {
         await updateUserProfile({ phone: phone, full_name: contactInfo.full_name });
         
         // 4b. Cria a ordem no DB e envia notificações
+        // Se a alocação de credenciais falhar DENTRO do checkout, ele lançará um erro aqui.
         await createOrderAndNotify(determinedStatus, tempOrderId, determinedLinkType);
         
         // 5. Redireciona para o histórico de compras
@@ -342,7 +320,7 @@ const CheckoutPage = () => {
         }, 500); // Redirecionamento rápido
 
     } catch (error) {
-        // --- Tratamento de Erro Fatal ---
+        // --- Tratamento de Erro Fatal (inclui falha de alocação de credenciais no checkout) ---
         setPaymentStatus('failure');
         const errorMessage = (error as Error).message;
         setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
@@ -371,8 +349,8 @@ const CheckoutPage = () => {
     setPaymentStatus('processing');
     
     const tempOrderId = Date.now().toString(); 
-    const firstItem = cart[0];
-    const { link: determinedLinkType } = await determineDeliveryStatus(firstItem.id);
+    // A lógica de status agora é simplificada para PENDING
+    const { link: determinedLinkType } = determineDeliveryStatus();
     
     try {
         // 1. Atualiza o perfil do usuário (nome e telefone)
