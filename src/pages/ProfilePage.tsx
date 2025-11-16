@@ -117,12 +117,13 @@ const ProfileOverview = () => {
             
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="phone">Telefone</Label>
+                <Label htmlFor="phone">Telefone (Para Pedidos)</Label>
                 <Input id="phone" name="phone" type="tel" value={formData.phone} onChange={handleChange} disabled={!isEditing} placeholder="84 XXX XXXX" />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="payment_number">Nº para Receber Pagamentos (Opcional)</Label>
+                <Label htmlFor="payment_number">Nº para Receber Saques (M-Pesa/e-Mola)</Label>
                 <Input id="payment_number" name="payment_number" type="tel" value={formData.payment_number} onChange={handleChange} disabled={!isEditing} placeholder="84 XXX XXXX" />
+                <p className="text-xs text-muted-foreground">Este número será usado para pagar suas comissões de afiliado.</p>
               </div>
             </div>
             

@@ -7,7 +7,7 @@ import { Zap, Link as LinkIcon, Copy, DollarSign, TrendingUp, Package, RefreshCw
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Input } from '@/components/ui/input';
+import { Input } => '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { supabase } from '@/integrations/supabase/client';
 import { Affiliate, AffiliateEarning, WithdrawRequest } from '@/types/data';
@@ -325,29 +325,31 @@ const ProfileAffiliate: React.FC = () => {
       
       {/* Lista de Convidados */}
       <Card>
-        <CardHeader><CardTitle className="text-xl flex items-center"><User className="h-5 w-5 mr-2" /> Convidados Registrados ({registeredReferrals.length})</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-xl flex items-center"><User className="h-5 w-5 mr-2" /> Usuários Cadastrados pelo seu Link ({registeredReferrals.length})</CardTitle></CardHeader>
         <CardContent>
             {registeredReferrals.length === 0 ? (
                 <p className="text-muted-foreground">Nenhum usuário se registrou usando seu link ainda.</p>
             ) : (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Nome</TableHead>
-                            <TableHead>E-mail</TableHead>
-                            <TableHead>Data de Registro</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {registeredReferrals.map((user) => (
-                            <TableRow key={user.id}>
-                                <TableCell>{user.full_name}</TableCell>
-                                <TableCell>{user.email}</TableCell>
-                                <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
+                <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Nome</TableHead>
+                                <TableHead>E-mail</TableHead>
+                                <TableHead>Data de Registro</TableHead>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                        </TableHeader>
+                        <TableBody>
+                            {registeredReferrals.map((user) => (
+                                <TableRow key={user.id}>
+                                    <TableCell>{user.full_name}</TableCell>
+                                    <TableCell>{user.email}</TableCell>
+                                    <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
             )}
         </CardContent>
       </Card>
