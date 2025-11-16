@@ -32,7 +32,7 @@ const AppContent = () => {
   // Removido: const isLoading = usePageTransition();
   
   return (
-    <>
+    <HelmetProvider> {/* HelmetProvider movido para dentro do AppContent */}
       {/* Removido: {isLoading && <PageLoader />} */}
       <Routes>
         {/* Rotas de Autenticação */}
@@ -61,7 +61,7 @@ const AppContent = () => {
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<NotFound />} />
       </Routes>
-    </>
+    </HelmetProvider>
   );
 };
 
@@ -71,15 +71,13 @@ const App = () => (
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        <HelmetProvider> {/* HelmetProvider movido para fora do BrowserRouter */}
-          <MarketplaceProvider>
-            <SearchCommandProvider>
-              <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-                <AppContent />
-              </BrowserRouter>
-            </SearchCommandProvider>
-          </MarketplaceProvider>
-        </HelmetProvider>
+        <MarketplaceProvider>
+          <SearchCommandProvider>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <AppContent />
+            </BrowserRouter>
+          </SearchCommandProvider>
+        </MarketplaceProvider>
       </TooltipProvider>
     </ThemeProvider>
   </QueryClientProvider>
