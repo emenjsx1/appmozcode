@@ -145,29 +145,32 @@ const DeliverablePage: React.FC = () => {
     }
     
     // 2. Buscar a Credencial usando a View Segura
+    // Usamos .limit(1) em vez de .single() para evitar o erro 406 se o PostgREST estiver instável.
     const { data: viewData, error: viewError } = await supabase
         .from('user_deliverables_view')
         .select('*')
         .eq('order_id', orderId)
-        .single();
+        .limit(1);
         
-    if (viewError && viewError.code !== 'PGRST116') {
+    if (viewError) {
         console.error("Erro ao buscar Credencial na View:", viewError);
         setError("Erro ao carregar detalhes de entrega: " + viewError.message);
         setIsLoading(false);
         return;
     }
     
-    if (!viewData) {
+    const deliverable = viewData?.[0];
+    
+    if (!deliverable) {
         setError("Nenhuma credencial de acesso registrada para este pedido. Contacte o suporte.");
         setIsLoading(false);
         return;
     }
     
-    setDeliverableData(viewData as UserDeliverableView);
+    setDeliverableData(deliverable as UserDeliverableView);
     
     // 3. Buscar detalhes completos do produto (para preço/planos de renovação)
-    const productDetails = products.find(p => p.id === viewData.product_id);
+    const productDetails = products.find(p => p.id === deliverable.product_id);
     setProduct(productDetails);
     
     setIsLoading(false);
