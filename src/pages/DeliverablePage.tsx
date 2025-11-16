@@ -6,7 +6,7 @@ import { Separator } from '@/components/ui/separator';
 import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowLeft, RefreshCw, Link as LinkIcon, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { ProductItem, Order } from '@/types/data'; // Usando ProductItem
+import { ProductItem, Order, Product } from '@/types/data'; 
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { format, isPast } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -41,7 +41,7 @@ interface UserDeliverableView {
     delivery_type: 'credentials' | 'link';
     expiry_date: string | null;
     rules_text: string | null;
-    delivery_agent: string | null; // Não está na view, mas é necessário para o componente
+    delivery_agent: string | null; 
     order_id: string;
     user_id: string;
 }
@@ -99,39 +99,36 @@ const DetailItem: React.FC<DetailItemProps> = ({ icon: Icon, label, value, onCop
 const DeliverablePage: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
-  const { currentUser, products, addToCart } = useMarketplace();
+  const { currentUser, addToCart } = useMarketplace(); 
   
-  // O deliverable agora é o ProductItem específico entregue ao usuário
   const [deliverableData, setDeliverableData] = useState<UserDeliverableView | null>(null); 
-  const [product, setProduct] = useState<any>(null); 
+  const [product, setProduct] = useState<Product | null>(null); 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<Order['status'] | null>(null); 
   
   const fetchDeliverableData = useCallback(async () => {
-    if (!orderId || !currentUser) {
-      setIsLoading(false);
+    if (!orderId || !currentUser?.auth_uid) {
+      if (!currentUser?.auth_uid) {
+          setError("Aguardando autenticação...");
+      }
+      setIsLoading(true);
       return;
     }
 
     setIsLoading(true);
     setError(null);
     
-    // 1. Buscar o Pedido e o Status
+    // 1. Buscar o Pedido e o Status (Validando que pertence ao usuário)
     const { data: orderData, error: orderError } = await supabase
         .from('orders')
         .select('id, user_id, status')
         .eq('id', orderId)
+        .eq('user_id', currentUser.auth_uid) // Validação de segurança extra
         .single();
         
     if (orderError || !orderData) {
         setError("Pedido não encontrado ou você não tem permissão para acessá-lo.");
-        setIsLoading(false);
-        return;
-    }
-    
-    if (orderData.user_id !== currentUser.auth_uid) {
-        setError("Acesso negado. Este pedido não pertence à sua conta.");
         setIsLoading(false);
         return;
     }
@@ -144,22 +141,19 @@ const DeliverablePage: React.FC = () => {
         return;
     }
     
-    // 2. Buscar a Credencial usando a View Segura
-    // Usamos .limit(1) em vez de .single() para evitar o erro 406 se o PostgREST estiver instável.
-    const { data: viewData, error: viewError } = await supabase
-        .from('user_deliverables_view')
-        .select('*')
-        .eq('order_id', orderId)
-        .limit(1);
+    // 2. Buscar a Credencial usando o RPC (Mais robusto no mobile)
+    const { data: rpcData, error: rpcError } = await supabase.rpc('get_user_deliverable', {
+        p_order_id: orderId,
+    });
         
-    if (viewError) {
-        console.error("Erro ao buscar Credencial na View:", viewError);
-        setError("Erro ao carregar detalhes de entrega: " + viewError.message);
+    if (rpcError) {
+        console.error("Erro ao buscar Credencial via RPC:", rpcError);
+        setError("Erro ao carregar detalhes de entrega: " + rpcError.message);
         setIsLoading(false);
         return;
     }
     
-    const deliverable = viewData?.[0];
+    const deliverable = rpcData?.[0];
     
     if (!deliverable) {
         setError("Nenhuma credencial de acesso registrada para este pedido. Contacte o suporte.");
@@ -169,16 +163,29 @@ const DeliverablePage: React.FC = () => {
     
     setDeliverableData(deliverable as UserDeliverableView);
     
-    // 3. Buscar detalhes completos do produto (para preço/planos de renovação)
-    const productDetails = products.find(p => p.id === deliverable.product_id);
-    setProduct(productDetails);
+    // 3. Buscar detalhes completos do produto
+    const { data: productDetails, error: productError } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', deliverable.product_id)
+        .single();
+        
+    if (productError || !productDetails) {
+        console.error("Erro ao buscar detalhes do produto:", productError);
+    }
+    
+    setProduct(productDetails as Product || null);
     
     setIsLoading(false);
-  }, [orderId, currentUser, products]);
+  }, [orderId, currentUser?.auth_uid]); 
 
   useEffect(() => {
-    fetchDeliverableData();
-  }, [fetchDeliverableData]);
+    if (orderId && currentUser?.auth_uid) {
+        fetchDeliverableData();
+    } else if (!currentUser && !currentUser?.auth_uid) {
+        setIsLoading(true);
+    }
+  }, [orderId, currentUser?.auth_uid, fetchDeliverableData]);
 
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
