@@ -117,8 +117,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Novos Hooks
   const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
   const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
-  const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(authUid); // NOVO
-  const { data: withdrawRequests = [], refetch: refetchWithdrawRequests } = useWithdrawRequests(authUid, isAdmin); // NOVO
+  
+  // CORRIGIDO: Consumindo o hook useAffiliateEarnings
+  const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(authUid); 
+  
+  const { data: withdrawRequests = [], refetch: refetchWithdrawRequests } = useWithdrawRequests(authUid, isAdmin); 
 
 
   // --- Auth State Management ---
