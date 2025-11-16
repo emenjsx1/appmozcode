@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
 
 // --- Tipos Adicionais ---
@@ -238,7 +238,7 @@ const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
   return data as UserProfile[];
 };
 
-// NOVO: Fetch all deliverables for Admin
+// REMOVIDO: fetchAllDeliverables (substituído por ProductItems)
 const fetchAllDeliverables = async (): Promise<Deliverable[]> => {
   const { data, error } = await supabase
     .from('deliverables')
@@ -251,6 +251,35 @@ const fetchAllDeliverables = async (): Promise<Deliverable[]> => {
   }
   return data as Deliverable[];
 };
+
+// NOVO: Fetch Product Items for Admin
+const fetchAllProductItems = async (): Promise<ProductItem[]> => {
+    const { data, error } = await supabase
+        .from('product_items')
+        .select('*, products(title)')
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error("Supabase Error (Product Items):", error.message);
+        throw new Error(error.message);
+    }
+    return data as ProductItem[];
+};
+
+// NOVO: Fetch Deliveries for Admin
+const fetchAllDeliveries = async (): Promise<Delivery[]> => {
+    const { data, error } = await supabase
+        .from('deliveries')
+        .select('*, product_items(*, products(title)), orders(user_id)')
+        .order('delivered_at', { ascending: false });
+
+    if (error) {
+        console.error("Supabase Error (Deliveries):", error.message);
+        throw new Error(error.message);
+    }
+    return data as Delivery[];
+};
+
 
 // NOVO: Fetch Admin Notifications
 const fetchAdminNotifications = async (): Promise<AdminNotification[]> => {
@@ -411,6 +440,7 @@ export const useAllUsers = (isAdmin: boolean) => {
   });
 };
 
+// REMOVIDO: useAllDeliverables
 export const useAllDeliverables = (isAdmin: boolean) => {
   return useQuery({
     queryKey: ['deliverables'],
@@ -419,6 +449,27 @@ export const useAllDeliverables = (isAdmin: boolean) => {
     staleTime: 1000 * 60 * 5,
   });
 };
+
+// NOVO: Hook para Product Items (Admin)
+export const useAllProductItems = (isAdmin: boolean) => {
+    return useQuery({
+        queryKey: ['product_items'],
+        queryFn: fetchAllProductItems,
+        enabled: isAdmin,
+        staleTime: 1000 * 60 * 5,
+    });
+};
+
+// NOVO: Hook para Deliveries (Admin)
+export const useAllDeliveries = (isAdmin: boolean) => {
+    return useQuery({
+        queryKey: ['deliveries'],
+        queryFn: fetchAllDeliveries,
+        enabled: isAdmin,
+        staleTime: 1000 * 60 * 5,
+    });
+};
+
 
 export const useAdminNotifications = (isAdmin: boolean) => {
     return useQuery({

@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery } from "@/types/data";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client"; // CORRIGIDO
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAllDeliverables, useAdminNotifications, AdminNotification, useInboundEmails, useCoupons, useAffiliates, useFeaturedProducts } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
 import { formatMetical } from '@/lib/formatters'; // <-- IMPORTAÇÃO ADICIONADA
@@ -20,7 +20,8 @@ interface MarketplaceContextType {
   reviews: Review[];
   refunds: Refund[];
   tickets: Ticket[]; 
-  deliverables: Deliverable[]; 
+  productItems: ProductItem[]; // NOVO: Substitui deliverables
+  deliveries: Delivery[]; // NOVO
   users: UserProfile[]; 
   adminNotifications: AdminNotification[];
   inboundEmails: InboundEmail[]; // Adicionado
@@ -101,7 +102,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Hooks que dependem de isAdmin
   const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); 
   const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); 
-  const { data: deliverables = [], isLoading: loadingDeliverables, refetch: refetchDeliverables } = useAllDeliverables(isAdmin); 
+  
+  // NOVO: Substituindo Deliverables por ProductItems e Deliveries
+  const { data: productItems = [], isLoading: loadingProductItems, refetch: refetchProductItems } = useAllProductItems(isAdmin); 
+  const { data: deliveries = [], isLoading: loadingDeliveries, refetch: refetchDeliveries } = useAllDeliveries(isAdmin); 
+  
   const { data: adminNotifications = [], isLoading: loadingAdminNotifications, refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin); 
   const { data: inboundEmails = [], isLoading: loadingInboundEmails, refetch: refetchInboundEmails } = useInboundEmails(isAdmin); 
   
@@ -203,19 +208,22 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
 
   const refetchAllData = () => {
+    queryClient.invalidateQueries(); // Invalida todas as queries para forçar o refetch
+    // Chamadas explícitas para garantir que os dados principais sejam atualizados
     refetchActiveProducts();
-    refetchFeaturedProducts(); // NOVO
+    refetchFeaturedProducts(); 
     refetchCategories();
     refetchReviews();
     refetchOrders();
     refetchRefunds();
     refetchTickets(); 
-    refetchDeliverables(); 
-    refetchCoupons(); // NOVO
-    refetchAffiliates(); // NOVO
+    refetchCoupons(); 
+    refetchAffiliates(); 
     if (isAdmin) {
         refetchUsers();
         refetchAllProducts();
+        refetchProductItems(); // NOVO
+        refetchDeliveries(); // NOVO
         refetchAdminNotifications();
         refetchInboundEmails();
     }
@@ -553,7 +561,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         reviews,
         refunds,
         tickets, 
-        deliverables, 
+        productItems, // EXPORTADO
+        deliveries, // EXPORTADO
         users,
         adminNotifications,
         inboundEmails, 

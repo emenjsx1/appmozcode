@@ -6,7 +6,7 @@ import { Separator } from '@/components/ui/separator';
 import { Key, Mail, Calendar, User, MessageSquare, Copy, Loader2, AlertTriangle, CheckCircle, Phone, ArrowLeft, RefreshCw, Link as LinkIcon, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { Deliverable, Order } from '@/types/data';
+import { ProductItem, Order } from '@/types/data'; // Usando ProductItem
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { format, isPast } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { getWhatsAppLink } from '@/utils/paymentApi';
 import SEO from '@/components/SEO';
-import { formatMetical } from '@/lib/formatters'; // Importação adicionada
+import { formatMetical } from '@/lib/formatters'; 
 
 // Regras Padrão (copiadas do DeliverableManagement)
 const DEFAULT_RULES = `
@@ -85,11 +85,12 @@ const DeliverablePage: React.FC = () => {
   const navigate = useNavigate();
   const { currentUser, products, addToCart } = useMarketplace();
   
-  const [deliverable, setDeliverable] = useState<Deliverable | null>(null);
+  // O deliverable agora é o ProductItem específico entregue ao usuário
+  const [productItem, setProductItem] = useState<ProductItem | null>(null); 
   const [product, setProduct] = useState<any>(null); 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [orderStatus, setOrderStatus] = useState<Order['status'] | null>(null); // NOVO: Status do Pedido
+  const [orderStatus, setOrderStatus] = useState<Order['status'] | null>(null); 
   
   const fetchDeliverableData = useCallback(async () => {
     if (!orderId || !currentUser) {
@@ -100,7 +101,7 @@ const DeliverablePage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     
-    // 1. Buscar o Pedido e os Itens diretamente do Supabase
+    // 1. Buscar o Pedido e o ProductItem ID entregue
     const { data: orderData, error: orderError } = await supabase
         .from('orders')
         .select('id, user_id, status, order_items(product_id)')
@@ -113,23 +114,21 @@ const DeliverablePage: React.FC = () => {
         return;
     }
     
-    // 1b. Verificação de segurança (redundante se RLS estiver OK, mas bom para UI)
     if (orderData.user_id !== currentUser.auth_uid) {
         setError("Acesso negado. Este pedido não pertence à sua conta.");
         setIsLoading(false);
         return;
     }
     
-    setOrderStatus(orderData.status as Order['status']); // Define o status do pedido
+    setOrderStatus(orderData.status as Order['status']); 
     
-    // 1c. VERIFICAÇÃO CRÍTICA DE STATUS
     if (orderData.status !== 'Completed') {
         setError(`O acesso às credenciais está bloqueado. Status do Pedido: ${orderData.status}.`);
         setIsLoading(false);
         return;
     }
     
-    // 2. Extrair o ID do Produto (assumindo um item por pedido para credenciais)
+    // 2. Extrair o ID do Produto
     const orderItems = orderData.order_items as { product_id: string }[];
     const productId = orderItems?.[0]?.product_id;
     
@@ -143,23 +142,39 @@ const DeliverablePage: React.FC = () => {
     const productDetails = products.find(p => p.id === productId);
     setProduct(productDetails);
     
-    // 4. Buscar o Deliverable (Credenciais) associado ao produto
-    const { data: deliverableData, error: deliverableError } = await supabase
-      .from('deliverables')
-      .select('*, products(title)') 
-      .eq('product_id', productId) 
-      .limit(1); // CORREÇÃO: Usando .limit(1) em vez de .single()
-
-    if (deliverableError && deliverableError.code !== 'PGRST116') {
-      console.error("Erro ao buscar deliverable:", deliverableError);
-      setError("Erro ao carregar detalhes de entrega: " + deliverableError.message);
+    // 4. Buscar o registro de Delivery para este pedido e usuário
+    const { data: deliveryData, error: deliveryError } = await supabase
+        .from('deliveries')
+        .select('product_item_id')
+        .eq('order_id', orderId)
+        .eq('user_id', currentUser.auth_uid)
+        .limit(1);
+        
+    if (deliveryError || deliveryData.length === 0) {
+        setError("Nenhuma credencial de acesso registrada para este pedido. Contacte o suporte.");
+        setIsLoading(false);
+        return;
     }
     
-    if (deliverableData && deliverableData.length > 0) {
-      setDeliverable(deliverableData[0] as Deliverable); // Pega o primeiro item
+    const productItemId = deliveryData[0].product_item_id;
+    
+    // 5. Buscar o ProductItem (Credencial) específico
+    const { data: itemData, error: itemError } = await supabase
+        .from('product_items')
+        .select('*')
+        .eq('id', productItemId)
+        .single();
+
+    if (itemError && itemError.code !== 'PGRST116') {
+      console.error("Erro ao buscar ProductItem:", itemError);
+      setError("Erro ao carregar detalhes de entrega: " + itemError.message);
+    }
+    
+    if (itemData) {
+      setProductItem(itemData as ProductItem); 
     } else {
-      setError("Credenciais de acesso não configuradas pelo administrador para este produto.");
-      setDeliverable(null);
+      setError("Credenciais de acesso não encontradas (Item removido ou erro de DB).");
+      setProductItem(null);
     }
     
     setIsLoading(false);
@@ -197,10 +212,10 @@ const DeliverablePage: React.FC = () => {
   }, 'suporte', productName);
   
   // Lógica de cálculo de datas
-  const expiryDate = deliverable?.expiry_date ? new Date(deliverable.expiry_date) : null;
+  const expiryDate = productItem?.expiry_date ? new Date(productItem.expiry_date) : null;
   const isExpired = expiryDate ? isPast(expiryDate) : false;
   const formattedExpiryDate = expiryDate ? format(expiryDate, 'dd MMMM yyyy', { locale: ptBR }) : 'N/A';
-  const rulesText = deliverable?.rules_text || DEFAULT_RULES;
+  const rulesText = productItem?.rules_text || DEFAULT_RULES;
 
   if (isLoading) {
     return (
@@ -211,7 +226,7 @@ const DeliverablePage: React.FC = () => {
     );
   }
   
-  if (error || !deliverable) {
+  if (error || !productItem) {
     // Se houver erro OU se o status não for Completed (tratado acima)
     return (
         <div className="flex justify-center items-center min-h-[60vh]">
@@ -262,11 +277,11 @@ const DeliverablePage: React.FC = () => {
             {/* Credenciais */}
             <Card>
                 <CardHeader><CardTitle className="text-xl">
-                    {deliverable.delivery_type === 'link' ? 'Link de Acesso Direto' : 'Credenciais de Acesso'}
+                    {productItem.delivery_type === 'link' ? 'Link de Acesso Direto' : 'Credenciais de Acesso'}
                 </CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid md:grid-cols-2 gap-4">
-                        <DetailItem icon={Key} label="Plataforma" value={deliverable.platform} onCopy={() => handleCopy(deliverable.platform, 'Plataforma')} />
+                        <DetailItem icon={Key} label="Plataforma" value={productItem.platform} onCopy={() => handleCopy(productItem.platform, 'Plataforma')} />
                         <DetailItem 
                             icon={Calendar} 
                             label="Renovação Prevista" 
@@ -278,17 +293,17 @@ const DeliverablePage: React.FC = () => {
                     
                     <Separator />
                     
-                    {deliverable.delivery_type === 'credentials' ? (
+                    {productItem.delivery_type === 'credentials' ? (
                         <div className="grid md:grid-cols-2 gap-4">
-                            <DetailItem icon={Mail} label="E-mail" value={deliverable.email} onCopy={() => handleCopy(deliverable.email, 'E-mail')} isMonospace={true} />
-                            <DetailItem icon={Key} label="Senha" value={deliverable.password} onCopy={() => handleCopy(deliverable.password, 'Senha')} isMonospace={true} />
+                            <DetailItem icon={Mail} label="E-mail" value={productItem.email || 'N/A'} onCopy={() => handleCopy(productItem.email || '', 'E-mail')} isMonospace={true} />
+                            <DetailItem icon={Key} label="Senha" value={productItem.password || 'N/A'} onCopy={() => handleCopy(productItem.password || '', 'Senha')} isMonospace={true} />
                         </div>
                     ) : (
                         <DetailItem 
                             icon={LinkIcon} 
                             label="Link de Acesso" 
-                            value={deliverable.access_link || 'N/A'} 
-                            onCopy={() => handleCopy(deliverable.access_link || '', 'Link de Acesso')} 
+                            value={productItem.access_link || 'N/A'} 
+                            onCopy={() => handleCopy(productItem.access_link || '', 'Link de Acesso')} 
                             isLink={true}
                         />
                     )}
@@ -296,7 +311,7 @@ const DeliverablePage: React.FC = () => {
                     <Separator />
                     
                     <div className="grid md:grid-cols-2 gap-4">
-                        <DetailItem icon={User} label="Entregador" value={deliverable.delivery_agent || 'MOZCODES'} />
+                        <DetailItem icon={User} label="Entregador" value={productItem.delivery_agent || 'MOZCODES'} />
                         <div className="space-y-2">
                             <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Suporte (WhatsApp)</p>
                             <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
@@ -312,7 +327,7 @@ const DeliverablePage: React.FC = () => {
             {/* Ação de Renovação */}
             {product && (
                 <Card className={cn(
-                    "p-4 flex justify-between items-center flex-wrap gap-4", // Adicionado flex-wrap e gap-4 para mobile
+                    "p-4 flex justify-between items-center flex-wrap gap-4", 
                     isExpired ? "bg-destructive/10 border-destructive" : "bg-yellow-100/50 dark:bg-yellow-900/20 border-yellow-500"
                 )}>
                     <div>
@@ -330,7 +345,7 @@ const DeliverablePage: React.FC = () => {
                     <Button 
                         onClick={handleRenew} 
                         size="lg" 
-                        className="bg-primary hover:bg-primary/90 w-full sm:w-auto" // Ajuste de largura para mobile
+                        className="bg-primary hover:bg-primary/90 w-full sm:w-auto" 
                     >
                         Renovar Agora ({formatMetical(product.price)})
                     </Button>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Edit, Trash2, Star } from 'lucide-react';
+import { PlusCircle, Edit, Trash2, Star, Key } from 'lucide-react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,17 @@ const getStatusBadge = (status: Product['status']) => {
             return <Badge variant="secondary" className="bg-yellow-500 hover:bg-yellow-500/90 text-black">Indisponível</Badge>;
         case 'Removed':
             return <Badge variant="destructive">Removido</Badge>;
+        default:
+            return <Badge variant="outline">N/A</Badge>;
+    }
+};
+
+const getDeliveryModelBadge = (model: Product['delivery_model']) => {
+    switch (model) {
+        case 'unit':
+            return <Badge variant="secondary" className="bg-blue-500 hover:bg-blue-500/90 text-white">Unidade Única</Badge>;
+        case 'fixed':
+            return <Badge variant="secondary" className="bg-purple-500 hover:bg-purple-500/90 text-white">Acesso Fixo</Badge>;
         default:
             return <Badge variant="outline">N/A</Badge>;
     }
@@ -88,6 +99,7 @@ const AdminProducts = () => {
                   <TableHead>Categoria</TableHead>
                   <TableHead className="text-right">Preço</TableHead>
                   <TableHead className="text-center">Estoque</TableHead>
+                  <TableHead className="text-center">Modelo</TableHead> {/* NOVO CAMPO */}
                   <TableHead className="text-center">Status</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
@@ -103,6 +115,9 @@ const AdminProducts = () => {
                     <TableCell className="text-right">{formatMetical(product.price)}</TableCell>
                     <TableCell className="text-center font-semibold">
                         {product.stock}
+                    </TableCell>
+                    <TableCell className="text-center">
+                        {getDeliveryModelBadge(product.delivery_model)}
                     </TableCell>
                     <TableCell className="text-center">
                         {getStatusBadge(product.status)}

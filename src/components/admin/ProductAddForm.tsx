@@ -21,8 +21,9 @@ interface ProductAddFormProps {
 }
 
 // Tipos de produto simulados (Todos são credenciais)
-const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "other"]; // Removendo 'music' e 'course' se não forem credenciais
+const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "other"]; 
 const PRODUCT_STATUSES = ["Active", "Paused", "Removed"];
+const DELIVERY_MODELS = ["unit", "fixed"];
 
 const initialFormData = {
   title: '',
@@ -36,6 +37,9 @@ const initialFormData = {
   type: PRODUCT_TYPES[0], // Padrão para o primeiro tipo de credencial
   thumbnail_url: '',
   is_featured: false,
+  // NOVOS CAMPOS
+  delivery_model: 'unit' as 'unit' | 'fixed',
+  max_deliveries: 1,
 };
 
 const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onClose }) => {
@@ -51,7 +55,9 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       setFormData({
         ...initialFormData,
         category_id: categories[0]?.id || '',
-        type: PRODUCT_TYPES[0], // Garante que o tipo padrão seja credencial
+        type: PRODUCT_TYPES[0], 
+        delivery_model: 'unit',
+        max_deliveries: 1,
       });
       setImagePreview('');
       setNewProductId(null);
@@ -115,8 +121,6 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
         return;
     }
     
-    // Todos os produtos são de credenciais, então o download_link aponta para a rota interna.
-    // Usamos um placeholder temporário que será substituído pelo ID real após a inserção.
     const initialDownloadLink = `/deliverable/temp-id`; 
 
     const payload = {
@@ -132,7 +136,10 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
       thumbnail_url: imagePreview || '/placeholder.svg',
       is_featured: formData.is_featured,
       currency: 'MZN',
-      download_link: initialDownloadLink, // Define o link inicial (placeholder)
+      download_link: initialDownloadLink, 
+      // NOVOS CAMPOS
+      delivery_model: formData.delivery_model,
+      max_deliveries: formData.max_deliveries,
     };
 
     try {
@@ -153,7 +160,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
           .update({ download_link: finalDownloadLink })
           .eq('id', productId);
           
-      if (updateError) throw new Error(updateError.message);
+      if (updateError) throw new Error(updateLinkError.message);
       
       // Armazena o ID para o DeliverableManagement
       setNewProductId(productId);
@@ -181,7 +188,6 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
             <Label htmlFor="title">Nome do Produto</Label>
             <Input id="title" name="title" value={formData.title} onChange={handleNameChange} required className="bg-input" disabled={!!newProductId} />
           </div>
-          {/* ... (outros campos de produto) ... */}
           
           <div className="space-y-2">
             <Label htmlFor="description">Descrição Curta</Label>
@@ -258,6 +264,52 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
               </Select>
             </div>
           </div>
+          
+          <Separator className="my-6" />
+          
+          {/* Configuração do Modelo de Entrega */}
+          <h3 className="text-xl font-bold flex items-center text-primary">
+            Modelo de Entrega
+          </h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="delivery_model">Modelo</Label>
+              <Select 
+                value={formData.delivery_model} 
+                onValueChange={(value) => handleSelectChange('delivery_model', value)}
+                disabled={!!newProductId}
+              >
+                <SelectTrigger className="bg-input">
+                  <SelectValue placeholder="Modelo de Entrega" />
+                </SelectTrigger>
+                <SelectContent className="bg-card">
+                  <SelectItem value="unit">Unidade Única (1:1)</SelectItem>
+                  <SelectItem value="fixed">Acesso Fixo (1:N)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {formData.delivery_model === 'unit' 
+                    ? 'Cada credencial é entregue uma única vez.' 
+                    : 'Credenciais são reutilizadas até o limite de entregas.'}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="max_deliveries">Máx. Entregas (Acesso Fixo)</Label>
+              <Input 
+                id="max_deliveries" 
+                name="max_deliveries" 
+                type="number" 
+                step="1" 
+                min="1"
+                value={formData.max_deliveries} 
+                onChange={handleChange} 
+                required 
+                className="bg-input" 
+                disabled={!!newProductId || formData.delivery_model === 'unit'}
+              />
+              <p className="text-xs text-muted-foreground">Máximo de vezes que uma credencial pode ser entregue (modelo Fixo).</p>
+            </div>
+          </div>
 
           <div className="flex items-center space-x-2 pt-2">
             <Checkbox
@@ -309,6 +361,8 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
             <DeliverableManagement 
               productId={newProductId} 
               isSubmitting={isSubmitting} 
+              deliveryModel={formData.delivery_model}
+              maxDeliveries={formData.max_deliveries}
             />
           )}
 

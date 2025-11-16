@@ -24,6 +24,7 @@ interface ProductEditFormProps {
 // Tipos de produto simulados
 const PRODUCT_TYPES = ["streaming", "software", "giftcard", "credit", "other"]; // Ajustado para tipos de credencial
 const PRODUCT_STATUSES = ["Active", "Paused", "Removed"];
+const DELIVERY_MODELS = ["unit", "fixed"]; // Modelos de entrega
 
 const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, isOpen, onClose }) => {
   const queryClient = useQueryClient();
@@ -39,6 +40,9 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
     type: product.type || PRODUCT_TYPES[0],
     thumbnail_url: product.thumbnail_url || '',
     is_featured: product.is_featured,
+    // NOVOS CAMPOS
+    delivery_model: product.delivery_model || 'unit' as 'unit' | 'fixed',
+    max_deliveries: product.max_deliveries || 1,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imagePreview, setImagePreview] = useState(product.thumbnail_url);
@@ -56,6 +60,8 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       type: product.type || PRODUCT_TYPES[0],
       thumbnail_url: product.thumbnail_url || '',
       is_featured: product.is_featured,
+      delivery_model: product.delivery_model || 'unit',
+      max_deliveries: product.max_deliveries || 1,
     });
     setImagePreview(product.thumbnail_url);
   }, [product, categories]);
@@ -113,8 +119,10 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
       type: formData.type,
       thumbnail_url: imagePreview,
       is_featured: formData.is_featured,
-      // Atualiza o download_link para a rota interna
       download_link: downloadLink, 
+      // NOVOS CAMPOS
+      delivery_model: formData.delivery_model,
+      max_deliveries: formData.max_deliveries,
     };
 
     try {
@@ -243,7 +251,52 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
               </Select>
             </div>
           </div>
-
+          
+          <Separator className="my-6" />
+          
+          {/* Configuração do Modelo de Entrega */}
+          <h3 className="text-xl font-bold flex items-center text-primary">
+            Modelo de Entrega
+          </h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="delivery_model">Modelo</Label>
+              <Select 
+                value={formData.delivery_model} 
+                onValueChange={(value) => handleSelectChange('delivery_model', value)}
+              >
+                <SelectTrigger className="bg-input">
+                  <SelectValue placeholder="Modelo de Entrega" />
+                </SelectTrigger>
+                <SelectContent className="bg-card">
+                  <SelectItem value="unit">Unidade Única (1:1)</SelectItem>
+                  <SelectItem value="fixed">Acesso Fixo (1:N)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {formData.delivery_model === 'unit' 
+                    ? 'Cada credencial é entregue uma única vez.' 
+                    : 'Credenciais são reutilizadas até o limite de entregas.'}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="max_deliveries">Máx. Entregas (Acesso Fixo)</Label>
+              <Input 
+                id="max_deliveries" 
+                name="max_deliveries" 
+                type="number" 
+                step="1" 
+                min="1"
+                value={formData.max_deliveries} 
+                onChange={handleChange} 
+                required 
+                className="bg-input" 
+                disabled={formData.delivery_model === 'unit'}
+              />
+              <p className="text-xs text-muted-foreground">Máximo de vezes que uma credencial pode ser entregue (modelo Fixo).</p>
+            </div>
+          </div>
+          
           <div className="flex items-center space-x-2 pt-2">
             <Checkbox
               id="is_featured"
@@ -256,10 +309,12 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
           
           <Separator className="my-6" />
           
-          {/* Gerenciamento de Credenciais (Sempre visível) */}
+          {/* Gerenciamento de Credenciais (Product Items) */}
           <DeliverableManagement 
             productId={product.id} 
             isSubmitting={isSubmitting} 
+            deliveryModel={formData.delivery_model}
+            maxDeliveries={formData.max_deliveries}
           />
 
           <DialogFooter className="pt-6 flex-shrink-0">

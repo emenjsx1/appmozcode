@@ -31,9 +31,44 @@ export type Product = {
   status: "Active" | "Paused" | "Removed";
   is_featured: boolean;
   created_at: string;
+  // Novos campos para o modelo de entrega
+  delivery_model: 'unit' | 'fixed'; // 'unit' (1:1) ou 'fixed' (1:N)
+  max_deliveries: number; // Máximo de entregas para o modelo 'fixed'
   // Simulação de planos (mantido no frontend por enquanto, mas não no DB)
   plans?: { name: string; price: number }[]; 
 };
+
+// NOVO TIPO: Representa uma credencial/unidade de acesso
+export type ProductItem = {
+  id: string;
+  product_id: string;
+  platform: string;
+  email: string | null;
+  password: string | null;
+  access_link: string | null;
+  delivery_type: 'credentials' | 'link';
+  expiry_date: string | null;
+  is_available: boolean; // Se está disponível para ser entregue
+  delivery_count: number; // Quantidade de vezes que foi entregue (para modelo 'fixed')
+  max_deliveries: number; // Limite de entregas para este item (copiado do produto)
+  rules_text: string | null;
+  created_at: string;
+  // Dados de join
+  products?: { title: string };
+};
+
+// NOVO TIPO: Registro de entrega para um usuário específico
+export type Delivery = {
+  id: string;
+  order_id: string;
+  user_id: string;
+  product_item_id: string;
+  delivered_at: string;
+  // Dados de join
+  product_items?: ProductItem;
+  orders?: { user_id: string };
+};
+
 
 export type OrderItem = {
   id: string;
@@ -118,6 +153,7 @@ export type Ticket = {
   users_profiles?: { full_name: string; email: string };
 };
 
+// REMOVIDO: Deliverable (substituído por ProductItem)
 export type Deliverable = {
   id: string;
   product_id: string | null;
