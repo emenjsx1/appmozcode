@@ -32,7 +32,8 @@ const AppContent = () => {
   // Removido: const isLoading = usePageTransition();
   
   return (
-    <HelmetProvider>
+    <>
+      {/* Removido: {isLoading && <PageLoader />} */}
       <Routes>
         {/* Rotas de Autenticação */}
         <Route path="/login" element={<Layout><LoginPage /></Layout>} />
@@ -60,7 +61,7 @@ const AppContent = () => {
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<NotFound />} />
       </Routes>
-    </HelmetProvider>
+    </>
   );
 };
 
@@ -73,7 +74,9 @@ const App = () => (
         <MarketplaceProvider>
           <SearchCommandProvider>
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-              <AppContent />
+              <HelmetProvider>
+                <AppContent />
+              </HelmetProvider>
             </BrowserRouter>
           </SearchCommandProvider>
         </MarketplaceProvider>
