@@ -384,10 +384,20 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           const productDetails = products.find(p => p.id === item.id);
           if (!productDetails) throw new Error(`Produto ${item.title} não encontrado.`);
           
-          if (productDetails.stock < item.quantity) {
+          // Apenas verifica o estoque se o modelo for 'unit'
+          if (productDetails.delivery_model === 'unit' && productDetails.stock < item.quantity) {
               throw new Error(`Estoque insuficiente para ${item.title}. Disponível: ${productDetails.stock}.`);
           }
-          stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
+          
+          // Prepara a atualização de estoque (apenas para 'fixed' se for manual, ou 'unit' se for necessário)
+          // Para 'unit', o estoque é atualizado pela alocação de credenciais abaixo.
+          // Para 'fixed', o estoque é manual e não deve ser reduzido pela quantidade de itens no carrinho.
+          if (productDetails.delivery_model === 'fixed') {
+              // Se for fixed, não reduzimos o stock do produto, pois ele é manual.
+              // A alocação de credenciais abaixo cuidará do delivery_count.
+          } else {
+              stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
+          }
       }
       
       // --- NOVO: Lógica de Alocação de Credenciais (Product Items) ---
@@ -398,7 +408,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               const productDetails = products.find(p => p.id === cartItem.id);
               if (!productDetails) continue;
 
-              // 1. Constrói a query de busca de credenciais baseada no modelo de entrega
+              // 1. Constrói a query de busca de credenciais
               let query = supabase
                   .from('product_items')
                   .select('id, delivery_count, max_deliveries')
@@ -406,30 +416,51 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                   .eq('is_available', true)
                   .limit(cartItem.quantity); 
                   
-              // Filtro específico para modelo 'fixed' (onde delivery_count < max_deliveries)
               if (productDetails.delivery_model === 'fixed') {
-                  query = query.lt('delivery_count', productDetails.max_deliveries);
+                  // Modelo Fixed: Busca APENAS UMA credencial que ainda não atingiu o limite
+                  query = supabase
+                      .from('product_items')
+                      .select('id, delivery_count, max_deliveries')
+                      .eq('product_id', cartItem.id)
+                      .eq('is_available', true)
+                      .lt('delivery_count', productDetails.max_deliveries)
+                      .limit(1); // Limita a 1, pois a mesma credencial será usada para todas as unidades
               }
               
               const { data: availableItems, error: fetchError } = await query;
 
               if (fetchError) {
-                  // Captura o erro de coluna inexistente aqui
                   console.error("Erro ao buscar credenciais:", fetchError);
                   throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
               }
               
-              if (availableItems.length < cartItem.quantity) {
-                  throw new Error(`Estoque de credenciais insuficiente para ${cartItem.title}. Disponível: ${availableItems.length}.`);
+              if (availableItems.length === 0) {
+                  throw new Error(`Credenciais insuficientes para ${cartItem.title}. Disponível: 0.`);
               }
               
               // 2. Aloca e prepara para atualização
-              for (let i = 0; i < cartItem.quantity; i++) {
-                  allocatedItems.push({
-                      productId: cartItem.id,
-                      itemId: availableItems[i].id,
-                      quantity: 1, // Sempre 1 por item alocado
-                  });
+              if (productDetails.delivery_model === 'fixed') {
+                  // Modelo Fixed: Aloca a mesma credencial para todas as unidades compradas
+                  const singleItem = availableItems[0];
+                  for (let i = 0; i < cartItem.quantity; i++) {
+                      allocatedItems.push({
+                          productId: cartItem.id,
+                          itemId: singleItem.id,
+                          quantity: 1, 
+                      });
+                  }
+              } else {
+                  // Modelo Unit: Aloca uma credencial diferente para cada unidade
+                  if (availableItems.length < cartItem.quantity) {
+                      throw new Error(`Estoque de credenciais insuficiente para ${cartItem.title}. Disponível: ${availableItems.length}.`);
+                  }
+                  for (let i = 0; i < cartItem.quantity; i++) {
+                      allocatedItems.push({
+                          productId: cartItem.id,
+                          itemId: availableItems[i].id,
+                          quantity: 1, 
+                      });
+                  }
               }
           }
       }
@@ -504,8 +535,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           const deliveryPromises: Promise<any>[] = [];
           const itemUpdatePromises: Promise<any>[] = [];
           
+          // Usamos um Set para garantir que cada Product Item seja atualizado apenas uma vez,
+          // mesmo que tenha sido alocado várias vezes (modelo fixed).
+          const itemsToUpdate = new Set<string>(); 
+          
           for (const allocatedItem of allocatedItems) {
-              // a) Registrar a entrega
+              // a) Registrar a entrega (uma entrega por unidade comprada)
               deliveryPromises.push(
                   supabase.from('deliveries').insert({
                       order_id: orderId,
@@ -514,19 +549,32 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                   })
               );
               
-              // b) Atualizar o Product Item (is_available ou delivery_count) usando RPC
-              const productDetail = products.find(p => p.id === allocatedItem.productId);
+              itemsToUpdate.add(allocatedItem.itemId);
+          }
+          
+          // b) Atualizar o Product Item (is_available ou delivery_count) usando RPC
+          for (const itemId of itemsToUpdate) {
+              const productDetail = products.find(p => p.id === allocatedItems.find(a => a.itemId === itemId)?.productId);
               
               if (productDetail?.delivery_model === 'unit') {
                   // Modelo Unit: Marca como indisponível usando RPC
                   itemUpdatePromises.push(
-                      supabase.rpc('mark_product_item_unavailable', { item_id: allocatedItem.itemId })
+                      supabase.rpc('mark_product_item_unavailable', { item_id: itemId })
                   );
               } else if (productDetail?.delivery_model === 'fixed') {
                   // Modelo Fixed: Incrementa o contador de entregas usando RPC
-                  itemUpdatePromises.push(
-                      supabase.rpc('increment_delivery_count', { item_id: allocatedItem.itemId })
-                  );
+                  // O incremento deve ser feito pela quantidade total de unidades compradas que usaram este item.
+                  const totalQuantityForThisItem = allocatedItems.filter(a => a.itemId === itemId).length;
+                  
+                  // Chamamos o RPC 'increment_delivery_count' totalQuantityForThisItem vezes.
+                  // Se o RPC for simples (incrementa +1), precisamos chamá-lo N vezes.
+                  // Se o RPC aceitasse a quantidade, seria mais eficiente.
+                  // Assumindo que o RPC incrementa +1, vamos chamá-lo N vezes.
+                  for (let i = 0; i < totalQuantityForThisItem; i++) {
+                      itemUpdatePromises.push(
+                          supabase.rpc('increment_delivery_count', { item_id: itemId })
+                      );
+                  }
               }
           }
           
