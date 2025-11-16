@@ -395,7 +395,7 @@ const CheckoutPage = () => {
     return null; 
   }
   
-  // Componente Modal de Processamento (Refatorado para AlertDialog)
+  // Componente Modal de Processamento (Corrigido)
   const ProcessingModal = () => (
     <AlertDialog open={paymentStatus === 'processing'}>
         {/* Adicionando AlertDialogOverlay para garantir que o fundo seja coberto */}
@@ -406,11 +406,11 @@ const CheckoutPage = () => {
                     <Loader2 className="h-10 w-10 animate-spin mb-3" />
                     Processando pagamento...
                 </AlertDialogTitle>
-                {/* CORREÇÃO: Usando AlertDialogDescription e ajustando o conteúdo para evitar <div> dentro de <p> */}
-                <AlertDialogDescription className="text-muted-foreground text-sm space-y-2">
-                    <p>Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.</p>
-                    {/* Usando span em vez de div para o texto interno */}
-                    <span className="mt-2 block font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</span>
+                {/* CORREÇÃO: Usando AlertDialogDescription e aplanando o conteúdo */}
+                <AlertDialogDescription className="text-muted-foreground text-sm">
+                    Enviando pedido via <span className="font-bold">{selectedPaymentMethod.toUpperCase()}</span>.
+                    <br />
+                    <span className="block mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</span>
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <Separator />
@@ -425,17 +425,18 @@ const CheckoutPage = () => {
     </AlertDialog>
   );
   
-  // Componente Modal de Erro Interativo
+  // Componente Modal de Erro Interativo (Corrigido)
   const ErrorRetryModal = () => (
     <AlertDialog open={isErrorModalOpen} onOpenChange={setIsErrorModalOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="text-destructive">Falha no Pagamento</AlertDialogTitle>
-          {/* CORREÇÃO: Usando AlertDialogDescription e ajustando o conteúdo para evitar <div> dentro de <p> */}
+          {/* CORREÇÃO: Usando AlertDialogDescription e aplanando o conteúdo */}
           <AlertDialogDescription className="text-sm text-muted-foreground space-y-2">
-            <p>Ocorreu um erro ao processar seu pagamento. Detalhes: 
-            <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span></p>
-            <p>Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.</p>
+            Ocorreu um erro ao processar seu pagamento. Detalhes: 
+            <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span>
+            <br /><br />
+            Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex flex-col sm:flex-row sm:justify-between">
