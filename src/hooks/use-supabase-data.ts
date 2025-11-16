@@ -330,9 +330,7 @@ const fetchAffiliates = async (): Promise<Affiliate[]> => {
 };
 
 // NOVO: Fetch Affiliate Earnings
-export const fetchAffiliateEarnings = async (userId: string | null): Promise<AffiliateEarning[]> => {
-    if (!userId) return [];
-    
+const fetchAffiliateEarnings = async (userId: string): Promise<AffiliateEarning[]> => {
     // 1. Busca os ganhos sem o join complexo
     const { data: earningsData, error: earningsError } = await supabase
         .from('affiliate_earnings')
@@ -549,53 +547,15 @@ export const useAffiliates = () => {
 };
 
 // NOVO: Hook para Ganhos de Afiliados
-export const useAffiliateEarnings = (userId: string | null): Promise<AffiliateEarning[]> => {
-    if (!userId) return Promise.resolve([]);
-    
-    // 1. Busca os ganhos sem o join complexo
-    const fetchEarnings = async () => {
-        const { data: earningsData, error: earningsError } = await supabase
-            .from('affiliate_earnings')
-            .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total)')
-            .order('created_at', { ascending: false })
-            .limit(1000); 
-
-        if (earningsError) {
-            console.error("Supabase Error (Affiliate Earnings):", earningsError.message);
-            throw new Error(earningsError.message);
-        }
-        
-        const earnings = earningsData as AffiliateEarning[];
-        
-        // 2. Coleta IDs de compradores únicos
-        const buyerIds = Array.from(new Set(earnings.map(e => e.buyer_id).filter((id): id is string => !!id)));
-        
-        // 3. Busca os perfis dos compradores
-        let buyerProfiles: Pick<UserProfile, 'auth_uid' | 'full_name'>[] = [];
-        if (buyerIds.length > 0) {
-            const { data: profilesData } = await supabase
-                .from('users_profiles')
-                .select('auth_uid, full_name')
-                .in('auth_uid', buyerIds);
-            buyerProfiles = profilesData as Pick<UserProfile, 'auth_uid' | 'full_name'>[] || [];
-        }
-        
-        const buyerMap = new Map(buyerProfiles.map(p => [p.auth_uid, p]));
-        
-        // 4. Mapeia os perfis de volta para os ganhos
-        return earnings.map(earning => ({
-            ...earning,
-            // Adiciona o perfil do comprador sob o alias 'buyer_id' para corresponder ao tipo
-            buyer_id: buyerMap.get(earning.buyer_id || '')
-        }));
-    };
-    
+export const useAffiliateEarnings = (userId: string | null) => {
+    // A função fetchAffiliateEarnings agora espera um string, mas o hook pode receber null.
+    // Usamos 'enabled' para garantir que a query só seja executada se userId for válido.
     return useQuery({
         queryKey: ['affiliate_earnings', userId],
-        queryFn: fetchEarnings,
+        queryFn: () => fetchAffiliateEarnings(userId as string),
         enabled: !!userId,
         staleTime: 1000 * 30,
-    }).data || Promise.resolve([]); // Retorna array vazio se não houver dados
+    });
 };
 
 // NOVO: Hook para Pedidos de Saque
