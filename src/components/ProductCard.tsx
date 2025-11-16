@@ -45,8 +45,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     }
     // 1. Adiciona ao carrinho (quantidade 1)
     addToCart(product, 1);
-    // 2. Redireciona diretamente para o checkout
-    navigate('/checkout');
+    // 2. Redireciona para o CARRINHO para confirmação
+    navigate('/cart');
   };
 
   return (

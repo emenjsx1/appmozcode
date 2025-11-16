@@ -52,8 +52,8 @@ const ProductPage = () => {
   const handleBuyClick = () => {
     // 1. Adiciona ao carrinho
     addToCart(product, quantity);
-    // 2. Redireciona diretamente para o checkout
-    navigate('/checkout');
+    // 2. Redireciona para o CARRINHO para confirmação
+    navigate('/cart');
   };
 
   const isFavorite = favorites.includes(product.id);
@@ -122,7 +122,7 @@ const ProductPage = () => {
 
           <div className="flex flex-col space-y-3">
             <Button size="lg" onClick={handleBuyClick} className="w-full" disabled={isUnavailable}>
-              <ShoppingCart className="mr-2 h-4 w-4" /> Comprar Agora
+              <ShoppingCart className="mr-2 h-4 w-4" /> Adicionar ao Carrinho
             </Button>
             <Button variant="ghost" onClick={() => toggleFavorite(product.id)} className="w-full">
               <Heart className={cn("mr-2 h-4 w-4", isFavorite ? "fill-red-500 text-red-500" : "text-gray-500")} />

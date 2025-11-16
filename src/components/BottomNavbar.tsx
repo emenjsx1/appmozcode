@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Search, ShoppingBag, User, LifeBuoy } from 'lucide-react';
+import { Home, Search, ShoppingBag, User, LifeBuoy, ListOrdered } from 'lucide-react'; // Importando ListOrdered
 import { cn } from '@/lib/utils';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { useSearchCommand } from '@/hooks/use-search-command'; // Usando o hook
@@ -8,7 +8,10 @@ import { useSearchCommand } from '@/hooks/use-search-command'; // Usando o hook
 const navItems = [
   { name: 'Home', path: '/', icon: Home, action: 'navigate' as const },
   { name: 'Buscar', path: '/search', icon: Search, action: 'open_search' as const },
-  { name: 'Carrinho', path: '/cart', icon: ShoppingBag, action: 'navigate' as const }, // Usando ShoppingBag para /cart
+  // NOVO: Pedidos (ListOrdered)
+  { name: 'Pedidos', path: '/profile/orders', icon: ListOrdered, action: 'navigate' as const }, 
+  // NOVO: Carrinho (ShoppingBag)
+  { name: 'Carrinho', path: '/cart', icon: ShoppingBag, action: 'navigate' as const }, 
   { name: 'Perfil', path: '/profile', icon: User, action: 'navigate' as const },
   { name: 'Suporte', path: '/support', icon: LifeBuoy, action: 'navigate' as const },
 ];
@@ -31,7 +34,14 @@ const BottomNavbar = () => {
             targetPath = '/login';
           }
           
-          const isActive = location.pathname === item.path || (item.path === '/profile' && location.pathname.startsWith('/profile'));
+          // Lógica de ativação:
+          // - Home: /
+          // - Pedidos: /profile/orders
+          // - Perfil: /profile ou qualquer sub-rota de /profile
+          const isActive = 
+            location.pathname === item.path || 
+            (item.path === '/profile' && location.pathname.startsWith('/profile')) ||
+            (item.path === '/profile/orders' && location.pathname.startsWith('/profile/orders'));
           
           const handleClick = (e: React.MouseEvent) => {
             if (item.action === 'open_search') {
