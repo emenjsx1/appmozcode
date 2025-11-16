@@ -124,13 +124,10 @@ const CheckoutPage = () => {
     return /^(84|85|86|87)\d{7}$/.test(phone);
   };
   
-  // REMOVIDO: determineDeliveryStatus (Lógica de Admin)
-  // A lógica de status agora é simplificada: se o produto está ativo e tem estoque > 0, assumimos Completed.
+  // Lógica de status simplificada: Se o carrinho está válido, assumimos que a entrega será automática.
   const determineDeliveryStatus = useCallback((): { status: Order['status'], link: string | null } => {
-    // Se houver qualquer item no carrinho que não seja 'Active' ou tenha estoque 0, o carrinho já teria sido bloqueado.
-    // Se chegamos aqui, assumimos que o estoque é suficiente e a entrega é automática.
-    
-    // Como todos os produtos são de credenciais, o link é sempre a rota interna.
+    // Se o carrinho passou pela validação inicial (hasCriticalIssues === false),
+    // assumimos que o estoque é suficiente e a entrega é automática.
     return { status: 'Completed', link: 'internal_deliverable' };
   }, []);
 
