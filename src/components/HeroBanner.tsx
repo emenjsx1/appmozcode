@@ -27,16 +27,17 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
           className="absolute inset-0 w-full h-full object-cover"
         />
         
-        {/* Overlay de Conteúdo com Cor Primária e Opacidade */}
+        {/* Overlay de Conteúdo (agora sem cor de fundo, apenas um gradiente sutil para legibilidade) */}
         <div className={cn(
             "absolute inset-0 flex items-center p-6 sm:p-10 md:p-16",
-            "bg-primary/70" // Cor primária (roxo) com 70% de opacidade
+            // Adicionando um gradiente preto sutil na esquerda para garantir a legibilidade do texto branco
+            "bg-gradient-to-r from-black/40 to-transparent" 
         )}>
           <div className="max-w-lg text-white space-y-3">
-            <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight">
+            <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight drop-shadow-lg">
               {title}
             </h2>
-            <p className="text-base sm:text-lg">
+            <p className="text-base sm:text-lg drop-shadow-md">
               {subtitle}
             </p>
             <Link to={ctaLink}>
