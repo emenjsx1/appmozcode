@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom'; // Importando useNavigate
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Product } from '@/types/data';
@@ -15,6 +15,7 @@ interface ProductCardProps {
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { toggleFavorite, favorites, addToCart, reviews, productItems } = useMarketplace();
+  const navigate = useNavigate(); // Usando useNavigate
   const isFavorite = favorites.includes(product.id);
   
   // 1. Cálculo de rating e reviews count (apenas reviews APROVADOS)
@@ -40,11 +41,12 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const handleBuyClick = (e: React.MouseEvent) => {
     e.preventDefault();
     if (isUnavailable) {
-        // Isso não deve acontecer se o botão estiver desabilitado, mas é uma segurança
         return; 
     }
-    // Adiciona ao carrinho com quantidade 1 e plano padrão (se houver)
-    addToCart(product, 1, product.plans?.[0]?.name, product.plans?.[0]?.price);
+    // 1. Adiciona ao carrinho (quantidade 1)
+    addToCart(product, 1);
+    // 2. Redireciona diretamente para o checkout
+    navigate('/checkout');
   };
 
   return (
@@ -111,7 +113,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             </>
           ) : (
             <>
-                <ShoppingCart className="h-4 w-4 mr-2" /> Comprar
+                <ShoppingCart className="h-4 w-4 mr-2" /> Comprar Agora
             </>
           )}
         </Button>

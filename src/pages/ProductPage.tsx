@@ -25,7 +25,6 @@ const ProductPage = () => {
   // Filtra reviews APROVADOS para este produto
   const productReviews = reviews.filter(r => r.product_id === id && r.status === 'Approved');
 
-  // Removido selectedPlan state
   const [quantity, setQuantity] = useState(1);
 
   const currentPrice = product?.price || 0;
@@ -50,14 +49,10 @@ const ProductPage = () => {
     return <div className="text-center py-12">Produto não encontrado.</div>;
   }
 
-  const handleAddToCart = () => {
-    // Chamada simplificada
+  const handleBuyClick = () => {
+    // 1. Adiciona ao carrinho
     addToCart(product, quantity);
-  };
-
-  const handleBuyNow = () => {
-    handleAddToCart();
-    // Redireciona diretamente para o checkout
+    // 2. Redireciona diretamente para o checkout
     navigate('/checkout');
   };
 
@@ -109,10 +104,8 @@ const ProductPage = () => {
 
         {/* Coluna Direita: Opções de Compra e Ações */}
         <Card className="p-6 sticky top-20 h-fit">
-          <CardTitle className="mb-4">Opções de Compra</CardTitle>
+          <CardTitle className="mb-4">Finalizar Compra</CardTitle>
           <Separator className="mb-4" />
-
-          {/* REMOVIDO: Seleção de Planos */}
 
           <div className="flex items-center space-x-4 mb-6">
             <Label htmlFor="quantity" className="text-base font-semibold">Quantidade:</Label>
@@ -128,11 +121,8 @@ const ProductPage = () => {
           </div>
 
           <div className="flex flex-col space-y-3">
-            <Button size="lg" onClick={handleBuyNow} className="w-full" disabled={isUnavailable}>
-              Comprar Agora
-            </Button>
-            <Button size="lg" variant="outline" onClick={handleAddToCart} className="w-full" disabled={isUnavailable}>
-              <ShoppingCart className="mr-2 h-4 w-4" /> Adicionar ao Carrinho
+            <Button size="lg" onClick={handleBuyClick} className="w-full" disabled={isUnavailable}>
+              <ShoppingCart className="mr-2 h-4 w-4" /> Comprar Agora
             </Button>
             <Button variant="ghost" onClick={() => toggleFavorite(product.id)} className="w-full">
               <Heart className={cn("mr-2 h-4 w-4", isFavorite ? "fill-red-500 text-red-500" : "text-gray-500")} />
