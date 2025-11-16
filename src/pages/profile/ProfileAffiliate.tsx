@@ -107,7 +107,8 @@ const ProfileAffiliate: React.FC = () => {
   
   // Usamos o código amigável do registro de afiliado, se existir, senão o auth_uid (fallback)
   const affiliateCode = affiliateRecord?.code || currentUser.auth_uid; 
-  const commissionRate = affiliateRecord?.commission_rate ? (affiliateRecord.commission_rate * 100).toFixed(0) : "10"; // 10% fixo
+  // Calcula a taxa de comissão em porcentagem
+  const commissionRatePercent = affiliateRecord?.commission_rate ? (affiliateRecord.commission_rate * 100).toFixed(0) : "10"; 
   
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -165,7 +166,7 @@ const ProfileAffiliate: React.FC = () => {
                     <Copy className="h-4 w-4" />
                 </Button>
             </div>
-            <p className="text-xs text-muted-foreground">Taxa: {commissionRate}% Vitalício</p>
+            <p className="text-xs text-muted-foreground">Taxa: {commissionRatePercent}% Vitalício</p>
           </CardContent>
         </Card>
         <Card>
@@ -290,7 +291,7 @@ const ProfileAffiliate: React.FC = () => {
       
       {/* Histórico de Ganhos */}
       <Card>
-        <CardHeader><CardTitle className="text-xl flex items-center"><DollarSign className="h-5 w-5 mr-2" /> Histórico de Ganhos ({commissionRate}% de Comissão)</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-xl flex items-center"><DollarSign className="h-5 w-5 mr-2" /> Histórico de Ganhos ({commissionRatePercent}% de Comissão)</CardTitle></CardHeader>
         <CardContent>
             {affiliateEarnings.length === 0 ? (
                 <p className="text-muted-foreground">Nenhum ganho registrado ainda. Compartilhe seu link!</p>
@@ -301,7 +302,7 @@ const ProfileAffiliate: React.FC = () => {
                             <TableHead>Comprador</TableHead>
                             <TableHead>Pedido ID</TableHead>
                             <TableHead className="text-right">Valor Pedido</TableHead>
-                            <TableHead className="text-right">Comissão ({commissionRate}%)</TableHead>
+                            <TableHead className="text-right">Comissão ({commissionRatePercent}%)</TableHead>
                             <TableHead>Data</TableHead>
                             <TableHead className="text-center">Status</TableHead>
                         </TableRow>

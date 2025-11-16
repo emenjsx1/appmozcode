@@ -46,16 +46,22 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) =>
     phone: user.phone || '',
     payment_number: user.payment_number || '',
   });
+  
+  // Inicializa a taxa de comissão como porcentagem (multiplicada por 100)
+  const initialCommissionRatePercent = existingAffiliate?.commission_rate ? existingAffiliate.commission_rate * 100 : 10;
+  
   const [affiliateData, setAffiliateData] = useState({
     isAffiliate: !!existingAffiliate,
     code: existingAffiliate?.code || generateAffiliateCode(user.full_name),
-    commission_rate: existingAffiliate?.commission_rate || 0.10,
+    commission_rate_percent: initialCommissionRatePercent, // Armazena como %
     isActive: existingAffiliate?.is_active ?? true,
   });
   
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    const ratePercent = existingAffiliate?.commission_rate ? existingAffiliate.commission_rate * 100 : 10;
+    
     setFormData({
       full_name: user.full_name,
       role: user.role,
@@ -65,7 +71,7 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) =>
     setAffiliateData({
         isAffiliate: !!existingAffiliate,
         code: existingAffiliate?.code || generateAffiliateCode(user.full_name),
-        commission_rate: existingAffiliate?.commission_rate || 0.10,
+        commission_rate_percent: ratePercent,
         isActive: existingAffiliate?.is_active ?? true,
     });
   }, [user, existingAffiliate]);
@@ -80,10 +86,22 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) =>
   
   const handleAffiliateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type } = e.target;
-    setAffiliateData(prev => ({
-      ...prev,
-      [name]: type === 'number' ? parseFloat(value) || 0 : value,
-    }));
+    
+    if (name === 'commission_rate_percent') {
+        const numValue = parseInt(value);
+        let finalValue = isNaN(numValue) ? 0 : numValue;
+        finalValue = Math.max(1, Math.min(100, finalValue)); // Limita entre 1 e 100
+        
+        setAffiliateData(prev => ({
+            ...prev,
+            commission_rate_percent: finalValue,
+        }));
+    } else {
+        setAffiliateData(prev => ({
+            ...prev,
+            [name]: type === 'number' ? parseFloat(value) || 0 : value,
+        }));
+    }
   };
   
   const handleSelectChange = (name: keyof typeof formData, value: string | boolean) => {
@@ -112,29 +130,32 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) =>
       if (profileError) throw new Error(profileError.message);
       
       // 2. Gerenciar Status de Afiliado
-      if (affiliateData.isAffiliate && !existingAffiliate) {
-        // Criar novo registro de afiliado
-        const { error: insertError } = await supabase
-            .from('affiliates')
-            .insert({
-                user_id: user.auth_uid,
-                code: affiliateData.code,
-                commission_rate: affiliateData.commission_rate,
-                is_active: affiliateData.isActive,
-            });
-        if (insertError) throw new Error(insertError.message);
+      if (affiliateData.isAffiliate) {
+        // Converte a porcentagem de volta para decimal (0.01 a 1.00) para o DB
+        const commissionRateDecimal = affiliateData.commission_rate_percent / 100;
         
-      } else if (affiliateData.isAffiliate && existingAffiliate) {
-        // Atualizar registro existente
-        const { error: updateError } = await supabase
-            .from('affiliates')
-            .update({
-                code: affiliateData.code,
-                commission_rate: affiliateData.commission_rate,
-                is_active: affiliateData.isActive,
-            })
-            .eq('id', existingAffiliate.id);
-        if (updateError) throw new Error(updateError.message);
+        const affiliatePayload = {
+            user_id: user.auth_uid,
+            code: affiliateData.code,
+            commission_rate: commissionRateDecimal,
+            is_active: affiliateData.isActive,
+        };
+        
+        if (!existingAffiliate) {
+          // Criar novo registro de afiliado
+          const { error: insertError } = await supabase
+              .from('affiliates')
+              .insert(affiliatePayload);
+          if (insertError) throw new Error(insertError.message);
+          
+        } else {
+          // Atualizar registro existente
+          const { error: updateError } = await supabase
+              .from('affiliates')
+              .update(affiliatePayload)
+              .eq('id', existingAffiliate.id);
+          if (updateError) throw new Error(updateError.message);
+        }
         
       } else if (!affiliateData.isAffiliate && existingAffiliate) {
         // Remover registro de afiliado
@@ -233,19 +254,20 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) =>
                 
                 <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <Label htmlFor="commission_rate">Taxa de Comissão (0.00 - 1.00)</Label>
+                        <Label htmlFor="commission_rate_percent">Taxa de Comissão (%)</Label>
                         <Input 
-                            id="commission_rate" 
-                            name="commission_rate" 
+                            id="commission_rate_percent" 
+                            name="commission_rate_percent" 
                             type="number" 
-                            step="0.01" 
-                            min="0.00"
-                            max="1.00"
-                            value={affiliateData.commission_rate} 
+                            step="1" 
+                            min="1"
+                            max="100"
+                            value={affiliateData.commission_rate_percent} 
                             onChange={handleAffiliateChange} 
                             required 
                             className="bg-input" 
                         />
+                        <p className="text-xs text-muted-foreground">Insira a porcentagem (ex: 10 para 10%).</p>
                     </div>
                     <div className="space-y-2 flex items-end pb-2">
                         <div className="flex items-center space-x-2">
