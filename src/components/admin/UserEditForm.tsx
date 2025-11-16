@@ -22,7 +22,7 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) =>
     role: user.role,
     phone: user.phone || '',
     payment_number: user.payment_number || '',
-    is_active: user.is_active,
+    // is_active: user.is_active, // REMOVIDO
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -32,7 +32,7 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) =>
       role: user.role,
       phone: user.phone || '',
       payment_number: user.payment_number || '',
-      is_active: user.is_active,
+      // is_active: user.is_active, // REMOVIDO
     });
   }, [user]);
 
@@ -63,7 +63,7 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) =>
           role: formData.role,
           phone: formData.phone,
           payment_number: formData.payment_number,
-          is_active: formData.is_active,
+          // is_active: formData.is_active, // REMOVIDO
         })
         .eq('id', user.id); // Usamos o ID da tabela users_profiles
 

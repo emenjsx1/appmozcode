@@ -44,7 +44,8 @@ const CheckoutPage = () => {
   const utmData = useMemo(() => getUtmParameters(), []);
 
   const subtotal = useMemo(() => 
-    cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0), 
+    // Removido planPrice
+    cart.reduce((sum, item) => sum + item.quantity * item.price, 0), 
     [cart]
   );
   
@@ -225,11 +226,11 @@ const CheckoutPage = () => {
             total: formatMetical(total),
             downloadLink: finalLink, 
             items: cart.map(item => ({
-                name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
+                name: item.title, // Removido planDetails
                 quantity: item.quantity,
-                price: formatMetical(item.planPrice || item.price),
-                productId: item.id,
-                planDetails: item.selectedPlan || null,
+                price: formatMetical(item.price), // Removido planPrice
+                productId: item.id, // Passando o ID do produto
+                planDetails: null, // Removido planDetails
             }))
         };
         // Usando try/catch local para evitar que a falha do email quebre o fluxo principal
@@ -584,9 +585,9 @@ const CheckoutPage = () => {
           </CardHeader>
           <CardContent className="space-y-4">
             {cart.map(item => (
-              <div key={item.id + (item.selectedPlan || "")} className="flex justify-between text-sm">
-                <span className="text-muted-foreground line-clamp-1">{item.quantity}x {item.title} ({item.selectedPlan || 'Padrão'})</span>
-                <span className="font-medium">{formatMetical(item.quantity * (item.planPrice || item.price))}</span>
+              <div key={item.id} className="flex justify-between text-sm">
+                <span className="text-muted-foreground line-clamp-1">{item.quantity}x {item.title}</span>
+                <span className="font-medium">{formatMetical(item.quantity * item.price)}</span>
               </div>
             ))}
             

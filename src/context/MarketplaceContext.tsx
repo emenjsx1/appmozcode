@@ -10,7 +10,8 @@ import { formatMetical } from '@/lib/formatters';
 import { sendEmailNotification } from "@/utils/email";
 
 // --- Tipos ---
-export type CartItem = Product & { quantity: number; selectedPlan?: string; planPrice?: number };
+// Removido: selectedPlan e planPrice do CartItem, pois Product não tem mais plans
+export type CartItem = Product & { quantity: number };
 
 interface MarketplaceContextType {
   products: Product[];
@@ -35,7 +36,8 @@ interface MarketplaceContextType {
   loadingCategories: boolean; 
   appliedCoupon: Coupon | null; // NOVO
   affiliateCode: string | null; // NOVO
-  addToCart: (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => void;
+  // Removido selectedPlan e planPrice
+  addToCart: (product: Product, quantity: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQuantity: (productId: string, quantity: number) => void;
   checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string, affiliateCode?: string | null, couponId?: string | null) => Promise<string | null>; // Checkout atualizado
@@ -125,6 +127,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         try {
           const profile = await fetchUserProfile(session.user.id);
           if (profile) {
+            // is_active é adicionado no fetchUserProfile agora
             setCurrentUser({ ...profile, email: session.user.email || '' });
           } else {
             // Fallback if profile doesn't exist immediately (should be rare due to trigger)
@@ -134,7 +137,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               full_name: session.user.email?.split('@')[0] || 'Usuário', 
               email: session.user.email || '',
               role: 'user', 
-              is_active: true, 
+              // is_active: true, // Removido do tipo, mas mantido como true no fallback
               phone: null, 
               avatar_url: null,
               payment_number: null,
@@ -242,11 +245,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return;
     }
     
+    // Remove is_active do payload se estiver presente, pois a coluna não existe no DB
+    const { is_active, ...fieldsToUpdate } = updatedFields;
+    
     // We update the users_profiles table using the auth_uid, which is the user's ID in auth.users
     // This matches the RLS policy: USING (auth.uid() = auth_uid)
     const { error } = await supabase
       .from('users_profiles')
-      .update(updatedFields)
+      .update(fieldsToUpdate)
       .eq('auth_uid', currentUser.auth_uid); // <-- CORRIGIDO: Usando auth_uid
 
     if (error) {
@@ -259,7 +265,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     queryClient.invalidateQueries({ queryKey: ['users_profiles'] });
   };
 
-  const addToCart = (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => {
+  // Removido selectedPlan e planPrice
+  const addToCart = (product: Product, quantity: number) => {
     // 1. Verificação de Estoque antes de adicionar
     const productDetails = products.find(p => p.id === product.id);
     if (productDetails) {
@@ -272,10 +279,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
     
     setCart(prevCart => {
-      // Use a combinação de ID do produto e plano para identificar itens únicos
-      const uniqueId = product.id + (selectedPlan || "");
+      // Use apenas o ID do produto para identificar itens únicos (já que removemos planos)
+      const uniqueId = product.id;
       
-      const existingItem = prevCart.find(item => item.id + (item.selectedPlan || "") === uniqueId);
+      const existingItem = prevCart.find(item => item.id === uniqueId);
       
       if (existingItem) {
         // 2. Verificação de Estoque ao aumentar quantidade
@@ -285,12 +292,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
         
         return prevCart.map(item =>
-          item.id + (item.selectedPlan || "") === uniqueId
+          item.id === uniqueId
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       } else {
-        return [...prevCart, { ...product, quantity, selectedPlan, planPrice }];
+        // Removido selectedPlan e planPrice
+        return [...prevCart, { ...product, quantity }];
       }
     });
     toast.success(`${product.title} adicionado ao carrinho!`);
@@ -342,7 +350,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return false;
     }
     
-    const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    // Removido planPrice
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
     if (subtotal < coupon.min_purchase) {
         toast.error(`O valor mínimo de compra para este cupom é ${formatMetical(coupon.min_purchase)}.`);
         return false;
@@ -361,7 +370,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const discount = useMemo(() => {
     if (!appliedCoupon || cart.length === 0) return 0;
     
-    const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    // Removido planPrice
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
     
     if (appliedCoupon.discount_type === 'percentage') {
         return subtotal * (appliedCoupon.discount_value / 100);
@@ -376,7 +386,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const checkout = async (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string, affiliateCode: string | null = null, couponId: string | null = null): Promise<string | null> => {
     if (!currentUser || cart.length === 0 || !authUid) return null;
 
-    const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+    // Removido planPrice
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
     const finalTotal = subtotal - discount; // Usa o total com desconto
     
     const loadingToastId = toast.loading(`Criando pedido...`);
@@ -597,10 +608,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const orderItemsPayload = cart.map(item => ({
         order_id: orderId,
         product_id: item.id,
-        product_name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""), // Usando product_name
-        price: item.planPrice || item.price, // CORRIGIDO: Usando price
+        product_name: item.title, // Removido planDetails
+        price: item.price, // CORRIGIDO: Usando price
         quantity: item.quantity,
-        plan_details: item.selectedPlan || null,
+        plan_details: null, // Removido planDetails
       }));
 
       const { error: itemsError } = await supabase
@@ -629,11 +640,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           total: formatMetical(finalTotal),
           downloadLink: finalDownloadLink, 
           items: cart.map(item => ({
-              name: item.title + (item.selectedPlan ? ` (${item.selectedPlan})` : ""),
+              name: item.title, // Removido planDetails
               quantity: item.quantity,
-              price: formatMetical(item.planPrice || item.price),
+              price: formatMetical(item.price), // Removido planPrice
               productId: item.id, // Passando o ID do produto
-              planDetails: item.selectedPlan || null, // Passando detalhes do plano
+              planDetails: null, // Removido planDetails
           }))
       };
       
@@ -709,7 +720,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         loadingCategories, 
         appliedCoupon, // Exportado
         affiliateCode, // Exportado
-        addToCart,
+        // Removido selectedPlan e planPrice
+        addToCart: (product, quantity) => addToCart(product, quantity),
         removeFromCart,
         updateCartQuantity,
         checkout,

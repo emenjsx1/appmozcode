@@ -18,7 +18,8 @@ const CartPage = () => {
   const [couponInput, setCouponInput] = useState('');
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
 
-  const subtotal = cart.reduce((sum, item) => sum + item.quantity * (item.planPrice || item.price), 0);
+  // Removido planPrice
+  const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
   const shipping = 0.00; // Produtos digitais, frete zero
   
   // Cálculo do desconto
@@ -126,7 +127,7 @@ const CartPage = () => {
             const isItemUnavailable = productDetails?.status !== 'Active';
             
             return (
-              <Card key={item.id + (item.selectedPlan || "")} className="flex flex-col sm:flex-row p-4 items-center justify-between">
+              <Card key={item.id} className="flex flex-col sm:flex-row p-4 items-center justify-between">
                 <div className="flex items-center w-full sm:w-auto">
                   <img
                     src={item.thumbnail_url || '/placeholder.svg'}
@@ -137,17 +138,15 @@ const CartPage = () => {
                     <Link to={`/product/${item.id}`} className="font-semibold line-clamp-1 hover:text-primary transition-colors">
                       {item.title}
                     </Link>
-                    {item.selectedPlan && (
-                      <p className="text-sm text-muted-foreground">Plano: {item.selectedPlan}</p>
-                    )}
-                    <p className="text-md font-medium text-primary">{formatMetical(item.planPrice || item.price)}</p>
+                    {/* REMOVIDO: Exibição de Plano */}
+                    <p className="text-md font-medium text-primary">{formatMetical(item.price)}</p>
                     
                     {/* Aviso de Estoque/Indisponibilidade */}
                     {isItemUnavailable && (
                         <p className="text-xs text-destructive font-medium mt-1">Indisponível</p>
                     )}
                     {item.quantity > maxStock && !isItemUnavailable && (
-                        <p className="text-xs text-destructive font-medium mt-1">Máx: {maxStock}</p>
+                        <p className="text-xs text-destructive font-medium mt-1">Máx: {maxStock}.</p>
                     )}
                   </div>
                 </div>
@@ -180,7 +179,7 @@ const CartPage = () => {
                 </div>
 
                 <div className="text-right min-w-[100px] mt-4 sm:mt-0 flex flex-col items-end">
-                  <p className="font-bold text-lg sm:text-xl">{formatMetical(item.quantity * (item.planPrice || item.price))}</p>
+                  <p className="font-bold text-lg sm:text-xl">{formatMetical(item.quantity * item.price)}</p>
                   <Button
                     variant="ghost"
                     size="sm"

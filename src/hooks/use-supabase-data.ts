@@ -25,7 +25,8 @@ export type InboundEmail = {
 };
 
 // Colunas essenciais para o frontend (Card e Page)
-const PRODUCT_SELECT_FIELDS = 'id, title, slug, description, long_description, category_id, price, currency, vendor, thumbnail_url, type, stock, status, is_featured, created_at, delivery_model, max_deliveries, plans';
+// REMOVIDO: plans
+const PRODUCT_SELECT_FIELDS = 'id, title, slug, description, long_description, category_id, price, currency, vendor, thumbnail_url, type, stock, status, is_featured, created_at, delivery_model, max_deliveries';
 const CATEGORY_SELECT_FIELDS = 'id, name, slug, description, icon_name';
 
 // --- Fetching Functions ---
@@ -224,21 +225,24 @@ const fetchTickets = async (userId: string | null, isAdmin: boolean): Promise<Ti
 // Fetch all user profiles (Admin use case)
 const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
   const { data, error } = await supabase
+    // REMOVIDO: is_active
     .from('users_profiles')
-    .select('id, auth_uid, full_name, email, phone, role, is_active, avatar_url, payment_number, created_at') // Colunas essenciais
+    .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at') // Colunas essenciais
     .order('created_at', { ascending: false });
 
   if (error) {
     console.error("Supabase Error (All Users):", error.message);
     throw new Error(error.message);
   }
-  return data as UserProfile[];
+  // Adiciona is_active como true por padrão, já que a coluna não existe no DB
+  return data.map(p => ({ ...p, is_active: true })) as UserProfile[];
 };
 
 // NOVO: Fetch Product Items for Admin
 const fetchAllProductItems = async (): Promise<ProductItem[]> => {
     const { data, error } = await supabase
         .from('product_items')
+        // CORRIGIDO: products(title)
         .select('id, product_id, platform, email, password, access_link, delivery_type, expiry_date, is_available, delivery_count, max_deliveries, rules_text, created_at, products(title)') // Colunas essenciais
         .order('created_at', { ascending: false });
 
@@ -326,7 +330,8 @@ const fetchAffiliates = async (): Promise<Affiliate[]> => {
 export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
     .from('users_profiles')
-    .select('id, auth_uid, full_name, email, phone, role, is_active, avatar_url, payment_number, created_at') // Colunas essenciais
+    // REMOVIDO: is_active
+    .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at') // Colunas essenciais
     .eq('auth_uid', auth_uid)
     .single();
 
@@ -337,7 +342,8 @@ export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | 
   
   if (!profileData) return null;
 
-  return profileData as UserProfile;
+  // Adiciona is_active como true por padrão, já que a coluna não existe no DB
+  return { ...profileData, is_active: true } as UserProfile;
 };
 
 

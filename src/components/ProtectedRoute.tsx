@@ -10,7 +10,9 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
-  const { currentUser, loadingAuth } = useMarketplace(); // Adicionado loadingAuth
+  // Tentativa de acessar o contexto. Se falhar devido ao HMR, o React lança o erro.
+  // No entanto, se o componente for renderizado corretamente dentro do Provider, isso funciona.
+  const { currentUser, loadingAuth } = useMarketplace(); 
 
   // 1. Se ainda estiver carregando a autenticação, mostre o loader
   if (loadingAuth) {

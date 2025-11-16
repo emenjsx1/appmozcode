@@ -25,22 +25,10 @@ const ProductPage = () => {
   // Filtra reviews APROVADOS para este produto
   const productReviews = reviews.filter(r => r.product_id === id && r.status === 'Approved');
 
-  const [selectedPlan, setSelectedPlan] = useState(product?.plans?.[0]?.name || "");
+  // Removido selectedPlan state
   const [quantity, setQuantity] = useState(1);
 
-  React.useEffect(() => {
-    if (product?.plans && product.plans.length > 0) {
-      setSelectedPlan(product.plans[0].name);
-    }
-  }, [product]);
-
-  const currentPrice = useMemo(() => {
-    if (product?.plans) {
-      const plan = product.plans.find(p => p.name === selectedPlan);
-      return plan ? plan.price : product?.price || 0;
-    }
-    return product?.price || 0;
-  }, [product, selectedPlan]);
+  const currentPrice = product?.price || 0;
   
   const averageRating = useMemo(() => {
     if (productReviews.length === 0) return 0;
@@ -63,8 +51,8 @@ const ProductPage = () => {
   }
 
   const handleAddToCart = () => {
-    const planDetails = product.plans?.find(p => p.name === selectedPlan);
-    addToCart(product, quantity, selectedPlan, planDetails?.price);
+    // Chamada simplificada
+    addToCart(product, quantity);
   };
 
   const handleBuyNow = () => {
@@ -124,27 +112,7 @@ const ProductPage = () => {
           <CardTitle className="mb-4">Opções de Compra</CardTitle>
           <Separator className="mb-4" />
 
-          {product.plans && product.plans.length > 0 && (
-            <div className="space-y-4 mb-6">
-              <Label className="text-base font-semibold">Selecione o Plano:</Label>
-              <RadioGroup
-                value={selectedPlan}
-                onValueChange={setSelectedPlan}
-                className="grid grid-cols-2 gap-4"
-                disabled={isUnavailable}
-              >
-                {product.plans.map((plan) => (
-                  <div key={plan.name} className="flex items-center space-x-2 border p-3 rounded-md hover:bg-accent cursor-pointer">
-                    <RadioGroupItem value={plan.name} id={plan.name} />
-                    <Label htmlFor={plan.name} className="flex flex-col">
-                      <span className="font-medium">{plan.name}</span>
-                      <span className="text-sm text-muted-foreground">{formatMetical(plan.price)}</span>
-                    </Label>
-                  </div>
-                ))}
-              </RadioGroup>
-            </div>
-          )}
+          {/* REMOVIDO: Seleção de Planos */}
 
           <div className="flex items-center space-x-4 mb-6">
             <Label htmlFor="quantity" className="text-base font-semibold">Quantidade:</Label>

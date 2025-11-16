@@ -34,8 +34,7 @@ export type Product = {
   // Novos campos para o modelo de entrega
   delivery_model: 'unit' | 'fixed'; // 'unit' (1:1) ou 'fixed' (1:N)
   max_deliveries: number; // Máximo de entregas para o modelo 'fixed'
-  // Simulação de planos (mantido no frontend por enquanto, mas não no DB)
-  plans?: { name: string; price: number }[]; 
+  // REMOVIDO: plans?: { name: string; price: number }[]; 
 };
 
 // NOVO TIPO: Representa uma credencial/unidade de acesso
@@ -99,7 +98,7 @@ export type UserProfile = {
   email: string;
   phone: string | null;
   role: "user" | "admin" | "seller"; // Mudança: user -> client/user
-  is_active: boolean; // Mantido para compatibilidade com AdminUsers
+  // REMOVIDO: is_active: boolean; 
   avatar_url: string | null;
   payment_number: string | null;
   created_at: string;

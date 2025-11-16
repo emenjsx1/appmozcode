@@ -15,35 +15,8 @@ const AdminUsers = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
 
-  const handleToggleActive = async (user: UserProfile) => {
-    if (user.auth_uid === currentUser?.auth_uid) {
-        toast.error("Você não pode bloquear sua própria conta.");
-        return;
-    }
-    
-    const newStatus = !user.is_active;
-    const loadingToastId = toast.loading(`Atualizando status de ${user.full_name}...`);
-    
-    try {
-      // Note: The column is 'is_active' in the DB schema, but the mock data uses 'isActive'.
-      // Assuming DB column is 'is_active' based on the UserProfile type definition.
-      const { error } = await supabase
-        .from('users_profiles')
-        .update({ is_active: newStatus })
-        .eq('id', user.id);
-
-      if (error) throw new Error(error.message);
-
-      toast.dismiss(loadingToastId);
-      toast.success(`Usuário ${user.full_name} ${newStatus ? 'ativado' : 'bloqueado'}.`);
-      refetchAllData();
-      
-    } catch (error) {
-      toast.dismiss(loadingToastId);
-      toast.error("Erro ao atualizar status: " + (error as Error).message);
-    }
-  };
-
+  // REMOVIDO: handleToggleActive (is_active não existe mais no DB)
+  
   const handleEdit = (user: UserProfile) => {
     setSelectedUser(user);
     setIsModalOpen(true);
@@ -79,23 +52,15 @@ const AdminUsers = () => {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
-                      <Badge variant={user.is_active ? 'default' : 'destructive'}>
-                        {user.is_active ? 'Ativo' : 'Bloqueado'}
-                      </Badge>
+                      {/* Assumindo que todos os usuários listados estão ativos, já que a coluna foi removida */}
+                      <Badge variant="default">Ativo</Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end space-x-2">
                         <Button variant="outline" size="icon" onClick={() => handleEdit(user)}>
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button 
-                          variant={user.is_active ? 'secondary' : 'default'} 
-                          size="icon" 
-                          onClick={() => handleToggleActive(user)}
-                          disabled={user.auth_uid === currentUser?.auth_uid} // Não permitir bloquear o próprio admin
-                        >
-                          {user.is_active ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
-                        </Button>
+                        {/* REMOVIDO: Botão de Bloqueio/Ativação */}
                       </div>
                     </TableCell>
                   </TableRow>
