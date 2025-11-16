@@ -251,15 +251,20 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     
     if (product.delivery_model === 'unit') {
         // Modelo Unit: Contagem de credenciais disponíveis (is_available = true)
-        return itemsForProduct.filter(item => item.is_available).length;
+        // CORREÇÃO: Garantir que o item não esteja expirado também
+        return itemsForProduct.filter(item => 
+            item.is_available && (!item.expiry_date || new Date(item.expiry_date) > new Date())
+        ).length;
     }
     
     // Modelo Fixed: Verifica se existe pelo menos UMA credencial reutilizável
     const availableFixedItem = itemsForProduct.find(item => 
-        item.is_available && item.delivery_count < item.max_deliveries
+        item.is_available && 
+        item.delivery_count < item.max_deliveries &&
+        (!item.expiry_date || new Date(item.expiry_date) > new Date()) // CORREÇÃO: Verifica validade
     );
     
-    // Se houver pelo menos um item fixo disponível, consideramos o estoque como 1 (ou infinito, mas 1 é suficiente para 'não esgotado')
+    // Se houver pelo menos um item fixo disponível, consideramos o estoque como 1 (suficiente para comprar)
     return availableFixedItem ? 1 : 0; 
   }, [products, productItems]);
   // --- FIM: Função para calcular o estoque real ---

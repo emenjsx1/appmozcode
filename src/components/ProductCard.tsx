@@ -14,7 +14,7 @@ interface ProductCardProps {
 }
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
-  const { toggleFavorite, favorites, addToCart, reviews, productItems } = useMarketplace();
+  const { toggleFavorite, favorites, addToCart, reviews, getRealStock } = useMarketplace();
   const navigate = useNavigate(); // Usando useNavigate
   const isFavorite = favorites.includes(product.id);
   
@@ -25,24 +25,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     ? productReviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount 
     : 0;
     
-  // 2. Cálculo do Estoque Real
-  const realStock = useMemo(() => {
-    const itemsForProduct = productItems.filter(item => item.product_id === product.id);
-    
-    if (product.delivery_model === 'unit') {
-        // Modelo Unit: Contagem de credenciais disponíveis (is_available = true)
-        return itemsForProduct.filter(item => item.is_available).length;
-    }
-    
-    // Modelo Fixed: Verifica se existe pelo menos UMA credencial reutilizável
-    const availableFixedItem = itemsForProduct.find(item => 
-        item.is_available && item.delivery_count < item.max_deliveries
-    );
-    
-    // Se houver pelo menos um item fixo disponível, consideramos o estoque como 1 (ou infinito, mas 1 é suficiente para 'não esgotado')
-    return availableFixedItem ? 1 : 0; 
-    
-  }, [product.delivery_model, product.id, productItems]);
+  // 2. Cálculo do Estoque Real usando a função do contexto
+  const realStock = useMemo(() => getRealStock(product.id), [product.id, getRealStock]);
     
   const isUnavailable = product.status !== 'Active' || realStock <= 0;
   const isPaused = product.status === 'Paused';
