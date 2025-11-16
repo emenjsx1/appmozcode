@@ -12,11 +12,11 @@ interface LayoutProps {
 }
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
-  const isPageLoading = usePageTransition(); 
+  // Removido: const isPageLoading = usePageTransition(); 
   const { loadingAuth } = useMarketplace(); // Usando o estado de autenticação
   
-  // O loader deve ser exibido se a página estiver em transição OU se a autenticação inicial estiver carregando
-  const isLoading = isPageLoading || loadingAuth;
+  // O loader deve ser exibido apenas se a autenticação inicial estiver carregando
+  const isLoading = loadingAuth;
   
   return (
     <div className="flex flex-col min-h-screen">

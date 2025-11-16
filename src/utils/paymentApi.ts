@@ -40,6 +40,11 @@ export const processPaymentApi = async (
     reference: string
 ): Promise<{ success: boolean; message: string }> => {
     
+    if (ACCESS_TOKEN.length < 100) { // Verifica se o token é um placeholder
+        toast.error("Erro de Configuração: O token de acesso da API de Pagamento está ausente ou inválido.");
+        return { success: false, message: "Token de acesso da API de Pagamento inválido." };
+    }
+    
     const walletId = method === 'mpesa' ? WALLET_ID_MPESA : WALLET_ID_EMOLA;
     const endpoint = `https://mpesaemolatech.com/v1/c2b/${method}-payment/${walletId}`;
 
@@ -75,7 +80,7 @@ export const processPaymentApi = async (
             // Sucesso na requisição, conforme a lógica do usuário
             return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." };
         } else {
-            // Erro na API (400, 500, etc.)
+            // Erro na API (401, 400, 500, etc.)
             const detailedMessage = responseData.message || responseData.error || `Erro na API ${method.toUpperCase()}. Status: ${response.status}`;
             return { success: false, message: detailedMessage };
         }
