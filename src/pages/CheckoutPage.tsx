@@ -132,7 +132,7 @@ const CheckoutPage = () => {
     console.log(`[Checkout] Verificando credenciais para Product ID: ${productId}`);
     
     const { data: deliverableData, error: deliverableError } = await supabase
-        .from('deliverables') 
+        .from('product_items') 
         .select('id')
         .eq('product_id', productId)
         .limit(1); 
@@ -408,7 +408,7 @@ const CheckoutPage = () => {
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-muted-foreground">
                     Enviando pedido via <b>{selectedPaymentMethod.toUpperCase()}</b>.
-                    <p className="mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</p>
+                    <div className="mt-2 font-medium text-foreground">Aguarde a confirmação após digitar o PIN no seu telefone.</div>
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <Separator />
@@ -432,7 +432,7 @@ const CheckoutPage = () => {
           <AlertDialogDescription>
             Ocorreu um erro ao processar seu pagamento. Detalhes: 
             <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span>
-            Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.
+            <div className="mt-2">Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.</div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex flex-col sm:flex-row sm:justify-between">
