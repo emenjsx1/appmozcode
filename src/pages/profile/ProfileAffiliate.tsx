@@ -116,7 +116,8 @@ const ProfileAffiliate: React.FC = () => {
   
   // Geração de Links de Afiliado
   const generateAffiliateLink = () => {
-    const baseUrl = window.location.origin;
+    // Usando o domínio de produção para garantir que o rastreamento funcione corretamente
+    const baseUrl = "https://mozcodes.space"; 
     return `${baseUrl}/?ref=${affiliateCode}`;
   };
   
