@@ -131,9 +131,12 @@ const CheckoutPage = () => {
   const determineDeliveryStatus = useCallback(async (productId: string, quantity: number): Promise<{ status: Order['status'], link: string | null }> => {
     const productDetails = products.find(p => p.id === productId);
     if (!productDetails) {
+        console.error(`[Checkout Debug] Produto ${productId} não encontrado.`);
         toast.error("Produto não encontrado no catálogo.");
         return { status: 'Pending', link: null };
     }
+    
+    console.log(`[Checkout Debug] Verificando produto: ${productDetails.title}, Modelo: ${productDetails.delivery_model}, Qtd: ${quantity}, Max Deliveries: ${productDetails.max_deliveries}`);
     
     // 1. Constrói a query de busca de credenciais disponíveis
     let query = supabase
@@ -144,13 +147,14 @@ const CheckoutPage = () => {
         
     if (productDetails.delivery_model === 'unit') {
         // Modelo Unit: Precisa de pelo menos 'quantity' itens disponíveis
-        // A verificação de estoque já foi feita no contexto, mas aqui garantimos que há itens.
         query = query.limit(quantity); 
+        console.log(`[Checkout Debug] Modelo UNIT: Buscando ${quantity} itens disponíveis.`);
     } else if (productDetails.delivery_model === 'fixed') {
         // Modelo Fixed: Precisa de APENAS UMA credencial que ainda não atingiu o limite
         query = query
             .lt('delivery_count', productDetails.max_deliveries)
             .limit(1);
+        console.log(`[Checkout Debug] Modelo FIXED: Buscando 1 item com delivery_count < ${productDetails.max_deliveries}.`);
     }
     
     const { data: availableItems, error: fetchError } = await query;
@@ -158,6 +162,8 @@ const CheckoutPage = () => {
     if (fetchError && fetchError.code !== 'PGRST116') {
         console.error("[Checkout] Erro ao buscar credenciais:", fetchError);
     }
+    
+    console.log(`[Checkout Debug] Resultado da busca: ${availableItems?.length || 0} itens encontrados.`);
         
     // Verifica se a quantidade necessária foi encontrada
     const isAvailable = productDetails.delivery_model === 'unit' 
