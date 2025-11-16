@@ -362,7 +362,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (appliedCoupon.discount_type === 'percentage') {
         return subtotal * (appliedCoupon.discount_value / 100);
     } else if (appliedCoupon.discount_type === 'fixed') {
-        return appliedtotal.discount_value;
+        return appliedCoupon.discount_value;
     }
     return 0;
   }, [cart, appliedCoupon]);
@@ -493,7 +493,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               }
           }
           
-          // --- NOVO: 2. Registra Entregas e Atualiza Product Items ---
+          // --- NOVO: 2. Registra Entregas e Atualiza Product Items (USANDO RPC) ---
           const deliveryPromises: Promise<any>[] = [];
           const itemUpdatePromises: Promise<any>[] = [];
           
@@ -507,18 +507,16 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                   })
               );
               
-              // b) Atualizar o Product Item (is_available ou delivery_count)
+              // b) Atualizar o Product Item (is_available ou delivery_count) usando RPC
               const productDetail = products.find(p => p.id === allocatedItem.productId);
               
               if (productDetail?.delivery_model === 'unit') {
-                  // Modelo Unit: Marca como indisponível
+                  // Modelo Unit: Marca como indisponível usando RPC
                   itemUpdatePromises.push(
-                      supabase.from('product_items')
-                          .update({ is_available: false })
-                          .eq('id', allocatedItem.itemId)
+                      supabase.rpc('mark_product_item_unavailable', { item_id: allocatedItem.itemId })
                   );
               } else if (productDetail?.delivery_model === 'fixed') {
-                  // Modelo Fixed: Incrementa o contador de entregas
+                  // Modelo Fixed: Incrementa o contador de entregas usando RPC
                   itemUpdatePromises.push(
                       supabase.rpc('increment_delivery_count', { item_id: allocatedItem.itemId })
                   );
@@ -551,6 +549,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (itemsError) throw new Error(itemsError.message);
       
       // 4. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
+      // NOTA: Para 'unit', o estoque é atualizado automaticamente pelo Admin ao adicionar/remover credenciais.
+      // Para 'fixed', o estoque é manual.
       if (status === 'Completed') {
           const updatePromises = stockUpdates.map(update => 
               supabase.from('products')
