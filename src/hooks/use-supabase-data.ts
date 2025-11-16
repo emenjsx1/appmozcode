@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery } from "@/types/data";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
 
 // --- Tipos Adicionais ---
@@ -227,7 +227,7 @@ const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
   const { data, error } = await supabase
     // REMOVIDO: is_active
     .from('users_profiles')
-    .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at') // Colunas essenciais
+    .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at, referrer_id') // Adicionado referrer_id
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -326,12 +326,49 @@ const fetchAffiliates = async (): Promise<Affiliate[]> => {
     return data as Affiliate[];
 };
 
+// NOVO: Fetch Affiliate Earnings
+const fetchAffiliateEarnings = async (userId: string | null): Promise<AffiliateEarning[]> => {
+    if (!userId) return [];
+    
+    // Busca ganhos onde o usuário logado é o referrer
+    const { data, error } = await supabase
+        .from('affiliate_earnings')
+        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total), buyer_profile:users_profiles!affiliate_earnings_buyer_id_fkey(full_name)')
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error("Supabase Error (Affiliate Earnings):", error.message);
+        throw new Error(error.message);
+    }
+    return data as AffiliateEarning[];
+};
+
+// NOVO: Fetch Withdrawal Requests
+const fetchWithdrawRequests = async (userId: string | null, isAdmin: boolean): Promise<WithdrawRequest[]> => {
+    if (!userId) return [];
+    
+    let query = supabase
+        .from('withdraw_requests')
+        .select('id, user_id, amount, wallet_number, method, status, created_at')
+        .order('created_at', { ascending: false });
+        
+    // RLS já deve filtrar, mas mantemos a query simples para o admin
+    
+    const { data, error } = await query;
+
+    if (error) {
+        console.error("Supabase Error (Withdraw Requests):", error.message);
+        throw new Error(error.message);
+    }
+    return data as WithdrawRequest[];
+};
+
 
 export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
     .from('users_profiles')
     // REMOVIDO: is_active
-    .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at') // Colunas essenciais
+    .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at, referrer_id') // Adicionado referrer_id
     .eq('auth_uid', auth_uid)
     .single();
 
@@ -481,5 +518,25 @@ export const useAffiliates = () => {
         queryKey: ['affiliates'],
         queryFn: fetchAffiliates,
         staleTime: 1000 * 60 * 5,
+    });
+};
+
+// NOVO: Hook para Ganhos de Afiliados
+export const useAffiliateEarnings = (userId: string | null) => {
+    return useQuery({
+        queryKey: ['affiliate_earnings', userId],
+        queryFn: () => fetchAffiliateEarnings(userId),
+        enabled: !!userId,
+        staleTime: 1000 * 30,
+    });
+};
+
+// NOVO: Hook para Pedidos de Saque
+export const useWithdrawRequests = (userId: string | null, isAdmin: boolean) => {
+    return useQuery({
+        queryKey: ['withdraw_requests', userId, isAdmin],
+        queryFn: () => fetchWithdrawRequests(userId, isAdmin),
+        enabled: !!userId,
+        staleTime: 1000 * 30,
     });
 };
