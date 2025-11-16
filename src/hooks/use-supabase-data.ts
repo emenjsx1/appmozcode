@@ -49,13 +49,12 @@ const fetchCategories = async (): Promise<Category[]> => {
   })) as Category[];
 };
 
-// CORRIGIDO: Busca apenas produtos com status 'Active' E stock > 0 para o frontend
+// CORRIGIDO: Busca apenas produtos com status 'Active' para o frontend
 const fetchActiveProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase
     .from('products')
     .select(PRODUCT_SELECT_FIELDS)
     .eq('status', 'Active') // Filtra apenas produtos ativos
-    .gt('stock', 0) // NOVO FILTRO: Apenas se o estoque for maior que 0
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -72,7 +71,6 @@ const fetchFeaturedProducts = async (): Promise<Product[]> => {
         .select(PRODUCT_SELECT_FIELDS)
         .eq('status', 'Active')
         .eq('is_featured', true) // Filtra por destaque
-        .gt('stock', 0) // NOVO FILTRO: Apenas se o estoque for maior que 0
         .order('created_at', { ascending: false });
 
     if (error) {
