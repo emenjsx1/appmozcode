@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
 import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest } from "@/types/data";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,6 +51,7 @@ interface MarketplaceContextType {
   isAdmin: boolean;
   refetchAllData: () => void;
   logout: () => void;
+  getRealStock: (productId: string) => number; // NOVO: Função para obter o estoque real
 }
 
 const MarketplaceContext = createContext<MarketplaceContextType | undefined>(undefined);
@@ -240,6 +241,29 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         refetchInboundEmails();
     }
   };
+  
+  // --- NOVO: Função para calcular o estoque real ---
+  const getRealStock = useCallback((productId: string): number => {
+    const product = products.find(p => p.id === productId);
+    if (!product) return 0;
+    
+    const itemsForProduct = productItems.filter(item => item.product_id === productId);
+    
+    if (product.delivery_model === 'unit') {
+        // Modelo Unit: Contagem de credenciais disponíveis (is_available = true)
+        return itemsForProduct.filter(item => item.is_available).length;
+    }
+    
+    // Modelo Fixed: Verifica se existe pelo menos UMA credencial reutilizável
+    const availableFixedItem = itemsForProduct.find(item => 
+        item.is_available && item.delivery_count < item.max_deliveries
+    );
+    
+    // Se houver pelo menos um item fixo disponível, consideramos o estoque como 1 (ou infinito, mas 1 é suficiente para 'não esgotado')
+    return availableFixedItem ? 1 : 0; 
+  }, [products, productItems]);
+  // --- FIM: Função para calcular o estoque real ---
+
 
   // --- User Actions ---
 
@@ -277,14 +301,20 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Removido selectedPlan e planPrice
   const addToCart = (product: Product, quantity: number) => {
     // 1. Verificação de Estoque antes de adicionar
+    const realStock = getRealStock(product.id);
     const productDetails = products.find(p => p.id === product.id);
+    
     if (productDetails) {
-        // Se for modelo 'unit', o estoque é o número de credenciais disponíveis
-        if (productDetails.delivery_model === 'unit' && productDetails.stock < quantity) {
-            toast.error(`Estoque insuficiente para ${product.title}. Disponível: ${productDetails.stock}`);
+        // Se for modelo 'unit', o estoque é a contagem de credenciais disponíveis
+        if (productDetails.delivery_model === 'unit' && realStock < quantity) {
+            toast.error(`Estoque insuficiente para ${product.title}. Disponível: ${realStock}`);
             return;
         }
-        // Se for modelo 'fixed', o estoque é manual e não deve ser verificado aqui (assumimos que o admin gerencia o limite de max_deliveries)
+        // Se for modelo 'fixed', o estoque real é 1 (ou 0). Se for 0, a verificação abaixo falha.
+        if (productDetails.delivery_model === 'fixed' && realStock === 0) {
+            toast.error(`${product.title} está esgotado no momento.`);
+            return;
+        }
     }
     
     setCart(prevCart => {
@@ -295,9 +325,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       
       if (existingItem) {
         // 2. Verificação de Estoque ao aumentar quantidade
-        if (productDetails && productDetails.delivery_model === 'unit' && productDetails.stock < existingItem.quantity + quantity) {
-            toast.error(`A quantidade máxima para ${product.title} é ${productDetails.stock}.`);
+        if (productDetails && productDetails.delivery_model === 'unit' && realStock < existingItem.quantity + quantity) {
+            toast.error(`A quantidade máxima para ${product.title} é ${realStock}.`);
             return prevCart; // Não altera o carrinho
+        }
+        
+        // Se for modelo 'fixed', a quantidade máxima é sempre 1 no carrinho (não vendemos 2 acessos fixos)
+        if (productDetails?.delivery_model === 'fixed' && existingItem.quantity + quantity > 1) {
+            toast.error(`Você só pode adicionar 1 unidade de produtos de Acesso Fixo.`);
+            return prevCart;
         }
         
         return prevCart.map(item =>
@@ -306,8 +342,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             : item
         );
       } else {
-        // Removido selectedPlan e planPrice
-        return [...prevCart, { ...product, quantity }];
+        // Se for modelo 'fixed', a quantidade inicial deve ser 1
+        const finalQuantity = productDetails?.delivery_model === 'fixed' ? 1 : quantity;
+        
+        return [...prevCart, { ...product, quantity: finalQuantity }];
       }
     });
     toast.success(`${product.title} adicionado ao carrinho!`);
@@ -326,11 +364,18 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         if (item.id === productId) {
             const newQuantity = Math.max(1, quantity);
             const productDetails = products.find(p => p.id === productId);
+            const realStock = getRealStock(productId);
             
             // 3. Verificação de Estoque ao atualizar quantidade
-            if (productDetails && productDetails.delivery_model === 'unit' && newQuantity > productDetails.stock) {
-                toast.error(`A quantidade máxima para ${item.title} é ${productDetails.stock}.`);
+            if (productDetails && productDetails.delivery_model === 'unit' && newQuantity > realStock) {
+                toast.error(`A quantidade máxima para ${item.title} é ${realStock}.`);
                 return item; // Retorna o item sem alteração
+            }
+            
+            // Se for modelo 'fixed', a quantidade máxima é sempre 1
+            if (productDetails?.delivery_model === 'fixed' && newQuantity > 1) {
+                toast.error(`Você só pode comprar 1 unidade de produtos de Acesso Fixo.`);
+                return item;
             }
             
             return { ...item, quantity: newQuantity };
@@ -408,16 +453,20 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           const productDetails = products.find(p => p.id === item.id);
           if (!productDetails) throw new Error(`Produto ${item.title} não encontrado.`);
           
-          // Se for modelo 'unit', o estoque é o número de credenciais disponíveis
-          if (productDetails.delivery_model === 'unit' && productDetails.stock < item.quantity) {
-              throw new Error(`Credenciais insuficientes para ${item.title}. Disponível: ${productDetails.stock}.`);
+          const realStock = getRealStock(item.id);
+          
+          // Se for modelo 'unit', o estoque é a contagem de credenciais disponíveis
+          if (productDetails.delivery_model === 'unit' && realStock < item.quantity) {
+              throw new Error(`Credenciais insuficientes para ${item.title}. Disponível: ${realStock}.`);
           }
           
           // Prepara a atualização de estoque (apenas para 'unit' se for necessário)
           if (productDetails.delivery_model === 'unit') {
-              stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
+              // Nota: A atualização de estoque no produto principal é feita aqui, mas a indisponibilidade é marcada no ProductItem via RPC.
+              // Para manter a consistência do campo 'stock' do produto, calculamos o novo valor.
+              stockUpdates.push({ id: item.id, newStock: realStock - item.quantity });
           }
-          // Se for 'fixed', o estoque é manual e não é reduzido aqui.
+          // Se for 'fixed', o estoque real é 1 (ou 0). Se for 0, a verificação acima já falhou.
       }
       
       // --- NOVO: Lógica de Alocação de Credenciais (Product Items) ---
@@ -624,11 +673,21 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           deliveryResults.forEach(result => {
               if (result.error) throw new Error(`Falha na entrega/atualização de credencial: ${result.error.message}`);
           });
-          // --- FIM da Lógica de Entrega ---
+          
+          // 3. Atualiza o campo 'stock' do produto principal (apenas para 'unit')
+          const updatePromises = stockUpdates.map(update => 
+              supabase.from('products')
+                  .update({ stock: update.newStock })
+                  .eq('id', update.id)
+          );
+          const updateResults = await Promise.all(updatePromises);
+          updateResults.forEach(result => {
+              if (result.error) throw new Error(`Falha ao atualizar estoque: ${result.error.message}`);
+          });
       }
 
 
-      // 3. Cria os Itens do Pedido (Order Items)
+      // 4. Cria os Itens do Pedido (Order Items)
       const orderItemsPayload = cart.map(item => ({
         order_id: orderId,
         product_id: item.id,
@@ -644,22 +703,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       if (itemsError) throw new Error(itemsError.message);
       
-      // 4. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
-      if (finalStatus === 'Completed') {
-          const updatePromises = stockUpdates.map(update => 
-              supabase.from('products')
-                  .update({ stock: update.newStock })
-                  .eq('id', update.id)
-          );
-          const updateResults = await Promise.all(updatePromises);
-          updateResults.forEach(result => {
-              if (result.error) throw new Error(`Falha ao atualizar estoque: ${result.error.message}`);
-          });
-      }
-      
-      // 5. Prepara e envia o e-mail de confirmação (Lógica movida para o CheckoutPage para melhor tratamento de erros)
-      // Apenas garantimos que o refetch ocorra
-      
+      // 5. Limpa e refetch
       setCart([]);
       removeCoupon(); // Remove o cupom após o checkout
       queryClient.invalidateQueries({ queryKey: ['orders'] });
@@ -736,6 +780,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         isAdmin,
         refetchAllData,
         logout,
+        getRealStock, // EXPORTADO
       }}
     >
       {children}

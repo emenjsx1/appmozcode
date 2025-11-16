@@ -27,13 +27,22 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     
   // 2. Cálculo do Estoque Real
   const realStock = useMemo(() => {
+    const itemsForProduct = productItems.filter(item => item.product_id === product.id);
+    
     if (product.delivery_model === 'unit') {
-        // Para modelo 'unit', o estoque é o número de credenciais disponíveis
-        return productItems.filter(item => item.product_id === product.id && item.is_available).length;
+        // Modelo Unit: Contagem de credenciais disponíveis (is_available = true)
+        return itemsForProduct.filter(item => item.is_available).length;
     }
-    // Para modelo 'fixed', usamos o campo stock do produto (que deve ser 0 ou 1)
-    return product.stock; 
-  }, [product.delivery_model, product.stock, product.id, productItems]);
+    
+    // Modelo Fixed: Verifica se existe pelo menos UMA credencial reutilizável
+    const availableFixedItem = itemsForProduct.find(item => 
+        item.is_available && item.delivery_count < item.max_deliveries
+    );
+    
+    // Se houver pelo menos um item fixo disponível, consideramos o estoque como 1 (ou infinito, mas 1 é suficiente para 'não esgotado')
+    return availableFixedItem ? 1 : 0; 
+    
+  }, [product.delivery_model, product.id, productItems]);
     
   const isUnavailable = product.status !== 'Active' || realStock <= 0;
   const isPaused = product.status === 'Paused';
@@ -94,7 +103,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div className="flex items-center space-x-1 text-sm">
           <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
           <span className="font-medium">{averageRating.toFixed(1)}</span>
-          <span className="text-muted-foreground hidden sm:inline">({reviewsCount})</span>
+          <span className="text-muted-foreground hidden sm:inline">({productReviews.length})</span>
         </div>
         {/* Descrição removida conforme solicitado */}
       </CardContent>
@@ -109,7 +118,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         >
           {isUnavailable ? (
             <>
-                <AlertTriangle className="h-4 w-4 mr-2" /> {realStock <= 0 ? 'Esgotado' : 'Indisponível'}
+                <AlertTriangle className="h-4 w-4 mr-2" /> {realStock <= 0 ? 'Esgotado' : 'Comprar'}
             </>
           ) : (
             <>
