@@ -19,9 +19,20 @@ interface UserEditFormProps {
 }
 
 const generateAffiliateCode = (fullName: string) => {
-    const parts = fullName.toLowerCase().split(' ');
-    const base = parts.length > 1 ? parts[0] + parts[parts.length - 1] : parts[0];
-    return base.substring(0, 8) + Math.random().toString(36).substring(2, 5);
+    // Formato: [PrimeiroNome][UltimoNome][3 digitos aleatórios]
+    const parts = fullName.toLowerCase().split(' ').filter(p => p.length > 0);
+    let base = '';
+    if (parts.length > 1) {
+        base = parts[0].substring(0, 4) + parts[parts.length - 1].substring(0, 4);
+    } else if (parts.length === 1) {
+        base = parts[0].substring(0, 8);
+    } else {
+        base = 'user';
+    }
+    // Remove caracteres não alfanuméricos e limita a 8 caracteres
+    base = base.replace(/[^a-z0-9]/g, '').substring(0, 8);
+    const randomDigits = Math.random().toString(36).substring(2, 5).toUpperCase();
+    return (base + randomDigits).toUpperCase();
 };
 
 const UserEditForm: React.FC<UserEditFormProps> = ({ user, isOpen, onClose }) => {

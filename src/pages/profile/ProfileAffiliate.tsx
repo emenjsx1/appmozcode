@@ -7,7 +7,7 @@ import { Zap, Link as LinkIcon, Copy, DollarSign, TrendingUp, Package, RefreshCw
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Input } => '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { supabase } from '@/integrations/supabase/client';
 import { Affiliate, AffiliateEarning, WithdrawRequest } from '@/types/data';
@@ -105,9 +105,9 @@ const ProfileAffiliate: React.FC = () => {
   
   if (!currentUser) return null; // Should be protected by ProfilePage
   
-  // Usamos o auth_uid como ID de referência
-  const affiliateCode = currentUser.auth_uid; 
-  const commissionRate = "10"; // 10% fixo
+  // Usamos o código amigável do registro de afiliado, se existir, senão o auth_uid (fallback)
+  const affiliateCode = affiliateRecord?.code || currentUser.auth_uid; 
+  const commissionRate = affiliateRecord?.commission_rate ? (affiliateRecord.commission_rate * 100).toFixed(0) : "10"; // 10% fixo
   
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -155,12 +155,12 @@ const ProfileAffiliate: React.FC = () => {
       <div className="grid md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Seu Link de Convite</CardTitle>
+            <CardTitle className="text-sm font-medium">Seu Código de Afiliado</CardTitle>
             <LinkIcon className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold flex items-center justify-between">
-                {affiliateCode.substring(0, 8)}...
+                {affiliateCode}
                 <Button size="icon" variant="ghost" onClick={() => handleCopy(generateAffiliateLink(), 'Link de Convite')}>
                     <Copy className="h-4 w-4" />
                 </Button>
@@ -290,7 +290,7 @@ const ProfileAffiliate: React.FC = () => {
       
       {/* Histórico de Ganhos */}
       <Card>
-        <CardHeader><CardTitle className="text-xl flex items-center"><DollarSign className="h-5 w-5 mr-2" /> Histórico de Ganhos (10% de Comissão)</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-xl flex items-center"><DollarSign className="h-5 w-5 mr-2" /> Histórico de Ganhos ({commissionRate}% de Comissão)</CardTitle></CardHeader>
         <CardContent>
             {affiliateEarnings.length === 0 ? (
                 <p className="text-muted-foreground">Nenhum ganho registrado ainda. Compartilhe seu link!</p>
@@ -301,7 +301,7 @@ const ProfileAffiliate: React.FC = () => {
                             <TableHead>Comprador</TableHead>
                             <TableHead>Pedido ID</TableHead>
                             <TableHead className="text-right">Valor Pedido</TableHead>
-                            <TableHead className="text-right">Comissão (10%)</TableHead>
+                            <TableHead className="text-right">Comissão ({commissionRate}%)</TableHead>
                             <TableHead>Data</TableHead>
                             <TableHead className="text-center">Status</TableHead>
                         </TableRow>
