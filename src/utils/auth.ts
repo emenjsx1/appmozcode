@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAffiliateAuthUidByCode } from "./affiliate"; // Importado
 
 export const loginWithEmail = async (email: string, password: string) => {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -16,15 +17,24 @@ export const loginWithEmail = async (email: string, password: string) => {
 };
 
 export const signupWithEmail = async (email: string, password: string, name: string) => {
-  // Tenta obter o referrer_id do localStorage
-  const referrerId = localStorage.getItem("referrer_id");
+  // Tenta obter o código de afiliado (friendly code) do localStorage
+  const affiliateCode = localStorage.getItem("referrer_id");
   
   const optionsData: Record<string, any> = {
     name: name, // This will be available in the auth.users metadata
   };
   
-  if (referrerId) {
-    optionsData.referrer_id = referrerId;
+  if (affiliateCode) {
+    // NOVO: Converte o código amigável para o auth_uid do afiliado
+    const referrerAuthUid = await getAffiliateAuthUidByCode(affiliateCode);
+    
+    if (referrerAuthUid) {
+        // Passa o auth_uid do afiliado para o metadata
+        optionsData.referrer_id = referrerAuthUid; 
+        console.log(`Referral tracked: Code ${affiliateCode} mapped to UID ${referrerAuthUid}`);
+    } else {
+        console.warn(`Referral code ${affiliateCode} not found or inactive.`);
+    }
   }
   
   const { data, error } = await supabase.auth.signUp({ 

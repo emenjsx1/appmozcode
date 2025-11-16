@@ -2,8 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
-import { Link } from 'react-router-dom';
-import { Zap, Link as LinkIcon, Copy, DollarSign, TrendingUp, Package, RefreshCw, Send, Loader2, User } from 'lucide-react';
+import { Link, Navigate } from 'react-router-dom'; // Importando Navigate
+import { Zap, Link as LinkIcon, Copy, DollarSign, TrendingUp, Package, RefreshCw, Send, Loader2, User, AlertTriangle } from 'lucide-react'; // Importando AlertTriangle
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label'; // Importação garantida
 type Payout = WithdrawRequest;
 
 const ProfileAffiliate: React.FC = () => {
-  const { currentUser, affiliates, products, orders, affiliateEarnings, withdrawRequests, users, refetchAllData } = useMarketplace();
+  const { currentUser, affiliates, affiliateEarnings, withdrawRequests, users, refetchAllData } = useMarketplace();
   
   // Encontra o registro de afiliado do usuário logado
   const affiliateRecord = affiliates.find(a => a.user_id === currentUser?.auth_uid);
@@ -105,10 +105,26 @@ const ProfileAffiliate: React.FC = () => {
   
   if (!currentUser) return null; // Should be protected by ProfilePage
   
-  // Usamos o código amigável do registro de afiliado, se existir, senão o auth_uid (fallback)
-  const affiliateCode = affiliateRecord?.code || currentUser.auth_uid; 
+  // Se o usuário não tiver um registro de afiliado, redireciona ou mostra erro
+  if (!affiliateRecord) {
+      return (
+          <Card className="p-6 text-center space-y-4">
+              <AlertTriangle className="h-10 w-10 text-destructive mx-auto" />
+              <CardTitle>Acesso Negado</CardTitle>
+              <CardContent>
+                  <p className="text-muted-foreground">Você não está registrado como afiliado. Se você se cadastrou como afiliado, entre em contato com o suporte.</p>
+                  <Link to="/profile">
+                      <Button className="mt-4">Voltar ao Perfil</Button>
+                  </Link>
+              </CardContent>
+          </Card>
+      );
+  }
+  
+  // Usamos o código amigável do registro de afiliado
+  const affiliateCode = affiliateRecord.code; 
   // Calcula a taxa de comissão em porcentagem
-  const commissionRatePercent = affiliateRecord?.commission_rate ? (affiliateRecord.commission_rate * 100).toFixed(0) : "10"; 
+  const commissionRatePercent = (affiliateRecord.commission_rate * 100).toFixed(0); 
   
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
