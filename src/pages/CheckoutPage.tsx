@@ -128,7 +128,7 @@ const CheckoutPage = () => {
   };
   
   // Função para pré-determinar o status e o tipo de link
-  const determineDeliveryStatus = useCallback(async (productId: string): Promise<{ status: Order['status'], link: string | null }> => {
+  const determineDeliveryStatus = useCallback(async (productId: string, quantity: number): Promise<{ status: Order['status'], link: string | null }> => {
     const productDetails = products.find(p => p.id === productId);
     if (!productDetails) {
         toast.error("Produto não encontrado no catálogo.");
@@ -138,18 +138,17 @@ const CheckoutPage = () => {
     // 1. Constrói a query de busca de credenciais disponíveis
     let query = supabase
         .from('product_items')
-        .select('id')
+        .select('id, delivery_count, max_deliveries')
         .eq('product_id', productId)
-        .eq('is_available', true)
-        .limit(1); 
+        .eq('is_available', true);
         
-    if (productDetails.delivery_model === 'fixed') {
-        // Modelo Fixed: Busca APENAS UMA credencial que ainda não atingiu o limite
-        query = supabase
-            .from('product_items')
-            .select('id')
-            .eq('product_id', productId)
-            .eq('is_available', true)
+    if (productDetails.delivery_model === 'unit') {
+        // Modelo Unit: Precisa de pelo menos 'quantity' itens disponíveis
+        // A verificação de estoque já foi feita no contexto, mas aqui garantimos que há itens.
+        query = query.limit(quantity); 
+    } else if (productDetails.delivery_model === 'fixed') {
+        // Modelo Fixed: Precisa de APENAS UMA credencial que ainda não atingiu o limite
+        query = query
             .lt('delivery_count', productDetails.max_deliveries)
             .limit(1);
     }
@@ -160,7 +159,12 @@ const CheckoutPage = () => {
         console.error("[Checkout] Erro ao buscar credenciais:", fetchError);
     }
         
-    if (availableItems && availableItems.length > 0) { 
+    // Verifica se a quantidade necessária foi encontrada
+    const isAvailable = productDetails.delivery_model === 'unit' 
+        ? (availableItems?.length || 0) >= quantity
+        : (availableItems?.length || 0) > 0;
+        
+    if (isAvailable) { 
         console.log("[Checkout] Credenciais ENCONTRADAS. Status: Completed.");
         // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
         return { status: 'Completed', link: 'internal_deliverable' };
@@ -301,17 +305,21 @@ const CheckoutPage = () => {
         phone: phone,
     };
     
-    // 1. Determina o status de entrega (usando o primeiro item do carrinho para verificação)
-    const firstItem = cart[0];
+    // 1. Determina o status de entrega (Verifica TODOS os itens do carrinho)
     let determinedStatus: Order['status'] = 'Completed';
     let determinedLinkType: string | null = null;
     
     try {
-        // Se houver mais de um item, assumimos que todos devem ter credenciais
-        // Se a verificação falhar para o primeiro item, o pedido será Pendente.
-        const deliveryCheck = await determineDeliveryStatus(firstItem.id);
-        determinedStatus = deliveryCheck.status;
-        determinedLinkType = deliveryCheck.link;
+        for (const item of cart) {
+            const deliveryCheck = await determineDeliveryStatus(item.id, item.quantity);
+            if (deliveryCheck.status === 'Pending') {
+                determinedStatus = 'Pending';
+                determinedLinkType = null;
+                break; // Se um item falhar, todo o pedido é Pendente
+            }
+            // Se todos os itens passarem, o link será o do último item verificado (deve ser 'internal_deliverable')
+            determinedLinkType = deliveryCheck.link;
+        }
         setFinalOrderStatus(determinedStatus);
         
         // 2. Envia status WAITING_PAYMENT para Utmify (com try/catch)
@@ -386,8 +394,17 @@ const CheckoutPage = () => {
     setPaymentStatus('processing');
     
     const tempOrderId = Date.now().toString(); 
-    const firstItem = cart[0];
-    const { link: determinedLinkType } = await determineDeliveryStatus(firstItem.id);
+    
+    // Verifica o status de entrega novamente (apenas para fins de log)
+    let determinedLinkType: string | null = null;
+    for (const item of cart) {
+        const deliveryCheck = await determineDeliveryStatus(item.id, item.quantity);
+        if (deliveryCheck.status === 'Pending') {
+            determinedLinkType = null;
+            break;
+        }
+        determinedLinkType = deliveryCheck.link;
+    }
     
     try {
         // 1. Atualiza o perfil do usuário (nome e telefone)
