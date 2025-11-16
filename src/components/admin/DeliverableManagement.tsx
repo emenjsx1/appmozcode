@@ -12,6 +12,7 @@ import { format, isPast } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'; // IMPORTAÇÃO CORRIGIDA
 
 interface DeliverableManagementProps {
   productId: string; 
