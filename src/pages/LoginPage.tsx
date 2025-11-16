@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMarketplace } from "@/context/MarketplaceContext";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import LoginForm from "@/components/LoginForm";
 import SignupForm from "@/components/SignupForm";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,12 @@ import { LogIn, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const LoginPage = () => {
-  const [isLoginView, setIsLoginView] = useState(true);
+  const [searchParams] = useSearchParams();
+  const isReferral = searchParams.get('ref') !== null;
+  
+  // Define o estado inicial: Cadastro se houver 'ref', caso contrário, Login.
+  const [isLoginView, setIsLoginView] = useState(!isReferral);
+  
   const { currentUser, loadingAuth } = useMarketplace();
   const navigate = useNavigate();
 

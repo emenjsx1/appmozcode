@@ -116,9 +116,9 @@ const ProfileAffiliate: React.FC = () => {
   
   // Geração de Links de Afiliado
   const generateAffiliateLink = () => {
-    // Usando o domínio de produção para garantir que o rastreamento funcione corretamente
+    // O link agora aponta diretamente para a página de login/cadastro
     const baseUrl = "https://mozcodes.space"; 
-    return `${baseUrl}/?ref=${affiliateCode}`;
+    return `${baseUrl}/login?ref=${affiliateCode}`;
   };
   
   const getPayoutStatusBadge = (status: Payout['status']) => {
