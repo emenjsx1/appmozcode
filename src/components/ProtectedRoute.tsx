@@ -2,7 +2,6 @@ import React from "react";
 import { Navigate } from "react-router-dom";
 import { useMarketplace } from "@/context/MarketplaceContext";
 import { toast } from "sonner";
-import PageLoader from "@/components/PageLoader"; // Importando o loader
 
 interface ProtectedRouteProps {
   children: React.ReactNode;

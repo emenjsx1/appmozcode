@@ -20,8 +20,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   
   return (
     <div className="flex flex-col min-h-screen">
-      {/* Renderiza o loader se a página ou a autenticação estiverem carregando */}
-      {isLoading && <PageLoader />} 
+      {/* Renderiza o loader incondicionalmente, controlando a visibilidade via prop */}
+      <PageLoader isVisible={isLoading} /> 
       <Header />
       {/* Ajustando o padding superior para compensar o cabeçalho fixo (h-20 mobile + search bar, h-24 desktop + nav) */}
       <main className="flex-grow px-4 md:px-6 py-8 pb-20 lg:pb-8 max-w-screen-2xl mx-auto w-full pt-[70px] lg:pt-[70px]">
