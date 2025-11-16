@@ -31,16 +31,22 @@ interface TicketEmailData {
   adminResponse: string;
 }
 
-type EmailType = 'order_confirmation' | 'order_pending' | 'order_cancelled' | 'ticket_response' | 'manual_email' | 'welcome_signup'; // Adicionando novos tipos
-
 interface ManualEmailData {
     subject: string;
     body: string;
 }
 
+// NOVO TIPO
+interface WelcomeSignupData {
+    customerName: string;
+    loginLink: string;
+}
+
+type EmailType = 'order_confirmation' | 'order_pending' | 'order_cancelled' | 'ticket_response' | 'manual_email' | 'welcome_signup'; // Adicionando novos tipos
+
 interface SendEmailPayload {
   type: EmailType;
-  data: OrderEmailData | OrderPendingData | OrderCancelledData | TicketEmailData | ManualEmailData;
+  data: OrderEmailData | OrderPendingData | OrderCancelledData | TicketEmailData | ManualEmailData | WelcomeSignupData;
   recipientEmail: string;
 }
 

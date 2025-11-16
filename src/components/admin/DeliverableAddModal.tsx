@@ -1,1 +1,0 @@
-<dyad-delete path="src/components/admin/DeliverableAddModal.tsx"></dyad-delete>

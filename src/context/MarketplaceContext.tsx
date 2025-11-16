@@ -3,7 +3,7 @@ import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticke
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries } from "@/hooks/use-supabase-data";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth";
 import { formatMetical } from '@/lib/formatters';
@@ -546,7 +546,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                       order_id: orderId,
                       user_id: authUid,
                       product_item_id: allocatedItem.itemId,
-                  })
+                  }).select() // FIX 2: Added .select()
               );
               
               itemsToUpdate.add(allocatedItem.itemId);
@@ -559,7 +559,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (productDetail?.delivery_model === 'unit') {
                   // Modelo Unit: Marca como indisponível usando RPC
                   itemUpdatePromises.push(
-                      supabase.rpc('mark_product_item_unavailable', { item_id: itemId })
+                      supabase.rpc('mark_product_item_unavailable', { item_id: itemId }).select() // FIX 3: Added .select()
                   );
               } else if (productDetail?.delivery_model === 'fixed') {
                   // Modelo Fixed: Incrementa o contador de entregas usando RPC
@@ -572,7 +572,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                   // Assumindo que o RPC incrementa +1, vamos chamá-lo N vezes.
                   for (let i = 0; i < totalQuantityForThisItem; i++) {
                       itemUpdatePromises.push(
-                          supabase.rpc('increment_delivery_count', { item_id: itemId })
+                          supabase.rpc('increment_delivery_count', { item_id: itemId }).select() // FIX 4: Added .select()
                       );
                   }
               }

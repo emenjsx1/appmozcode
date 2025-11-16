@@ -2,7 +2,7 @@ import * as React from 'react';
 
 interface SearchCommandContextType {
   isSearchOpen: boolean;
-  setSearchOpen: (open: boolean) => void;
+  setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleSearch: () => void;
 }
 
