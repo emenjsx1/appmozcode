@@ -15,6 +15,9 @@ interface HeroBannerProps {
 }
 
 const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLink, mobileImageUrl, desktopImageUrl }) => {
+  // Verifica se há algum texto para exibir
+  const hasText = title || subtitle;
+  
   return (
     <div className="w-full overflow-hidden rounded-xl shadow-xl">
       {/* Container que define a proporção: 4/3 no mobile, 5/2 (1500x600) no desktop */}
@@ -42,14 +45,18 @@ const HeroBanner: React.FC<HeroBannerProps> = ({ title, subtitle, ctaText, ctaLi
             "bg-gradient-to-r from-black/40 to-transparent" 
         )}>
           <div className="max-w-lg text-white space-y-3">
-            <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight drop-shadow-lg">
-              {title}
-            </h2>
-            <p className="text-base sm:text-lg drop-shadow-md">
-              {subtitle}
-            </p>
+            {title && (
+                <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight drop-shadow-lg">
+                    {title}
+                </h2>
+            )}
+            {subtitle && (
+                <p className="text-base sm:text-lg drop-shadow-md">
+                    {subtitle}
+                </p>
+            )}
             <Link to={ctaLink}>
-              <Button size="lg" className="bg-white text-primary hover:bg-gray-100 mt-4">
+              <Button size="lg" className={cn("bg-white text-primary hover:bg-gray-100", hasText ? "mt-4" : "mt-0")}>
                 {ctaText} <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>

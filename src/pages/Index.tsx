@@ -60,8 +60,8 @@ const Index = () => {
       
       {/* Hero Banner */}
       <HeroBanner 
-        title="As Melhores Ofertas Estão Aqui!"
-        subtitle="Explore nosso catálogo de produtos digitais com segurança e rapidez."
+        title=""
+        subtitle=""
         ctaText="Ver Catálogo"
         ctaLink="/category/destaques" // Aponta para a nova categoria 'destaques'
         mobileImageUrl="/MOB.png" // Imagem para mobile (4:3)
