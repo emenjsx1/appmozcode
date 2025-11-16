@@ -262,9 +262,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const addToCart = (product: Product, quantity: number, selectedPlan?: string, planPrice?: number) => {
     // 1. Verificação de Estoque antes de adicionar
     const productDetails = products.find(p => p.id === product.id);
-    if (productDetails && productDetails.stock < quantity) {
-        toast.error(`Estoque insuficiente para ${product.title}. Disponível: ${productDetails.stock}`);
-        return;
+    if (productDetails) {
+        // Se for modelo 'unit', o estoque é o número de credenciais disponíveis
+        if (productDetails.delivery_model === 'unit' && productDetails.stock < quantity) {
+            toast.error(`Estoque insuficiente para ${product.title}. Disponível: ${productDetails.stock}`);
+            return;
+        }
+        // Se for modelo 'fixed', o estoque é manual e não deve ser verificado aqui (assumimos que o admin gerencia o limite de max_deliveries)
     }
     
     setCart(prevCart => {
@@ -275,7 +279,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       
       if (existingItem) {
         // 2. Verificação de Estoque ao aumentar quantidade
-        if (productDetails && productDetails.stock < existingItem.quantity + quantity) {
+        if (productDetails && productDetails.delivery_model === 'unit' && productDetails.stock < existingItem.quantity + quantity) {
             toast.error(`A quantidade máxima para ${product.title} é ${productDetails.stock}.`);
             return prevCart; // Não altera o carrinho
         }
@@ -307,7 +311,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             const productDetails = products.find(p => p.id === productId);
             
             // 3. Verificação de Estoque ao atualizar quantidade
-            if (productDetails && newQuantity > productDetails.stock) {
+            if (productDetails && productDetails.delivery_model === 'unit' && newQuantity > productDetails.stock) {
                 toast.error(`A quantidade máxima para ${item.title} é ${productDetails.stock}.`);
                 return item; // Retorna o item sem alteração
             }
@@ -384,20 +388,16 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           const productDetails = products.find(p => p.id === item.id);
           if (!productDetails) throw new Error(`Produto ${item.title} não encontrado.`);
           
-          // Apenas verifica o estoque se o modelo for 'unit'
+          // Se for modelo 'unit', o estoque é o número de credenciais disponíveis
           if (productDetails.delivery_model === 'unit' && productDetails.stock < item.quantity) {
-              throw new Error(`Estoque insuficiente para ${item.title}. Disponível: ${productDetails.stock}.`);
+              throw new Error(`Credenciais insuficientes para ${item.title}. Disponível: ${productDetails.stock}.`);
           }
           
-          // Prepara a atualização de estoque (apenas para 'fixed' se for manual, ou 'unit' se for necessário)
-          // Para 'unit', o estoque é atualizado pela alocação de credenciais abaixo.
-          // Para 'fixed', o estoque é manual e não deve ser reduzido pela quantidade de itens no carrinho.
-          if (productDetails.delivery_model === 'fixed') {
-              // Se for fixed, não reduzimos o stock do produto, pois ele é manual.
-              // A alocação de credenciais abaixo cuidará do delivery_count.
-          } else {
+          // Prepara a atualização de estoque (apenas para 'unit' se for necessário)
+          if (productDetails.delivery_model === 'unit') {
               stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
           }
+          // Se for 'fixed', o estoque é manual e não é reduzido aqui.
       }
       
       // --- NOVO: Lógica de Alocação de Credenciais (Product Items) ---
@@ -435,7 +435,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               }
               
               if (availableItems.length === 0) {
-                  throw new Error(`Credenciais insuficientes para ${cartItem.title}. Disponível: 0.`);
+                  // Se for modelo 'unit', a mensagem de erro é sobre credenciais insuficientes
+                  if (productDetails.delivery_model === 'unit') {
+                      throw new Error(`Credenciais insuficientes para ${cartItem.title}. Disponível: 0.`);
+                  }
+                  // Se for modelo 'fixed', a mensagem de erro é sobre limite atingido ou falta de credenciais
+                  if (productDetails.delivery_model === 'fixed') {
+                      throw new Error(`Nenhuma credencial de acesso fixo disponível para ${cartItem.title}. Limite de uso atingido ou credencial não cadastrada.`);
+                  }
               }
               
               // 2. Aloca e prepara para atualização

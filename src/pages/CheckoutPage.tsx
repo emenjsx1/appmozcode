@@ -72,9 +72,12 @@ const CheckoutPage = () => {
       if (isUnavailable) {
         return { id: item.id, message: `Produto indisponível (${productDetails?.status}).` };
       }
-      if (item.quantity > maxStock) {
-        return { id: item.id, message: `Quantidade excede o estoque. Máximo: ${maxStock}.` };
+      // A verificação de estoque para 'unit' é feita no contexto, mas aqui verificamos se o estoque manual de 'fixed' é 0
+      if (productDetails?.delivery_model === 'fixed' && maxStock <= 0) {
+          return { id: item.id, message: `Estoque manual esgotado.` };
       }
+      // Se for modelo 'unit', a verificação de quantidade vs stock é feita no contexto/cartpage
+      
       return null;
     }).filter(issue => issue !== null);
   }, [cart, products]);
@@ -126,32 +129,48 @@ const CheckoutPage = () => {
   
   // Função para pré-determinar o status e o tipo de link
   const determineDeliveryStatus = useCallback(async (productId: string): Promise<{ status: Order['status'], link: string | null }> => {
-    // Assumimos que todos os produtos são de credenciais.
+    const productDetails = products.find(p => p.id === productId);
+    if (!productDetails) {
+        toast.error("Produto não encontrado no catálogo.");
+        return { status: 'Pending', link: null };
+    }
     
-    // 1. Verifica se o deliverable existe usando a tabela deliverables
-    console.log(`[Checkout] Verificando credenciais para Product ID: ${productId}`);
-    
-    const { data: deliverableData, error: deliverableError } = await supabase
-        .from('deliverables') 
+    // 1. Constrói a query de busca de credenciais disponíveis
+    let query = supabase
+        .from('product_items')
         .select('id')
         .eq('product_id', productId)
+        .eq('is_available', true)
         .limit(1); 
         
-    if (deliverableError && deliverableError.code !== 'PGRST116') {
-        console.error("[Checkout] Erro ao buscar deliverable:", deliverableError);
+    if (productDetails.delivery_model === 'fixed') {
+        // Modelo Fixed: Busca APENAS UMA credencial que ainda não atingiu o limite
+        query = supabase
+            .from('product_items')
+            .select('id')
+            .eq('product_id', productId)
+            .eq('is_available', true)
+            .lt('delivery_count', productDetails.max_deliveries)
+            .limit(1);
+    }
+    
+    const { data: availableItems, error: fetchError } = await query;
+        
+    if (fetchError && fetchError.code !== 'PGRST116') {
+        console.error("[Checkout] Erro ao buscar credenciais:", fetchError);
     }
         
-    if (deliverableData && deliverableData.length > 0) { 
+    if (availableItems && availableItems.length > 0) { 
         console.log("[Checkout] Credenciais ENCONTRADAS. Status: Completed.");
         // Credenciais configuradas: Pedido será 'Completed' e linka para a rota interna
         return { status: 'Completed', link: 'internal_deliverable' };
     } else {
-        console.log("[Checkout] Credenciais NÃO ENCONTRADAS. Status: Pending.");
+        console.log("[Checkout] Credenciais NÃO ENCONTRADAS ou limite atingido. Status: Pending.");
         // Credenciais NÃO encontradas: Pedido será 'Pending'
-        toast.warning("Credenciais de entrega não configuradas. O pedido será marcado como Pendente para revisão do Admin.");
+        toast.warning("Credenciais de entrega não configuradas ou limite de uso atingido. O pedido será marcado como Pendente para revisão do Admin.");
         return { status: 'Pending', link: null };
     }
-  }, []);
+  }, [products]);
 
 
   const createOrderAndNotify = useCallback(async (
@@ -282,12 +301,14 @@ const CheckoutPage = () => {
         phone: phone,
     };
     
+    // 1. Determina o status de entrega (usando o primeiro item do carrinho para verificação)
     const firstItem = cart[0];
     let determinedStatus: Order['status'] = 'Completed';
     let determinedLinkType: string | null = null;
     
     try {
-        // 1. Determina o status de entrega
+        // Se houver mais de um item, assumimos que todos devem ter credenciais
+        // Se a verificação falhar para o primeiro item, o pedido será Pendente.
         const deliveryCheck = await determineDeliveryStatus(firstItem.id);
         determinedStatus = deliveryCheck.status;
         determinedLinkType = deliveryCheck.link;
