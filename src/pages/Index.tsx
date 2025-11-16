@@ -64,7 +64,7 @@ const Index = () => {
         subtitle="Descontos de até 50% em todos os softwares e créditos premium. Não perca!"
         ctaText="Ver Ofertas"
         ctaLink="/category/destaques" // Aponta para a nova categoria 'destaques'
-        imageUrl="/placeholder.svg" // Usando a imagem de placeholder genérica
+        imageUrl="/PC.png" // Usando a nova imagem
       />
 
       <h1 className="text-3xl sm:text-4xl font-bold text-center mb-8">
