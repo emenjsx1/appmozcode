@@ -6,7 +6,7 @@ import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as supabaseLogout } from "@/utils/auth";
-import { formatMetical } from '@/lib/formatters';
+import { formatMetical } from "@/lib/formatters";
 import { sendEmailNotification } from "@/utils/email";
 
 // --- Tipos ---
@@ -399,15 +399,21 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (!productDetails) continue;
 
               // 1. Busca credenciais disponíveis
-              const { data: availableItems, error: fetchError } = await supabase
+              let query = supabase
                   .from('product_items')
                   .select('id, delivery_count, max_deliveries')
                   .eq('product_id', cartItem.id)
-                  .eq('is_available', true)
-                  .or(
-                      `delivery_model.eq.unit,and(delivery_model.eq.fixed,delivery_count.lt.${productDetails.max_deliveries})`
-                  )
-                  .limit(cartItem.quantity); // Tenta pegar a quantidade necessária
+                  .eq('is_available', true);
+                  
+              // CORREÇÃO: Aplicar filtro de delivery_count apenas se o modelo for 'fixed'
+              if (productDetails.delivery_model === 'fixed') {
+                  query = query.lt('delivery_count', productDetails.max_deliveries);
+              }
+              
+              // Limita a quantidade necessária
+              query = query.limit(cartItem.quantity);
+
+              const { data: availableItems, error: fetchError } = await query;
 
               if (fetchError) throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
               
