@@ -27,11 +27,13 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     
   // 2. Cálculo do Estoque Real
   const realStock = useMemo(() => {
-    if (product.delivery_model === 'unit') {
+    // Se o usuário for admin E tivermos a lista completa de itens (productItems.length > 0), usamos a contagem dinâmica.
+    if (product.delivery_model === 'unit' && productItems.length > 0) {
         // Para modelo 'unit', o estoque é o número de credenciais disponíveis
         return productItems.filter(item => item.product_id === product.id && item.is_available).length;
     }
-    // Para modelo 'fixed', usamos o campo stock do produto (que deve ser 0 ou 1)
+    // Caso contrário (usuário não-admin ou productItems não carregado), confiamos no campo stock do produto, 
+    // que deve ser mantido atualizado pelo admin/sistema.
     return product.stock; 
   }, [product.delivery_model, product.stock, product.id, productItems]);
     
