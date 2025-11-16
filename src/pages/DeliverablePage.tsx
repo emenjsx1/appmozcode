@@ -30,6 +30,22 @@ O novo acesso será reenviado pelo entregador ou atualizado automaticamente na p
 💬 Se tiver dificuldade de acesso, contacte o suporte pelo WhatsApp: 258834175268
 `;
 
+// Tipo para o resultado da View (simplificado)
+interface UserDeliverableView {
+    product_item_id: string;
+    product_id: string;
+    platform: string;
+    email: string | null;
+    password: string | null;
+    access_link: string | null;
+    delivery_type: 'credentials' | 'link';
+    expiry_date: string | null;
+    rules_text: string | null;
+    delivery_agent: string | null; // Não está na view, mas é necessário para o componente
+    order_id: string;
+    user_id: string;
+}
+
 // Componente auxiliar para exibir detalhes
 interface DetailItemProps {
     icon: React.ElementType;
@@ -86,7 +102,7 @@ const DeliverablePage: React.FC = () => {
   const { currentUser, products, addToCart } = useMarketplace();
   
   // O deliverable agora é o ProductItem específico entregue ao usuário
-  const [productItem, setProductItem] = useState<ProductItem | null>(null); 
+  const [deliverableData, setDeliverableData] = useState<UserDeliverableView | null>(null); 
   const [product, setProduct] = useState<any>(null); 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -101,10 +117,10 @@ const DeliverablePage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     
-    // 1. Buscar o Pedido e o ProductItem ID entregue
+    // 1. Buscar o Pedido e o Status
     const { data: orderData, error: orderError } = await supabase
         .from('orders')
-        .select('id, user_id, status, order_items(product_id)')
+        .select('id, user_id, status')
         .eq('id', orderId)
         .single();
         
@@ -128,54 +144,31 @@ const DeliverablePage: React.FC = () => {
         return;
     }
     
-    // 2. Extrair o ID do Produto
-    const orderItems = orderData.order_items as { product_id: string }[];
-    const productId = orderItems?.[0]?.product_id;
-    
-    if (!productId) {
-        setError("Nenhum produto encontrado neste pedido.");
+    // 2. Buscar a Credencial usando a View Segura
+    const { data: viewData, error: viewError } = await supabase
+        .from('user_deliverables_view')
+        .select('*')
+        .eq('order_id', orderId)
+        .single();
+        
+    if (viewError && viewError.code !== 'PGRST116') {
+        console.error("Erro ao buscar Credencial na View:", viewError);
+        setError("Erro ao carregar detalhes de entrega: " + viewError.message);
         setIsLoading(false);
         return;
     }
     
-    // 3. Buscar detalhes completos do produto (para preço/planos de renovação)
-    const productDetails = products.find(p => p.id === productId);
-    setProduct(productDetails);
-    
-    // 4. Buscar o registro de Delivery para este pedido e usuário
-    const { data: deliveryData, error: deliveryError } = await supabase
-        .from('deliveries')
-        .select('product_item_id')
-        .eq('order_id', orderId)
-        .eq('user_id', currentUser.auth_uid)
-        .limit(1);
-        
-    if (deliveryError || deliveryData.length === 0) {
+    if (!viewData) {
         setError("Nenhuma credencial de acesso registrada para este pedido. Contacte o suporte.");
         setIsLoading(false);
         return;
     }
     
-    const productItemId = deliveryData[0].product_item_id;
+    setDeliverableData(viewData as UserDeliverableView);
     
-    // 5. Buscar o ProductItem (Credencial) específico
-    const { data: itemData, error: itemError } = await supabase
-        .from('product_items')
-        .select('*')
-        .eq('id', productItemId)
-        .single();
-
-    if (itemError && itemError.code !== 'PGRST116') {
-      console.error("Erro ao buscar ProductItem:", itemError);
-      setError("Erro ao carregar detalhes de entrega: " + itemError.message);
-    }
-    
-    if (itemData) {
-      setProductItem(itemData as ProductItem); 
-    } else {
-      setError("Credenciais de acesso não encontradas (Item removido ou erro de DB).");
-      setProductItem(null);
-    }
+    // 3. Buscar detalhes completos do produto (para preço/planos de renovação)
+    const productDetails = products.find(p => p.id === viewData.product_id);
+    setProduct(productDetails);
     
     setIsLoading(false);
   }, [orderId, currentUser, products]);
@@ -212,10 +205,10 @@ const DeliverablePage: React.FC = () => {
   }, 'suporte', productName);
   
   // Lógica de cálculo de datas
-  const expiryDate = productItem?.expiry_date ? new Date(productItem.expiry_date) : null;
+  const expiryDate = deliverableData?.expiry_date ? new Date(deliverableData.expiry_date) : null;
   const isExpired = expiryDate ? isPast(expiryDate) : false;
   const formattedExpiryDate = expiryDate ? format(expiryDate, 'dd MMMM yyyy', { locale: ptBR }) : 'N/A';
-  const rulesText = productItem?.rules_text || DEFAULT_RULES;
+  const rulesText = deliverableData?.rules_text || DEFAULT_RULES;
 
   if (isLoading) {
     return (
@@ -226,7 +219,7 @@ const DeliverablePage: React.FC = () => {
     );
   }
   
-  if (error || !productItem) {
+  if (error || !deliverableData) {
     // Se houver erro OU se o status não for Completed (tratado acima)
     return (
         <div className="flex justify-center items-center min-h-[60vh]">
@@ -277,11 +270,11 @@ const DeliverablePage: React.FC = () => {
             {/* Credenciais */}
             <Card>
                 <CardHeader><CardTitle className="text-xl">
-                    {productItem.delivery_type === 'link' ? 'Link de Acesso Direto' : 'Credenciais de Acesso'}
+                    {deliverableData.delivery_type === 'link' ? 'Link de Acesso Direto' : 'Credenciais de Acesso'}
                 </CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid md:grid-cols-2 gap-4">
-                        <DetailItem icon={Key} label="Plataforma" value={productItem.platform} onCopy={() => handleCopy(productItem.platform, 'Plataforma')} />
+                        <DetailItem icon={Key} label="Plataforma" value={deliverableData.platform} onCopy={() => handleCopy(deliverableData.platform, 'Plataforma')} />
                         <DetailItem 
                             icon={Calendar} 
                             label="Renovação Prevista" 
@@ -293,17 +286,17 @@ const DeliverablePage: React.FC = () => {
                     
                     <Separator />
                     
-                    {productItem.delivery_type === 'credentials' ? (
+                    {deliverableData.delivery_type === 'credentials' ? (
                         <div className="grid md:grid-cols-2 gap-4">
-                            <DetailItem icon={Mail} label="E-mail" value={productItem.email || 'N/A'} onCopy={() => handleCopy(productItem.email || '', 'E-mail')} isMonospace={true} />
-                            <DetailItem icon={Key} label="Senha" value={productItem.password || 'N/A'} onCopy={() => handleCopy(productItem.password || '', 'Senha')} isMonospace={true} />
+                            <DetailItem icon={Mail} label="E-mail" value={deliverableData.email || 'N/A'} onCopy={() => handleCopy(deliverableData.email || '', 'E-mail')} isMonospace={true} />
+                            <DetailItem icon={Key} label="Senha" value={deliverableData.password || 'N/A'} onCopy={() => handleCopy(deliverableData.password || '', 'Senha')} isMonospace={true} />
                         </div>
                     ) : (
                         <DetailItem 
                             icon={LinkIcon} 
                             label="Link de Acesso" 
-                            value={productItem.access_link || 'N/A'} 
-                            onCopy={() => handleCopy(productItem.access_link || '', 'Link de Acesso')} 
+                            value={deliverableData.access_link || 'N/A'} 
+                            onCopy={() => handleCopy(deliverableData.access_link || '', 'Link de Acesso')} 
                             isLink={true}
                         />
                     )}
@@ -311,7 +304,7 @@ const DeliverablePage: React.FC = () => {
                     <Separator />
                     
                     <div className="grid md:grid-cols-2 gap-4">
-                        <DetailItem icon={User} label="Entregador" value={productItem.delivery_agent || 'MOZCODES'} />
+                        <DetailItem icon={User} label="Entregador" value={deliverableData.delivery_agent || 'MOZCODES'} />
                         <div className="space-y-2">
                             <p className="text-sm font-medium text-muted-foreground flex items-center"><MessageSquare className="h-4 w-4 mr-2" /> Suporte (WhatsApp)</p>
                             <a href={SUPPORT_LINK} target="_blank" rel="noopener noreferrer">
