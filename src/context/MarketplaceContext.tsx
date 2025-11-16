@@ -1,13 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery } from "@/types/data";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client"; // CORRIGIDO
+import { supabase } from "@/integrations/supabase/client";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries } from "@/hooks/use-supabase-data";
 import { useQueryClient } from "@tanstack/react-query";
-import { logout as supabaseLogout } from "@/utils/auth"; // Import the utility
-import { formatMetical } from '@/lib/formatters'; // <-- IMPORTAÇÃO ADICIONADA
-import { sendEmailNotification } from "@/utils/email"; // Importação adicionada
+import { logout as supabaseLogout } from "@/utils/auth";
+import { formatMetical } from '@/lib/formatters';
+import { sendEmailNotification } from "@/utils/email";
 
 // --- Tipos ---
 export type CartItem = Product & { quantity: number; selectedPlan?: string; planPrice?: number };
@@ -351,7 +351,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   
   const removeCoupon = () => {
     setAppliedCoupon(null);
-    toast.info("Cupom removido.");
   };
   
   // Cálculo do Desconto
@@ -363,7 +362,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (appliedCoupon.discount_type === 'percentage') {
         return subtotal * (appliedCoupon.discount_value / 100);
     } else if (appliedCoupon.discount_type === 'fixed') {
-        return appliedCoupon.discount_value;
+        return appliedtotal.discount_value;
     }
     return 0;
   }, [cart, appliedCoupon]);
@@ -391,6 +390,45 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
       }
       
+      // --- NOVO: Lógica de Alocação de Credenciais (Product Items) ---
+      const allocatedItems: { productId: string; itemId: string; quantity: number }[] = [];
+      
+      if (status === 'Completed') {
+          for (const cartItem of cart) {
+              const productDetails = products.find(p => p.id === cartItem.id);
+              if (!productDetails) continue;
+
+              // 1. Busca credenciais disponíveis
+              const { data: availableItems, error: fetchError } = await supabase
+                  .from('product_items')
+                  .select('id, delivery_count, max_deliveries')
+                  .eq('product_id', cartItem.id)
+                  .eq('is_available', true)
+                  .or(
+                      `delivery_model.eq.unit,and(delivery_model.eq.fixed,delivery_count.lt.${productDetails.max_deliveries})`
+                  )
+                  .limit(cartItem.quantity); // Tenta pegar a quantidade necessária
+
+              if (fetchError) throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
+              
+              if (availableItems.length < cartItem.quantity) {
+                  // Se não houver credenciais suficientes, falha o checkout (ou muda para Pending)
+                  throw new Error(`Estoque de credenciais insuficiente para ${cartItem.title}. Disponível: ${availableItems.length}.`);
+              }
+              
+              // 2. Aloca e prepara para atualização
+              for (let i = 0; i < cartItem.quantity; i++) {
+                  allocatedItems.push({
+                      productId: cartItem.id,
+                      itemId: availableItems[i].id,
+                      quantity: 1, // Sempre 1 por item alocado
+                  });
+              }
+          }
+      }
+      // --- FIM da Lógica de Alocação ---
+      
+      
       // 1. Cria o Pedido (Order)
       let finalDownloadLink = downloadLink;
       
@@ -403,8 +441,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           payment_method: paymentMethod,
           payment_ref: paymentRef, 
           download_link: finalDownloadLink, 
-          // NOVO: Campos de Afiliado e Cupom (Adicionar ao schema do DB se necessário, mas por enquanto, apenas no contexto)
-          // Para simplificar, vamos assumir que o registro de comissão e uso do cupom é feito aqui.
         })
         .select()
         .single();
@@ -448,19 +484,57 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (couponUpdateError) console.error("Failed to update coupon usage:", couponUpdateError);
           }
           
-          // 1e. Registra a comissão do afiliado (Simulação: Apenas loga, o registro real precisaria de uma tabela de transações)
+          // 1e. Registra a comissão do afiliado (Simulação: Apenas loga)
           if (affiliateCode) {
               const affiliateDetails = affiliates.find(a => a.code === affiliateCode);
               if (affiliateDetails) {
                   const commissionAmount = finalTotal * affiliateDetails.commission_rate;
                   console.log(`[AFILIADO] Comissão de ${formatMetical(commissionAmount)} registrada para o código ${affiliateCode}.`);
-                  // Aqui você faria a inserção na tabela de transações/comissões
               }
           }
+          
+          // --- NOVO: 2. Registra Entregas e Atualiza Product Items ---
+          const deliveryPromises: Promise<any>[] = [];
+          const itemUpdatePromises: Promise<any>[] = [];
+          
+          for (const allocatedItem of allocatedItems) {
+              // a) Registrar a entrega
+              deliveryPromises.push(
+                  supabase.from('deliveries').insert({
+                      order_id: orderId,
+                      user_id: authUid,
+                      product_item_id: allocatedItem.itemId,
+                  })
+              );
+              
+              // b) Atualizar o Product Item (is_available ou delivery_count)
+              const productDetail = products.find(p => p.id === allocatedItem.productId);
+              
+              if (productDetail?.delivery_model === 'unit') {
+                  // Modelo Unit: Marca como indisponível
+                  itemUpdatePromises.push(
+                      supabase.from('product_items')
+                          .update({ is_available: false })
+                          .eq('id', allocatedItem.itemId)
+                  );
+              } else if (productDetail?.delivery_model === 'fixed') {
+                  // Modelo Fixed: Incrementa o contador de entregas
+                  itemUpdatePromises.push(
+                      supabase.rpc('increment_delivery_count', { item_id: allocatedItem.itemId })
+                  );
+              }
+          }
+          
+          // Executa todas as operações de entrega e atualização de itens
+          const deliveryResults = await Promise.all([...deliveryPromises, ...itemUpdatePromises]);
+          deliveryResults.forEach(result => {
+              if (result.error) throw new Error(`Falha na entrega/atualização de credencial: ${result.error.message}`);
+          });
+          // --- FIM da Lógica de Entrega ---
       }
 
 
-      // 2. Cria os Itens do Pedido (Order Items)
+      // 3. Cria os Itens do Pedido (Order Items)
       const orderItemsPayload = cart.map(item => ({
         order_id: orderId,
         product_id: item.id,
@@ -476,7 +550,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       if (itemsError) throw new Error(itemsError.message);
       
-      // 3. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
+      // 4. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
       if (status === 'Completed') {
           const updatePromises = stockUpdates.map(update => 
               supabase.from('products')
@@ -489,7 +563,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           });
       }
       
-      // 4. Prepara e envia o e-mail de confirmação
+      // 5. Prepara e envia o e-mail de confirmação
       const emailData = {
           customerName: currentUser.full_name,
           orderId: orderId,
@@ -504,7 +578,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           }))
       };
       
-      // --- LOGGING DO ERRO DE E-MAIL ---
       try {
           await sendEmailNotification({
               type: 'order_confirmation',
@@ -513,9 +586,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           });
       } catch (emailError) {
           console.error("FATAL ERROR: Failed to send order confirmation email:", emailError);
-          // Não lançamos o erro fatal aqui para não interromper o checkout, mas logamos.
       }
-      // --- FIM DO LOGGING DO ERRO DE E-MAIL ---
 
 
       setCart([]);
@@ -525,6 +596,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       queryClient.invalidateQueries({ queryKey: ['all_products'] });
       queryClient.invalidateQueries({ queryKey: ['admin_notifications'] }); // Invalida notificações
       queryClient.invalidateQueries({ queryKey: ['coupons'] }); // Invalida cupons para atualizar o uso
+      queryClient.invalidateQueries({ queryKey: ['product_items'] }); // Invalida credenciais
+      queryClient.invalidateQueries({ queryKey: ['deliveries'] }); // Invalida histórico de entregas
       
       toast.dismiss(loadingToastId);
       

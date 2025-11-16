@@ -135,7 +135,7 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
 
       toast.success(`Produto "${formData.title}" atualizado com sucesso!`);
       queryClient.invalidateQueries({ queryKey: ['products'] });
-      onClose();
+      // REMOVIDO onClose() para permitir a gestão de credenciais
     } catch (error) {
       toast.error("Erro ao salvar produto: " + (error as Error).message);
     } finally {
@@ -318,9 +318,9 @@ const ProductEditForm: React.FC<ProductEditFormProps> = ({ product, categories, 
           />
 
           <DialogFooter className="pt-6 flex-shrink-0">
-            <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl">Cancelar</Button>
+            <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl">Fechar</Button>
             <Button type="submit" disabled={isSubmitting} className="rounded-2xl">
-              {isSubmitting ? "Salvando..." : "Salvar Alterações"}
+              {isSubmitting ? "Salvando..." : "Salvar Alterações do Produto"}
             </Button>
           </DialogFooter>
         </form>

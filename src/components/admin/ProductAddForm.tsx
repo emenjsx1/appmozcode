@@ -160,7 +160,7 @@ const ProductAddForm: React.FC<ProductAddFormProps> = ({ categories, isOpen, onC
           .update({ download_link: finalDownloadLink })
           .eq('id', productId);
           
-      if (updateError) throw new Error(updateLinkError.message);
+      if (updateError) throw new Error(updateError.message);
       
       // Armazena o ID para o DeliverableManagement
       setNewProductId(productId);
