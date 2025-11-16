@@ -71,15 +71,15 @@ const App = () => (
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        <MarketplaceProvider>
-          <SearchCommandProvider>
-            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-              <HelmetProvider>
+        <HelmetProvider> {/* HelmetProvider movido para fora do BrowserRouter */}
+          <MarketplaceProvider>
+            <SearchCommandProvider>
+              <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
                 <AppContent />
-              </HelmetProvider>
-            </BrowserRouter>
-          </SearchCommandProvider>
-        </MarketplaceProvider>
+              </BrowserRouter>
+            </SearchCommandProvider>
+          </MarketplaceProvider>
+        </HelmetProvider>
       </TooltipProvider>
     </ThemeProvider>
   </QueryClientProvider>
