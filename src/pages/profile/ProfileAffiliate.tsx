@@ -13,7 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Affiliate, AffiliateEarning, WithdrawRequest } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Label } from '@/components/ui/label'; // Importação adicionada
+import { Label } from '@/components/ui/label'; // Importação garantida
 
 // Tipo para o histórico de saques (WithdrawRequest)
 type Payout = WithdrawRequest;
