@@ -402,73 +402,79 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       
       // --- NOVO: Lógica de Alocação de Credenciais (Product Items) ---
       const allocatedItems: { productId: string; itemId: string; quantity: number }[] = [];
-      
-      if (status === 'Completed') {
-          for (const cartItem of cart) {
-              const productDetails = products.find(p => p.id === cartItem.id);
-              if (!productDetails) continue;
+      let finalStatus = status; // Status pode ser rebaixado para Pending se a alocação falhar
 
-              // 1. Constrói a query de busca de credenciais
-              let query = supabase
-                  .from('product_items')
-                  .select('id, delivery_count, max_deliveries')
-                  .eq('product_id', cartItem.id)
-                  .eq('is_available', true)
-                  .limit(cartItem.quantity); 
-                  
-              if (productDetails.delivery_model === 'fixed') {
-                  // Modelo Fixed: Busca APENAS UMA credencial que ainda não atingiu o limite
-                  query = supabase
+      if (status === 'Completed') {
+          try {
+              for (const cartItem of cart) {
+                  const productDetails = products.find(p => p.id === cartItem.id);
+                  if (!productDetails) continue;
+
+                  // 1. Constrói a query de busca de credenciais
+                  let query = supabase
                       .from('product_items')
                       .select('id, delivery_count, max_deliveries')
                       .eq('product_id', cartItem.id)
                       .eq('is_available', true)
-                      .lt('delivery_count', productDetails.max_deliveries)
-                      .limit(1); // Limita a 1, pois a mesma credencial será usada para todas as unidades
-              }
-              
-              const { data: availableItems, error: fetchError } = await query;
-
-              if (fetchError) {
-                  console.error("Erro ao buscar credenciais:", fetchError);
-                  throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
-              }
-              
-              if (availableItems.length === 0) {
-                  // Se for modelo 'unit', a mensagem de erro é sobre credenciais insuficientes
-                  if (productDetails.delivery_model === 'unit') {
-                      throw new Error(`Credenciais insuficientes para ${cartItem.title}. Disponível: 0.`);
-                  }
-                  // Se for modelo 'fixed', a mensagem de erro é sobre limite atingido ou falta de credenciais
+                      .limit(cartItem.quantity); 
+                      
                   if (productDetails.delivery_model === 'fixed') {
-                      throw new Error(`Nenhuma credencial de acesso fixo disponível para ${cartItem.title}. Limite de uso atingido ou credencial não cadastrada.`);
+                      // Modelo Fixed: Busca APENAS UMA credencial que ainda não atingiu o limite
+                      query = supabase
+                          .from('product_items')
+                          .select('id, delivery_count, max_deliveries')
+                          .eq('product_id', cartItem.id)
+                          .eq('is_available', true)
+                          .lt('delivery_count', productDetails.max_deliveries)
+                          .limit(1); // Limita a 1, pois a mesma credencial será usada para todas as unidades
+                  }
+                  
+                  const { data: availableItems, error: fetchError } = await query;
+
+                  if (fetchError) {
+                      console.error("Erro ao buscar credenciais:", fetchError);
+                      throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
+                  }
+                  
+                  if (availableItems.length === 0) {
+                      // Se não houver credenciais disponíveis, forçamos o pedido para Pending
+                      console.warn(`Alocação falhou para ${cartItem.title}. Forçando status para Pending.`);
+                      finalStatus = 'Pending';
+                      break; // Sai do loop de alocação
+                  }
+                  
+                  // 2. Aloca e prepara para atualização
+                  if (productDetails.delivery_model === 'fixed') {
+                      // Modelo Fixed: Aloca a mesma credencial para todas as unidades compradas
+                      const singleItem = availableItems[0];
+                      for (let i = 0; i < cartItem.quantity; i++) {
+                          allocatedItems.push({
+                              productId: cartItem.id,
+                              itemId: singleItem.id,
+                              quantity: 1, 
+                          });
+                      }
+                  } else {
+                      // Modelo Unit: Aloca uma credencial diferente para cada unidade
+                      if (availableItems.length < cartItem.quantity) {
+                          // Isso não deve acontecer se a verificação inicial de estoque estiver correta, mas é uma segurança
+                          console.warn(`Estoque de credenciais insuficiente para ${cartItem.title} durante a alocação.`);
+                          finalStatus = 'Pending';
+                          break;
+                      }
+                      for (let i = 0; i < cartItem.quantity; i++) {
+                          allocatedItems.push({
+                              productId: cartItem.id,
+                              itemId: availableItems[i].id,
+                              quantity: 1, 
+                          });
+                      }
                   }
               }
-              
-              // 2. Aloca e prepara para atualização
-              if (productDetails.delivery_model === 'fixed') {
-                  // Modelo Fixed: Aloca a mesma credencial para todas as unidades compradas
-                  const singleItem = availableItems[0];
-                  for (let i = 0; i < cartItem.quantity; i++) {
-                      allocatedItems.push({
-                          productId: cartItem.id,
-                          itemId: singleItem.id,
-                          quantity: 1, 
-                      });
-                  }
-              } else {
-                  // Modelo Unit: Aloca uma credencial diferente para cada unidade
-                  if (availableItems.length < cartItem.quantity) {
-                      throw new Error(`Estoque de credenciais insuficiente para ${cartItem.title}. Disponível: ${availableItems.length}.`);
-                  }
-                  for (let i = 0; i < cartItem.quantity; i++) {
-                      allocatedItems.push({
-                          productId: cartItem.id,
-                          itemId: availableItems[i].id,
-                          quantity: 1, 
-                      });
-                  }
-              }
+          } catch (e) {
+              // Se qualquer erro ocorrer durante a alocação, rebaixa o status
+              console.error("Erro durante a alocação de credenciais:", e);
+              finalStatus = 'Pending';
           }
       }
       // --- FIM da Lógica de Alocação ---
@@ -482,7 +488,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         .insert({
           user_id: authUid, 
           total: finalTotal, // Usa o total com desconto
-          status: status, 
+          status: finalStatus, // Usa o status determinado (Completed ou Pending)
           payment_method: paymentMethod,
           payment_ref: paymentRef, 
           download_link: finalDownloadLink, 
@@ -508,8 +514,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           orderData.download_link = finalDownloadLink;
       }
       
-      // 1c. Se o pedido for concluído, registra uma notificação para o Admin
-      if (status === 'Completed') {
+      // 1c. Se o pedido for concluído, registra notificações e entregas
+      if (finalStatus === 'Completed') {
           const { error: notificationError } = await supabase
               .from('admin_notifications')
               .insert({
@@ -538,12 +544,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               }
           }
           
-          // --- NOVO: 2. Registra Entregas e Atualiza Product Items (USANDO RPC) ---
+          // --- 2. Registra Entregas e Atualiza Product Items (USANDO RPC) ---
           const deliveryPromises: Promise<any>[] = [];
           const itemUpdatePromises: Promise<any>[] = [];
           
-          // Usamos um Set para garantir que cada Product Item seja atualizado apenas uma vez,
-          // mesmo que tenha sido alocado várias vezes (modelo fixed).
           const itemsToUpdate = new Set<string>(); 
           
           for (const allocatedItem of allocatedItems) {
@@ -553,7 +557,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                       order_id: orderId,
                       user_id: authUid,
                       product_item_id: allocatedItem.itemId,
-                  }).select() // FIX 2: Added .select()
+                  }).select() 
               );
               
               itemsToUpdate.add(allocatedItem.itemId);
@@ -566,20 +570,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (productDetail?.delivery_model === 'unit') {
                   // Modelo Unit: Marca como indisponível usando RPC
                   itemUpdatePromises.push(
-                      supabase.rpc('mark_product_item_unavailable', { item_id: itemId }).select() // FIX 3: Added .select()
+                      supabase.rpc('mark_product_item_unavailable', { item_id: itemId }).select() 
                   );
               } else if (productDetail?.delivery_model === 'fixed') {
                   // Modelo Fixed: Incrementa o contador de entregas usando RPC
-                  // O incremento deve ser feito pela quantidade total de unidades compradas que usaram este item.
                   const totalQuantityForThisItem = allocatedItems.filter(a => a.itemId === itemId).length;
                   
-                  // Chamamos o RPC 'increment_delivery_count' totalQuantityForThisItem vezes.
-                  // Se o RPC for simples (incrementa +1), precisamos chamá-lo N vezes.
-                  // Se o RPC aceitasse a quantidade, seria mais eficiente.
-                  // Assumindo que o RPC incrementa +1, vamos chamá-lo N vezes.
                   for (let i = 0; i < totalQuantityForThisItem; i++) {
                       itemUpdatePromises.push(
-                          supabase.rpc('increment_delivery_count', { item_id: itemId }).select() // FIX 4: Added .select()
+                          supabase.rpc('increment_delivery_count', { item_id: itemId }).select() 
                       );
                   }
               }
@@ -611,9 +610,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (itemsError) throw new Error(itemsError.message);
       
       // 4. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
-      // NOTA: Para 'unit', o estoque é atualizado automaticamente pelo Admin ao adicionar/remover credenciais.
-      // Para 'fixed', o estoque é manual.
-      if (status === 'Completed') {
+      if (finalStatus === 'Completed') {
           const updatePromises = stockUpdates.map(update => 
               supabase.from('products')
                   .update({ stock: update.newStock })
@@ -641,13 +638,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       };
       
       try {
+          // Envia o email com base no status final
           await sendEmailNotification({
-              type: 'order_confirmation',
+              type: finalStatus === 'Completed' ? 'order_confirmation' : 'order_pending',
               data: emailData,
               recipientEmail: currentUser.email,
           });
       } catch (emailError) {
-          console.error("FATAL ERROR: Failed to send order confirmation email:", emailError);
+          console.error("FATAL ERROR: Failed to send order confirmation/pending email:", emailError);
       }
 
 
