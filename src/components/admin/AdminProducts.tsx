@@ -99,7 +99,7 @@ const AdminProducts = () => {
                   <TableHead>Categoria</TableHead>
                   <TableHead className="text-right">Preço</TableHead>
                   <TableHead className="text-center">Estoque</TableHead>
-                  <TableHead className="text-center">Modelo</TableHead> {/* NOVO CAMPO */}
+                  <TableHead className="text-center">Modelo</TableHead>
                   <TableHead className="text-center">Status</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
