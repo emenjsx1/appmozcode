@@ -327,14 +327,14 @@ const fetchAffiliates = async (): Promise<Affiliate[]> => {
 };
 
 // NOVO: Fetch Affiliate Earnings
-const fetchAffiliateEarnings = async (userId: string | null): Promise<AffiliateEarning[]> => {
+export const fetchAffiliateEarnings = async (userId: string | null): Promise<AffiliateEarning[]> => {
     if (!userId) return [];
     
-    // CORRIGIDO: Usando o nome da coluna 'buyer_id' para o join com users_profiles
+    // CORRIGIDO: Usando o nome da coluna 'buyer_id' como alias para o join, o que é mais robusto
     const { data, error } = await supabase
         .from('affiliate_earnings')
         // Usando 'buyer_id' como a relação para o join com users_profiles
-        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total), buyer_profile:users_profiles!affiliate_earnings_buyer_id_fkey(full_name)')
+        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total), buyer_id:users_profiles(full_name)')
         .order('created_at', { ascending: false });
 
     if (error) {

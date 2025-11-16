@@ -307,7 +307,7 @@ const ProfileAffiliate: React.FC = () => {
                     <TableBody>
                         {affiliateEarnings.map((earning) => (
                             <TableRow key={earning.id}>
-                                <TableCell>{earning.buyer_profile?.full_name || 'N/A'}</TableCell>
+                                <TableCell>{earning.buyer_id?.full_name || 'N/A'}</TableCell>
                                 <TableCell>{earning.order_id.substring(0, 8)}...</TableCell>
                                 <TableCell className="text-right">{formatMetical(earning.orders?.total || 0)}</TableCell>
                                 <TableCell className="text-right font-semibold text-green-600">{formatMetical(earning.amount_earned)}</TableCell>

@@ -102,6 +102,7 @@ export type UserProfile = {
   avatar_url: string | null;
   payment_number: string | null;
   created_at: string;
+  referrer_id: string | null; // Adicionado
 };
 
 export type Order = {
@@ -152,23 +153,6 @@ export type Ticket = {
   users_profiles?: { full_name: string; email: string };
 };
 
-// REMOVIDO: Deliverable (substituído por ProductItem)
-export type Deliverable = {
-  id: string;
-  product_id: string | null;
-  platform: string;
-  email: string;
-  password: string;
-  expiry_date: string | null;
-  delivery_agent: string | null;
-  rules_text: string | null;
-  access_link: string | null; // NOVO
-  delivery_type: 'credentials' | 'link'; // NOVO
-  created_at: string;
-  // Dados de join
-  products?: { title: string };
-};
-
 export type Coupon = {
   id: string;
   code: string;
@@ -187,5 +171,28 @@ export type Affiliate = {
   code: string;
   commission_rate: number;
   is_active: boolean;
+  created_at: string;
+};
+
+export type AffiliateEarning = {
+  id: string;
+  referrer_id: string | null;
+  buyer_id: string | null;
+  order_id: string | null;
+  amount_earned: number;
+  created_at: string;
+  status: 'pending' | 'paid';
+  // Dados de join
+  orders?: { total: number };
+  buyer_id?: { full_name: string }; // CORRIGIDO: Usando 'buyer_id' como alias para o perfil do comprador
+};
+
+export type WithdrawRequest = {
+  id: string;
+  user_id: string | null;
+  amount: number;
+  wallet_number: string;
+  method: string;
+  status: 'pending' | 'paid' | 'failed';
   created_at: string;
 };
