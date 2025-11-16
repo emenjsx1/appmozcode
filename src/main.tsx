@@ -15,4 +15,5 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// Forçando recarregamento do bundle após correção do RPC
 createRoot(document.getElementById("root")!).render(<App />);
