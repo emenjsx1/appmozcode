@@ -62,8 +62,8 @@ const Index = () => {
       <HeroBanner 
         title=""
         subtitle=""
-        ctaText="Ver Catálogo"
-        ctaLink="/category/destaques" // Aponta para a nova categoria 'destaques'
+        ctaText="" // Removido o texto do CTA
+        ctaLink="" // Removido o link do CTA
         mobileImageUrl="/MOB.png" // Imagem para mobile (4:3)
         desktopImageUrl="/PC.png" // Imagem para desktop (5:2)
       />
