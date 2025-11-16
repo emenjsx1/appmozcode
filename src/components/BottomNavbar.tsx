@@ -8,10 +8,9 @@ import { useSearchCommand } from '@/hooks/use-search-command'; // Usando o hook
 const navItems = [
   { name: 'Home', path: '/', icon: Home, action: 'navigate' as const },
   { name: 'Buscar', path: '/search', icon: Search, action: 'open_search' as const },
-  // NOVO: Pedidos (ListOrdered)
+  // Pedidos (ListOrdered)
   { name: 'Pedidos', path: '/profile/orders', icon: ListOrdered, action: 'navigate' as const }, 
-  // NOVO: Carrinho (ShoppingBag)
-  { name: 'Carrinho', path: '/cart', icon: ShoppingBag, action: 'navigate' as const }, 
+  // Perfil
   { name: 'Perfil', path: '/profile', icon: User, action: 'navigate' as const },
   { name: 'Suporte', path: '/support', icon: LifeBuoy, action: 'navigate' as const },
 ];
