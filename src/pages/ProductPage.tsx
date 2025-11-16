@@ -69,7 +69,8 @@ const ProductPage = () => {
 
   const handleBuyNow = () => {
     handleAddToCart();
-    navigate('/cart');
+    // Redireciona diretamente para o checkout
+    navigate('/checkout');
   };
 
   const isFavorite = favorites.includes(product.id);
@@ -92,6 +93,7 @@ const ProductPage = () => {
             src={product.thumbnail_url || '/placeholder.svg'}
             alt={product.title}
             className="w-full h-96 object-cover rounded-lg shadow-lg"
+            loading="lazy"
           />
           <div className="mt-6">
             <h2 className="text-3xl font-bold mb-2">{product.title}</h2>

@@ -58,6 +58,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             src={product.thumbnail_url || '/placeholder.svg'}
             alt={product.title}
             className="w-full h-48 object-cover"
+            loading="lazy"
           />
         </Link>
         <Button

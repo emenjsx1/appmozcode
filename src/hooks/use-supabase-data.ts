@@ -24,12 +24,16 @@ export type InboundEmail = {
     received_at: string;
 };
 
+// Colunas essenciais para o frontend (Card e Page)
+const PRODUCT_SELECT_FIELDS = 'id, title, slug, description, long_description, category_id, price, currency, vendor, thumbnail_url, type, stock, status, is_featured, created_at, delivery_model, max_deliveries, plans';
+const CATEGORY_SELECT_FIELDS = 'id, name, slug, description, icon_name';
+
 // --- Fetching Functions ---
 
 const fetchCategories = async (): Promise<Category[]> => {
   const { data, error } = await supabase
     .from('categories')
-    .select('*')
+    .select(CATEGORY_SELECT_FIELDS)
     .order('name', { ascending: true });
 
   if (error) {
@@ -48,7 +52,7 @@ const fetchCategories = async (): Promise<Category[]> => {
 const fetchActiveProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase
     .from('products')
-    .select('*')
+    .select(PRODUCT_SELECT_FIELDS)
     .eq('status', 'Active') // Filtra apenas produtos ativos
     .order('created_at', { ascending: false });
 
@@ -63,7 +67,7 @@ const fetchActiveProducts = async (): Promise<Product[]> => {
 const fetchFeaturedProducts = async (): Promise<Product[]> => {
     const { data, error } = await supabase
         .from('products')
-        .select('*')
+        .select(PRODUCT_SELECT_FIELDS)
         .eq('status', 'Active')
         .eq('is_featured', true) // Filtra por destaque
         .order('created_at', { ascending: false });
@@ -80,7 +84,7 @@ const fetchFeaturedProducts = async (): Promise<Product[]> => {
 const fetchAllProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase
     .from('products')
-    .select('*')
+    .select(PRODUCT_SELECT_FIELDS)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -94,7 +98,7 @@ const fetchAllProducts = async (): Promise<Product[]> => {
 const fetchReviews = async (): Promise<Review[]> => {
   const { data, error } = await supabase
     .from('reviews')
-    .select('*, users_profiles(full_name)') // Join with users_profiles to get user name
+    .select('id, product_id, user_id, rating, comment, status, created_at, users_profiles(full_name)') // Colunas essenciais
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -109,7 +113,7 @@ const fetchOrderItems = async (orderIds: string[]): Promise<OrderItem[]> => {
     
     const { data, error } = await supabase
         .from('order_items')
-        .select('*')
+        .select('id, order_id, product_id, product_name, price, quantity, plan_details') // Colunas essenciais
         .in('order_id', orderIds);
         
     if (error) {
@@ -126,7 +130,7 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
   // 1. Consulta a tabela orders original
   let query = supabase
     .from('orders')
-    .select('*')
+    .select('id, user_id, total, status, payment_method, payment_ref, download_link, created_at') // Colunas essenciais
     .order('created_at', { ascending: false });
 
   const { data: ordersData, error: ordersError } = await query;
@@ -143,8 +147,6 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
   
   // 3. Busca os nomes completos dos usuários
   let userProfiles: Pick<UserProfile, 'auth_uid' | 'full_name'>[] = [];
-  // Se for admin, buscamos todos os perfis necessários para mapear todos os pedidos.
-  // Se for usuário, o RLS garante que ele só veja seus próprios pedidos, mas precisamos do nome.
   const { data: profilesData } = await supabase
     .from('users_profiles')
     .select('auth_uid, full_name')
@@ -168,11 +170,9 @@ const fetchOrders = async (userId: string | null, isAdmin: boolean): Promise<Ord
 const fetchRefunds = async (userId: string | null, isAdmin: boolean): Promise<Refund[]> => {
   if (!userId) return [];
   
-  // Revertendo o JOIN de refunds para usar a sintaxe simples, pois o JOIN complexo falhou.
-  // Vamos buscar o nome do solicitante separadamente no mapeamento.
   let query = supabase
     .from('refunds')
-    .select('*, orders(user_id)') 
+    .select('id, order_id, requested_by, amount, reason, status, created_at, orders(user_id)') // Colunas essenciais
     .order('created_at', { ascending: false });
 
   const { data: refundsData, error } = await query;
@@ -208,12 +208,9 @@ const fetchTickets = async (userId: string | null, isAdmin: boolean): Promise<Ti
   
   let query = supabase
     .from('tickets')
-    .select('*, users_profiles(full_name, email)')
+    .select('id, user_id, subject, description, status, priority, admin_response, created_at, users_profiles(full_name, email)') // Colunas essenciais
     .order('created_at', { ascending: false });
     
-  // Se não for admin, o RLS garante que ele só veja os seus, mas o hook precisa ser ativado.
-  // Se for admin, ele verá todos.
-
   const { data, error } = await query;
 
   if (error) {
@@ -228,7 +225,7 @@ const fetchTickets = async (userId: string | null, isAdmin: boolean): Promise<Ti
 const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
   const { data, error } = await supabase
     .from('users_profiles')
-    .select('*')
+    .select('id, auth_uid, full_name, email, phone, role, is_active, avatar_url, payment_number, created_at') // Colunas essenciais
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -238,25 +235,11 @@ const fetchAllUserProfiles = async (): Promise<UserProfile[]> => {
   return data as UserProfile[];
 };
 
-// REMOVIDO: fetchAllDeliverables (substituído por ProductItems)
-const fetchAllDeliverables = async (): Promise<Deliverable[]> => {
-  const { data, error } = await supabase
-    .from('deliverables')
-    .select('*, products(title)')
-    .order('expiry_date', { ascending: true });
-
-  if (error) {
-    console.error("Supabase Error (Deliverables):", error.message);
-    throw new Error(error.message);
-  }
-  return data as Deliverable[];
-};
-
 // NOVO: Fetch Product Items for Admin
 const fetchAllProductItems = async (): Promise<ProductItem[]> => {
     const { data, error } = await supabase
         .from('product_items')
-        .select('*, products(title)')
+        .select('id, product_id, platform, email, password, access_link, delivery_type, expiry_date, is_available, delivery_count, max_deliveries, rules_text, created_at, products(title)') // Colunas essenciais
         .order('created_at', { ascending: false });
 
     if (error) {
@@ -270,7 +253,7 @@ const fetchAllProductItems = async (): Promise<ProductItem[]> => {
 const fetchAllDeliveries = async (): Promise<Delivery[]> => {
     const { data, error } = await supabase
         .from('deliveries')
-        .select('*, product_items(*, products(title)), orders(user_id)')
+        .select('id, order_id, user_id, product_item_id, delivered_at, product_items(products(title)), orders(user_id)') // Colunas essenciais
         .order('delivered_at', { ascending: false });
 
     if (error) {
@@ -285,7 +268,7 @@ const fetchAllDeliveries = async (): Promise<Delivery[]> => {
 const fetchAdminNotifications = async (): Promise<AdminNotification[]> => {
     const { data, error } = await supabase
         .from('admin_notifications')
-        .select('*')
+        .select('id, type, title, body, is_read, related_id, created_at') // Colunas essenciais
         .order('created_at', { ascending: false });
 
     if (error) {
@@ -301,7 +284,7 @@ const fetchInboundEmails = async (isAdmin: boolean): Promise<InboundEmail[]> => 
     
     const { data, error } = await supabase
         .from('inbound_emails')
-        .select('*')
+        .select('id, resend_email_id, sender_email, subject, body_text, is_processed, received_at') // Colunas essenciais
         .order('received_at', { ascending: false });
 
     if (error) {
@@ -315,7 +298,7 @@ const fetchInboundEmails = async (isAdmin: boolean): Promise<InboundEmail[]> => 
 const fetchCoupons = async (): Promise<Coupon[]> => {
     const { data, error } = await supabase
         .from('coupons')
-        .select('*')
+        .select('id, code, discount_type, discount_value, min_purchase, max_uses, current_uses, expiry_date, is_active') // Colunas essenciais
         .order('code', { ascending: true });
 
     if (error) {
@@ -329,7 +312,7 @@ const fetchCoupons = async (): Promise<Coupon[]> => {
 const fetchAffiliates = async (): Promise<Affiliate[]> => {
     const { data, error } = await supabase
         .from('affiliates')
-        .select('*')
+        .select('id, user_id, code, commission_rate, is_active, created_at') // Colunas essenciais
         .order('code', { ascending: true });
 
     if (error) {
@@ -343,7 +326,7 @@ const fetchAffiliates = async (): Promise<Affiliate[]> => {
 export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
     .from('users_profiles')
-    .select('*')
+    .select('id, auth_uid, full_name, email, phone, role, is_active, avatar_url, payment_number, created_at') // Colunas essenciais
     .eq('auth_uid', auth_uid)
     .single();
 
@@ -364,16 +347,16 @@ export const useCategories = () => {
   return useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
-    staleTime: 1000 * 60 * 5, // 5 minutes
+    staleTime: Infinity, // Carregamento instantâneo após o primeiro fetch
   });
 };
 
-// Hook para produtos ativos (Frontend) - Agora inclui Paused/Stock 0
+// Hook para produtos ativos (Frontend)
 export const useActiveProducts = () => {
   return useQuery({
     queryKey: ['active_products'],
     queryFn: fetchActiveProducts,
-    staleTime: 1000 * 30, // Reduzido para 30 segundos
+    staleTime: Infinity, // Carregamento instantâneo após o primeiro fetch
   });
 };
 
@@ -382,7 +365,7 @@ export const useFeaturedProducts = () => {
     return useQuery({
         queryKey: ['featured_products'],
         queryFn: fetchFeaturedProducts,
-        staleTime: 1000 * 30, // Reduzido para 30 segundos
+        staleTime: Infinity, // Carregamento instantâneo após o primeiro fetch
     });
 };
 
@@ -392,7 +375,7 @@ export const useAllProducts = (isAdmin: boolean) => {
     queryKey: ['all_products'],
     queryFn: fetchAllProducts,
     enabled: isAdmin, // Só busca se for admin
-    staleTime: 1000 * 60 * 1,
+    staleTime: 1000 * 60 * 1, // Admin pode precisar de dados mais recentes
   });
 };
 
@@ -435,16 +418,6 @@ export const useAllUsers = (isAdmin: boolean) => {
   return useQuery({
     queryKey: ['users_profiles'],
     queryFn: fetchAllUserProfiles,
-    enabled: isAdmin,
-    staleTime: 1000 * 60 * 5,
-  });
-};
-
-// REMOVIDO: useAllDeliverables
-export const useAllDeliverables = (isAdmin: boolean) => {
-  return useQuery({
-    queryKey: ['deliverables'],
-    queryFn: fetchAllDeliverables,
     enabled: isAdmin,
     staleTime: 1000 * 60 * 5,
   });

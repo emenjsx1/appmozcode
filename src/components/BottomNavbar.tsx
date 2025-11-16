@@ -3,12 +3,12 @@ import { Link, useLocation } from 'react-router-dom';
 import { Home, Search, ShoppingBag, User, LifeBuoy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMarketplace } from '@/context/MarketplaceContext';
-import { useSearchCommand } from '@/hooks/use-search-command'; // Importado
+import { useSearchCommand } from '@/hooks/use-search-command'; // Usando o hook
 
 const navItems = [
   { name: 'Home', path: '/', icon: Home, action: 'navigate' as const },
   { name: 'Buscar', path: '/search', icon: Search, action: 'open_search' as const },
-  { name: 'Pedidos', path: '/profile/orders', icon: ShoppingBag, action: 'navigate' as const },
+  { name: 'Carrinho', path: '/cart', icon: ShoppingBag, action: 'navigate' as const }, // Usando ShoppingBag para /cart
   { name: 'Perfil', path: '/profile', icon: User, action: 'navigate' as const },
   { name: 'Suporte', path: '/support', icon: LifeBuoy, action: 'navigate' as const },
 ];
@@ -18,7 +18,7 @@ const BottomNavbar = () => {
   const { currentUser } = useMarketplace();
   const { toggleSearch } = useSearchCommand(); // Usando o hook
 
-  // Ocultar se estiver no admin, checkout, ou se o QuickCheckoutCTA estiver ativo (embora o QuickCheckoutCTA se esconda no checkout)
+  // Ocultar se estiver no admin ou checkout
   if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/checkout')) return null;
 
   return (
