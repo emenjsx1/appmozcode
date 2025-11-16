@@ -38,7 +38,7 @@ export const processPaymentApi = async (
     amount: number, 
     phone: string, 
     reference: string
-): Promise<{ success: boolean; message: string }> => {
+): Promise<{ success: boolean; message: string; httpStatus: number }> => {
     
     const walletId = method === 'mpesa' ? WALLET_ID_MPESA : WALLET_ID_EMOLA;
     const endpoint = `https://mpesaemolatech.com/v1/c2b/${method}-payment/${walletId}`;
@@ -68,18 +68,28 @@ export const processPaymentApi = async (
             // Se a resposta não for JSON, usamos um fallback
             responseData = { message: `Erro desconhecido na API ${method.toUpperCase()}. Status: ${response.status}` };
         }
+        
+        const httpStatus = response.status;
 
-        if (response.status === 200) {
+        if (httpStatus === 200) {
             // Sucesso na requisição, conforme a lógica do usuário
-            return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN." };
-        } else {
-            // Erro na API (400, 500, etc.)
-            const detailedMessage = responseData.message || responseData.error || `Erro na API ${method.toUpperCase()}. Status: ${response.status}`;
-            return { success: false, message: detailedMessage };
+            return { success: true, message: "Pagamento enviado com sucesso. Aguardando PIN.", httpStatus };
+        } 
+        
+        // Tratamento de Erros Específicos
+        let detailedMessage = responseData.message || responseData.error || `Erro na API ${method.toUpperCase()}. Status: ${httpStatus}`;
+        
+        if (httpStatus === 422) {
+            detailedMessage = "Saldo Insuficiente. Verifique o saldo da sua carteira.";
+        } else if (httpStatus === 400) {
+            detailedMessage = "PIN Errado ou Falha no Processamento. Tente novamente.";
         }
+
+        return { success: false, message: detailedMessage, httpStatus };
+        
     } catch (error) {
         console.error("Erro de rede/fetch:", error);
-        return { success: false, message: "Erro de conexão com o gateway de pagamento." };
+        return { success: false, message: "Erro de conexão com o gateway de pagamento.", httpStatus: 500 };
     }
 };
 

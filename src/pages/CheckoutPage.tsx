@@ -35,6 +35,7 @@ const CheckoutPage = () => {
   const [timer, setTimer] = useState(PAYMENT_TIMEOUT_SECONDS);
   const [isErrorModalOpen, setIsErrorModalOpen] = useState(false);
   const [lastError, setLastError] = useState('');
+  const [lastHttpStatus, setLastHttpStatus] = useState<number | null>(null); // NOVO: Armazena o status HTTP
   
   // NOVO ESTADO: Status final do pedido (Completed ou Pending)
   const [finalOrderStatus, setFinalOrderStatus] = useState<Order['status']>('Completed');
@@ -342,6 +343,7 @@ const CheckoutPage = () => {
         if (!paymentResult.success) {
             setPaymentStatus('failure');
             setLastError(paymentResult.message);
+            setLastHttpStatus(paymentResult.httpStatus); // NOVO: Captura o status HTTP
             setIsErrorModalOpen(true);
             
             // Envia status FAILED para Utmify (com try/catch)
@@ -379,6 +381,7 @@ const CheckoutPage = () => {
         setPaymentStatus('failure');
         const errorMessage = (error as Error).message;
         setLastError("Erro fatal ao finalizar a compra: " + errorMessage);
+        setLastHttpStatus(500); // Erro de rede/código
         setIsErrorModalOpen(true);
         
         // Envia status FAILED para Utmify (com try/catch)
@@ -475,9 +478,28 @@ const CheckoutPage = () => {
         <AlertDialogHeader>
           <AlertDialogTitle className="text-destructive">Falha no Pagamento</AlertDialogTitle>
           <AlertDialogDescription>
-            Ocorreu um erro ao processar seu pagamento. Detalhes: 
-            <span className="mt-2 block font-semibold text-foreground break-words">{lastError}</span>
-            Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.
+            Ocorreu um erro ao processar seu pagamento.
+            
+            {/* Exibe a mensagem de erro específica */}
+            <span className="mt-2 block font-semibold text-foreground break-words">
+                {lastError}
+            </span>
+            
+            {/* Mensagem de orientação baseada no erro */}
+            {lastHttpStatus === 422 && (
+                <p className="mt-3 text-sm text-red-600 font-bold">
+                    Ação Sugerida: Recarregue sua carteira e tente novamente.
+                </p>
+            )}
+            {lastHttpStatus === 400 && (
+                <p className="mt-3 text-sm text-red-600 font-bold">
+                    Ação Sugerida: Verifique seu PIN e tente novamente.
+                </p>
+            )}
+            
+            <p className="mt-4 text-sm text-muted-foreground">
+                Se o valor foi descontado da sua conta, você pode reportar o pagamento para que o administrador verifique manualmente.
+            </p>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex flex-col sm:flex-row sm:justify-between">
