@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import BarChartCard from '../BarChartCard';
@@ -10,6 +10,7 @@ import { formatMetical } from '@/lib/formatters';
 import { Order } from '@/types/data';
 import { startOfDay, subDays, isWithinInterval, startOfMonth, endOfMonth, endOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
+import ReportExportButton from '../ReportExportButton'; // Importado
 
 interface StatCardProps {
   title: string;
@@ -108,9 +109,17 @@ const GeneralDashboard: React.FC = () => {
       .map(p => ({ name: p.title, value: p.count }));
   }, [completedOrders]);
 
-  const handleExport = (reportName: string) => {
-    toast.success(`Relatório "${reportName}" exportado com sucesso! (Simulação)`);
-  };
+  // Dados para exportação (usamos todos os pedidos para o dashboard geral)
+  const exportData = useMemo(() => allOrders.map(o => ({
+      id: o.id,
+      data: new Date(o.created_at).toLocaleDateString(),
+      cliente: o.user_full_name,
+      total: o.total,
+      status: o.status,
+      metodo_pagamento: o.payment_method,
+      itens: o.order_items?.map(i => `${i.quantity}x ${i.product_name}`).join('; ')
+  })), [allOrders]);
+
 
   const stats = [
     { title: "Receita do Dia", value: formatMetical(today.revenue), icon: DollarSign, description: `${today.count} pedidos concluídos hoje.`, colorClass: "text-green-500" },
@@ -127,9 +136,7 @@ const GeneralDashboard: React.FC = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h3 className="text-2xl font-bold">Dashboard Geral</h3>
-        <Button variant="outline" onClick={() => handleExport("Dashboard Geral")}>
-          <Download className="mr-2 h-4 w-4" /> Exportar Dados
-        </Button>
+        <ReportExportButton reportName="Dashboard Geral" data={exportData} />
       </div>
       
       {/* KPI Cards */}

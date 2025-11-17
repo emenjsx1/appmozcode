@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import DateRangePicker from '../DateRangePicker';
 import { DateRange } from 'react-day-picker';
 import { isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
+import ReportExportButton from '../ReportExportButton'; // Importado
 
 interface StatCardProps {
   title: string;
@@ -129,17 +130,23 @@ const AffiliateReports: React.FC = () => {
     { title: "Afiliado Top (Vendas)", value: topAffiliate?.user.full_name || 'N/A', icon: TrendingUp, description: `${topAffiliate?.totalSales || 0} vendas no período.`, colorClass: "text-primary" },
   ];
 
-  const handleExport = () => {
-    toast.success(`Relatório de Afiliados exportado com sucesso! (Simulação)`);
-  };
+  // Dados para exportação
+  const exportData = useMemo(() => sortedAffiliates.map(m => ({
+      nome: m.user.full_name,
+      email: m.user.email,
+      codigo: m.affiliate.code,
+      nivel: m.level.name,
+      vendas_periodo: m.totalSales,
+      comissao_pendente: m.pendingCommission,
+      comissao_paga: m.paidCommission,
+      taxa_geral: m.affiliate.commission_rate * 100,
+  })), [sortedAffiliates]);
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h3 className="text-2xl font-bold">Relatórios de Afiliados</h3>
-        <Button variant="outline" onClick={handleExport}>
-          <Download className="mr-2 h-4 w-4" /> Exportar Tabela
-        </Button>
+        <ReportExportButton reportName="Relatório de Afiliados" data={exportData} dateRange={dateRange} />
       </div>
       
       {/* Filtro de Data */}

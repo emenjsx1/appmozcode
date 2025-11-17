@@ -14,6 +14,7 @@ import { isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import ReportExportButton from '../ReportExportButton'; // Importado
 
 interface StatCardProps {
   title: string;
@@ -121,10 +122,17 @@ const SalesReports: React.FC = () => {
     return sortedProducts[0]?.title || 'N/A';
   }, [filteredOrders]);
 
+  // Dados para exportação
+  const exportData = useMemo(() => filteredOrders.map(o => ({
+      id: o.id,
+      data: new Date(o.created_at).toLocaleDateString(),
+      cliente: o.user_full_name,
+      total: o.total,
+      status: o.status,
+      metodo_pagamento: o.payment_method,
+      itens: o.order_items?.map(i => `${i.quantity}x ${i.product_name}`).join('; ')
+  })), [filteredOrders]);
 
-  const handleExport = () => {
-    toast.success(`Relatório de Vendas exportado com sucesso! (Simulação)`);
-  };
 
   const stats = [
     { title: "Receita Total", value: formatMetical(totalRevenue), icon: DollarSign, description: "Receita total dos pedidos concluídos no período.", colorClass: "text-green-500" },
@@ -137,9 +145,7 @@ const SalesReports: React.FC = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h3 className="text-2xl font-bold">Relatórios de Vendas</h3>
-        <Button variant="outline" onClick={handleExport}>
-          <Download className="mr-2 h-4 w-4" /> Exportar Tabela
-        </Button>
+        <ReportExportButton reportName="Relatório de Vendas" data={exportData} dateRange={dateRange} />
       </div>
       
       {/* Filtros */}

@@ -11,6 +11,7 @@ import { format, isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fn
 import { cn } from '@/lib/utils';
 import DateRangePicker from '../DateRangePicker';
 import { DateRange } from 'react-day-picker';
+import ReportExportButton from '../ReportExportButton'; // Importado
 
 interface StatCardProps {
   title: string;
@@ -91,10 +92,6 @@ const DeliveryReports: React.FC = () => {
     { title: "Limite de Uso Atingido (Geral)", value: metrics.fixedLimitReachedCount, icon: ListOrdered, description: "Credenciais de acesso fixo esgotadas.", colorClass: "text-purple-500" },
   ];
 
-  const handleExport = () => {
-    toast.success(`Relatório de Entregas exportado com sucesso! (Simulação)`);
-  };
-  
   const getProductName = (productId: string) => {
       return products.find(p => p.id === productId)?.title || 'N/A';
   };
@@ -102,14 +99,22 @@ const DeliveryReports: React.FC = () => {
   const getUserName = (authUid: string) => {
       return users.find(u => u.auth_uid === authUid)?.full_name || 'N/A';
   };
+  
+  // Dados para exportação (Histórico de Entregas)
+  const exportData = useMemo(() => filteredDeliveries.map(d => ({
+      id_entrega: d.id,
+      id_pedido: d.order_id,
+      cliente: getUserName(d.orders?.user_id || ''),
+      produto: d.product_items?.products?.title || 'N/A',
+      id_credencial: d.product_item_id,
+      data_entrega: new Date(d.delivered_at).toLocaleString(),
+  })), [filteredDeliveries, users]);
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h3 className="text-2xl font-bold">Relatórios de Entregas</h3>
-        <Button variant="outline" onClick={handleExport}>
-          <Download className="mr-2 h-4 w-4" /> Exportar Tabela
-        </Button>
+        <ReportExportButton reportName="Relatório de Entregas" data={exportData} dateRange={dateRange} />
       </div>
       
       {/* Filtro de Data */}

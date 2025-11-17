@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import DateRangePicker from '../DateRangePicker';
 import { DateRange } from 'react-day-picker';
 import { isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
+import ReportExportButton from '../ReportExportButton'; // Importado
 
 interface StatCardProps {
   title: string;
@@ -142,9 +143,16 @@ const ProductReports: React.FC = () => {
     });
   }, [productMetrics, sortKey]);
 
-  const handleExport = () => {
-    toast.success(`Relatório de Produtos exportado com sucesso! (Simulação)`);
-  };
+  // Dados para exportação
+  const exportData = useMemo(() => sortedProducts.map(m => ({
+      produto: m.product.title,
+      vendas: m.salesCount,
+      receita: m.totalRevenue,
+      estoque_atual: m.currentStock,
+      reembolsos: m.refundCount,
+      status: m.product.status,
+      modelo_entrega: m.product.delivery_model,
+  })), [sortedProducts]);
   
   // KPIs do Relatório
   const totalSales = filteredCompletedOrders.length;
@@ -162,9 +170,7 @@ const ProductReports: React.FC = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h3 className="text-2xl font-bold">Relatórios de Produtos</h3>
-        <Button variant="outline" onClick={handleExport}>
-          <Download className="mr-2 h-4 w-4" /> Exportar Tabela
-        </Button>
+        <ReportExportButton reportName="Relatório de Produtos" data={exportData} dateRange={dateRange} />
       </div>
       
       {/* Filtro de Data */}

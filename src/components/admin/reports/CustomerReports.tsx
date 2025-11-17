@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import DateRangePicker from '../DateRangePicker';
 import { DateRange } from 'react-day-picker';
+import ReportExportButton from '../ReportExportButton'; // Importado
 
 interface StatCardProps {
   title: string;
@@ -142,17 +143,22 @@ const CustomerReports: React.FC = () => {
     { title: "Entregas Pendentes", value: customerMetrics.reduce((sum, m) => sum + m.pendingDeliveriesCount, 0), icon: AlertTriangle, description: "Total de pedidos pendentes de entrega no período.", colorClass: "text-red-500" },
   ];
 
-  const handleExport = () => {
-    toast.success(`Relatório de Clientes exportado com sucesso! (Simulação)`);
-  };
+  // Dados para exportação
+  const exportData = useMemo(() => sortedCustomers.map(m => ({
+      nome: m.user.full_name,
+      email: m.user.email,
+      gasto_total: m.totalSpent,
+      total_pedidos: m.totalOrders,
+      ultimo_pedido: m.lastOrderDate ? format(m.lastOrderDate, 'dd/MM/yyyy') : 'N/A',
+      data_registro: format(new Date(m.user.created_at), 'dd/MM/yyyy'),
+      falhas_pendentes: m.failedPaymentsCount + m.pendingDeliveriesCount,
+  })), [sortedCustomers]);
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h3 className="text-2xl font-bold">Relatórios de Clientes</h3>
-        <Button variant="outline" onClick={handleExport}>
-          <Download className="mr-2 h-4 w-4" /> Exportar Tabela
-        </Button>
+        <ReportExportButton reportName="Relatório de Clientes" data={exportData} dateRange={dateRange} />
       </div>
       
       {/* Filtro de Data */}

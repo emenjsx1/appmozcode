@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import DateRangePicker from '../DateRangePicker';
 import { DateRange } from 'react-day-picker';
 import { isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
+import ReportExportButton from '../ReportExportButton'; // Importado
 
 interface StatCardProps {
   title: string;
@@ -124,17 +125,21 @@ const PaymentReports: React.FC = () => {
     { title: "Tempo Médio Confirmação", value: "5 segundos (Simulado)", icon: Clock, description: "Latência média da API de pagamento.", colorClass: "text-teal-500" },
   ];
 
-  const handleExport = () => {
-    toast.success(`Relatório de Pagamentos exportado com sucesso! (Simulação)`);
-  };
+  // Dados para exportação (Métricas por Método)
+  const exportData = useMemo(() => paymentMetrics.map(m => ({
+      metodo: m.method,
+      tentativas: m.totalAttempts,
+      sucesso: m.successCount,
+      falhas: m.failureCount,
+      receita: m.totalRevenue,
+      aprovacao_percent: m.approvalRate,
+  })), [paymentMetrics]);
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h3 className="text-2xl font-bold">Relatórios de Pagamentos</h3>
-        <Button variant="outline" onClick={handleExport}>
-          <Download className="mr-2 h-4 w-4" /> Exportar Tabela
-        </Button>
+        <ReportExportButton reportName="Relatório de Pagamentos" data={exportData} dateRange={dateRange} />
       </div>
       
       {/* Filtro de Data */}
