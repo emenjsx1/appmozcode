@@ -443,10 +443,8 @@ const ProfilePage = () => {
 
   if (!currentUser) return <Navigate to="/login" replace />;
   
-  // Redirecionamento automático para a área de afiliado se for um afiliado e estiver na visão geral
-  if (isAffiliate && location.pathname === '/profile') {
-      return <Navigate to="/profile/affiliate" replace />;
-  }
+  // REMOVIDO: Redirecionamento automático para a área de afiliado.
+  // O afiliado agora deve clicar explicitamente em "Painel de Afiliado" para ver as métricas.
 
   const navItems = [
     { name: 'Visão Geral', path: '/profile', icon: User },
