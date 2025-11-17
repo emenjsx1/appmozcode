@@ -201,8 +201,9 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
             `;
             break;
         case 'manual_email':
+            // Para e-mails manuais (incluindo relatórios), o corpo já é o HTML formatado
             subject = data.subject;
-            bodyContent = data.body; // Assume que o corpo já é HTML ou texto com <br>
+            bodyContent = data.body; 
             break;
         case 'welcome_signup': 
             subject = `Bem-vindo(a) à MozCodes, ${data.customerName}!`;
@@ -216,6 +217,7 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
             break;
     }
 
+    // Template HTML profissional com logotipo
     const html = `
         <html>
             <head>
@@ -223,6 +225,10 @@ const generateEmailHtml = async (type: string, data: any): Promise<{ html: strin
                     body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
                     .container { max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
                     .header { background-color: #6c63ff; color: white; padding: 15px; text-align: center; border-radius: 5px 5px 0 0; }
+                    /* Estilos para a tabela de relatório */
+                    table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em; }
+                    th, td { padding: 8px; border: 1px solid #ddd; text-align: left; }
+                    thead tr { background-color: #f0f0f0; }
                 </style>
             </head>
             <body>

@@ -9,15 +9,18 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Função auxiliar para formatar dados para o corpo do e-mail
-const formatDataForEmail = (data: any[], dateRange: string) => {
+// Função auxiliar para formatar dados para o corpo do e-mail (agora mais limpa)
+const formatDataForEmail = (data: any[], dateRange: string, reportName: string) => {
     let html = `
-        <h3 style="color: #6c63ff;">Relatório Gerado: ${data.reportName}</h3>
-        <p>Período: ${dateRange}</p>
+        <p>Prezado Administrador,</p>
+        <p>Segue o relatório <strong>${reportName}</strong>, gerado em ${new Date().toLocaleDateString('pt-BR')} para o período: <strong>${dateRange}</strong>.</p>
+        
+        <h3 style="font-size: 1.2em; margin-top: 25px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Dados do Relatório:</h3>
+        
         <table style="width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em;">
             <thead>
                 <tr style="background-color: #f0f0f0;">
-                    ${Object.keys(data[0] || {}).map(header => `<th style="padding: 8px; border: 1px solid #ddd; text-align: left;">${header}</th>`).join('')}
+                    ${Object.keys(data[0] || {}).map(header => `<th style="padding: 8px; border: 1px solid #ddd; text-align: left;">${header.toUpperCase().replace(/_/g, ' ')}</th>`).join('')}
                 </tr>
             </thead>
             <tbody>
@@ -28,9 +31,6 @@ const formatDataForEmail = (data: any[], dateRange: string) => {
                 `).join('')}
             </tbody>
         </table>
-        <p style="margin-top: 20px; color: #cc0000;">
-            ⚠️ Este é um relatório em formato HTML simples. Para um PDF formatado, use um serviço de terceiros (Simulação).
-        </p>
     `;
     return html;
 };
@@ -82,7 +82,7 @@ serve(async (req) => {
         
     } else if (format === 'pdf') {
         // 1. Formata os dados em HTML para o corpo do e-mail
-        const htmlBody = formatDataForEmail(data, dateRange);
+        const htmlBody = formatDataForEmail(data, dateRange, reportName);
         
         // 2. Chama a Edge Function 'send-email' usando o Service Role Key
         const emailPayload = {
@@ -98,7 +98,6 @@ serve(async (req) => {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                // Usamos o Service Role Key para autenticar a chamada entre funções
                 'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`, 
             },
             body: JSON.stringify(emailPayload),
