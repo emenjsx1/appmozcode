@@ -319,7 +319,7 @@ const fetchCoupons = async (): Promise<Coupon[]> => {
 const fetchAffiliates = async (): Promise<Affiliate[]> => {
     const { data, error } = await supabase
         .from('affiliates')
-        .select('id, user_id, code, commission_rate, is_active, created_at') // Colunas essenciais
+        .select('id, user_id, code, commission_rate, is_active, created_at, sales_count') // Adicionado sales_count
         .order('code', { ascending: true });
 
     if (error) {
@@ -330,7 +330,7 @@ const fetchAffiliates = async (): Promise<Affiliate[]> => {
 };
 
 // NOVO: Fetch Affiliate Earnings
-const fetchAffiliateEarnings = async (userId: string): Promise<AffiliateEarning[]> => {
+export const fetchAffiliateEarnings = async (userId: string): Promise<AffiliateEarning[]> => {
     // 1. Busca os ganhos sem o join complexo
     const { data: earningsData, error: earningsError } = await supabase
         .from('affiliate_earnings')

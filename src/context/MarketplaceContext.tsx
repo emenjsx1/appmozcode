@@ -555,29 +555,29 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
               if (couponUpdateError) console.error("Failed to update coupon usage:", couponUpdateError);
           }
           
-          // --- NOVO: Lógica de Ganhos de Afiliado (10% Vitalício) ---
+          // --- NOVO: Lógica de Notificação de Comissão (DB Trigger agora insere o earning) ---
           if (currentUser.referrer_id) {
-              const commissionRate = 0.10; // 10% fixo
-              const amountEarned = finalTotal * commissionRate;
-              
-              const { error: earningError } = await supabase
-                  .from('affiliate_earnings')
-                  .insert({
-                      referrer_id: currentUser.referrer_id,
-                      buyer_id: authUid,
-                      order_id: orderId,
-                      amount_earned: amountEarned,
-                      status: 'pending', // Sempre pendente até o admin pagar
-                  });
+              try {
+                  // 1. Busca o perfil do referrer para obter o email
+                  const referrerProfile = await fetchUserProfile(currentUser.referrer_id);
                   
-              if (earningError) {
-                  console.error("Failed to insert affiliate earning:", earningError);
-                  // Não lançamos erro fatal, mas logamos
-              } else {
-                  console.log(`[AFILIADO] Comissão de ${formatMetical(amountEarned)} registrada para o referrer ${currentUser.referrer_id}.`);
+                  if (referrerProfile && referrerProfile.email) {
+                      // 2. Envia um email genérico de comissão (o valor exato será calculado pelo DB trigger)
+                      await sendEmailNotification({
+                          type: 'manual_email',
+                          data: {
+                              subject: `💰 Parabéns! Você ganhou comissão pela venda!`,
+                              body: `Olá ${referrerProfile.full_name},\n\nParabéns! Seu indicado, ${currentUser.full_name}, acabou de fazer uma compra de ${formatMetical(finalTotal)}.\n\nSua comissão será calculada automaticamente com base no seu nível de afiliado e registrada no seu painel.\n\nVerifique seu Painel de Afiliado para mais detalhes.`,
+                          },
+                          recipientEmail: referrerProfile.email,
+                      });
+                      console.log(`[AFILIADO] Email de comissão enviado para o referrer ${referrerProfile.full_name}.`);
+                  }
+              } catch (e) {
+                  console.error("Falha ao enviar email de comissão:", e);
               }
           }
-          // --- FIM da Lógica de Ganhos de Afiliado ---
+          // --- FIM da Lógica de Notificação de Comissão ---
           
           // --- 2. Registra Entregas e Atualiza Product Items (USANDO RPC) ---
           const deliveryPromises: Promise<any>[] = [];
