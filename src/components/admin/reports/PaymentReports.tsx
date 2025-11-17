@@ -2,13 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
-import { Download, DollarSign, CheckCircle, XCircle, Clock, Percent } from 'lucide-react';
+import { Download, DollarSign, CheckCircle, XCircle, Clock, Percent, Filter } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Order } from '@/types/data';
 import { cn } from '@/lib/utils';
+import DateRangePicker from '../DateRangePicker';
+import { DateRange } from 'react-day-picker';
+import { isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
 
 interface StatCardProps {
   title: string;
@@ -45,14 +48,36 @@ const getStatusBadge = (status: Order['status']) => {
   }
 };
 
+interface PaymentMetric {
+    method: string;
+    totalAttempts: number;
+    successCount: number;
+    failureCount: number;
+    approvalRate: number;
+    totalRevenue: number;
+}
+
 const PaymentReports: React.FC = () => {
   const { orders } = useMarketplace();
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: subDays(new Date(), 29), to: new Date() });
+
+  // Filtra pedidos pelo intervalo de data
+  const filteredOrders = useMemo(() => {
+    if (!dateRange?.from) return orders;
+    
+    const start = dateRange.from;
+    const end = dateRange.to || new Date(); 
+    
+    return orders.filter(order => 
+        isWithinInterval(new Date(order.created_at), { start: startOfDay(start), end: endOfDay(end) })
+    );
+  }, [orders, dateRange]);
   
   // 1. Agregação de Dados por Método de Pagamento
   const paymentMetrics = useMemo(() => {
     const metrics: Record<string, PaymentMetric> = {};
 
-    orders.forEach(order => {
+    filteredOrders.forEach(order => {
         const method = order.payment_method || 'N/A';
         
         if (!metrics[method]) {
@@ -82,7 +107,7 @@ const PaymentReports: React.FC = () => {
     });
 
     return Object.values(metrics).sort((a, b) => b.totalAttempts - a.totalAttempts);
-  }, [orders]);
+  }, [filteredOrders]);
 
   // 2. KPIs
   const totalAttempts = paymentMetrics.reduce((sum, m) => sum + m.totalAttempts, 0);
@@ -93,9 +118,9 @@ const PaymentReports: React.FC = () => {
   const topMethod = paymentMetrics[0]?.method || 'N/A';
 
   const stats = [
-    { title: "Total de Tentativas", value: totalAttempts, icon: DollarSign, description: "Total de pedidos processados.", colorClass: "text-blue-500" },
-    { title: "Taxa de Aprovação Geral", value: `${overallSuccessRate.toFixed(1)}%`, icon: Percent, description: "Pedidos concluídos / Tentativas totais.", colorClass: "text-green-500" },
-    { title: "Método Mais Usado", value: topMethod, icon: CheckCircle, description: "Método com maior volume de transações.", colorClass: "text-purple-500" },
+    { title: "Total de Tentativas (Período)", value: totalAttempts, icon: DollarSign, description: "Total de pedidos processados.", colorClass: "text-blue-500" },
+    { title: "Taxa de Aprovação Geral (Período)", value: `${overallSuccessRate.toFixed(1)}%`, icon: Percent, description: "Pedidos concluídos / Tentativas totais.", colorClass: "text-green-500" },
+    { title: "Método Mais Usado (Período)", value: topMethod, icon: CheckCircle, description: "Método com maior volume de transações.", colorClass: "text-purple-500" },
     { title: "Tempo Médio Confirmação", value: "5 segundos (Simulado)", icon: Clock, description: "Latência média da API de pagamento.", colorClass: "text-teal-500" },
   ];
 
@@ -112,6 +137,14 @@ const PaymentReports: React.FC = () => {
         </Button>
       </div>
       
+      {/* Filtro de Data */}
+      <Card>
+        <CardContent className="p-4 flex flex-wrap gap-4 items-center">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <DateRangePicker date={dateRange} setDate={setDateRange} />
+        </CardContent>
+      </Card>
+      
       {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
@@ -122,7 +155,7 @@ const PaymentReports: React.FC = () => {
       {/* Tabela de Performance por Método */}
       <Card>
         <CardHeader>
-          <CardTitle>Performance por Método de Pagamento</CardTitle>
+          <CardTitle>Performance por Método de Pagamento (Período)</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -158,10 +191,10 @@ const PaymentReports: React.FC = () => {
         </CardContent>
       </Card>
       
-      {/* Logs de Transações (Simulado) */}
+      {/* Logs de Transações (Filtrado) */}
       <Card>
         <CardHeader>
-          <CardTitle>Logs de Transações Recentes (Todos os Status)</CardTitle>
+          <CardTitle>Logs de Transações Recentes (Filtrado por Período)</CardTitle>
         </CardHeader>
         <CardContent>
             <div className="overflow-x-auto">
@@ -176,7 +209,7 @@ const PaymentReports: React.FC = () => {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {orders.slice(0, 10).map((order) => (
+                        {filteredOrders.slice(0, 10).map((order) => (
                             <TableRow key={order.id}>
                                 <TableCell className="font-mono text-xs">{order.id.substring(0, 8)}...</TableCell>
                                 <TableCell className="uppercase text-xs">{order.payment_method || 'N/A'}</TableCell>

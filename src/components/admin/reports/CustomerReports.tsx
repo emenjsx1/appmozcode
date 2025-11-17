@@ -2,14 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
-import { Download, Users, DollarSign, ShoppingCart, Clock, AlertTriangle } from 'lucide-react';
+import { Download, Users, DollarSign, ShoppingCart, Clock, AlertTriangle, Filter } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { UserProfile } from '@/types/data';
-import { format, isWithinInterval, subDays } from 'date-fns';
+import { format, isWithinInterval, subDays, startOfDay, endOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import DateRangePicker from '../DateRangePicker';
+import { DateRange } from 'react-day-picker';
 
 interface StatCardProps {
   title: string;
@@ -44,7 +46,20 @@ interface CustomerMetric {
 const CustomerReports: React.FC = () => {
   const { users, orders, refunds } = useMarketplace();
   const [sortKey, setSortKey] = useState<'spent' | 'orders' | 'new' | 'failed'>('spent');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: subDays(new Date(), 29), to: new Date() });
   const now = new Date();
+
+  // Filtra pedidos e reembolsos pelo intervalo de data
+  const filteredOrders = useMemo(() => {
+    if (!dateRange?.from) return orders;
+    
+    const start = dateRange.from;
+    const end = dateRange.to || new Date(); 
+    
+    return orders.filter(order => 
+        isWithinInterval(new Date(order.created_at), { start: startOfDay(start), end: endOfDay(end) })
+    );
+  }, [orders, dateRange]);
 
   // 1. Agregação de Dados por Cliente
   const customerMetrics = useMemo(() => {
@@ -64,8 +79,8 @@ const CustomerReports: React.FC = () => {
         }
     });
 
-    // Processa Pedidos
-    orders.forEach(order => {
+    // Processa Pedidos (Filtrado por Data)
+    filteredOrders.forEach(order => {
         if (order.user_id && metrics[order.user_id]) {
             metrics[order.user_id].totalOrders += 1;
             
@@ -83,6 +98,7 @@ const CustomerReports: React.FC = () => {
             }
             
             const orderDate = new Date(order.created_at);
+            // Atualiza a última data de pedido APENAS se for mais recente
             if (!metrics[order.user_id].lastOrderDate || orderDate > metrics[order.user_id].lastOrderDate!) {
                 metrics[order.user_id].lastOrderDate = orderDate;
             }
@@ -90,7 +106,7 @@ const CustomerReports: React.FC = () => {
     });
 
     return Object.values(metrics);
-  }, [users, orders, refunds]);
+  }, [users, filteredOrders]);
 
   // 2. Ordenação
   const sortedCustomers = useMemo(() => {
@@ -110,19 +126,20 @@ const CustomerReports: React.FC = () => {
     });
   }, [customerMetrics, sortKey]);
   
-  // 3. KPIs
+  // 3. KPIs (Alguns KPIs são gerais, outros são filtrados)
   const newCustomersLast7Days = users.filter(u => 
     isWithinInterval(new Date(u.created_at), { start: subDays(now, 6), end: now })
   ).length;
   
+  // KPIs baseados nos dados filtrados
   const frequentBuyers = customerMetrics.filter(m => m.totalOrders >= 3).length;
   const highSpenders = customerMetrics.filter(m => m.totalSpent > 5000).length; // Simulação > 5000 MT
 
   const stats = [
-    { title: "Novos Clientes (7 dias)", value: newCustomersLast7Days, icon: Users, description: "Contas criadas na última semana.", colorClass: "text-green-500" },
-    { title: "Compradores Frequentes", value: frequentBuyers, icon: ShoppingCart, description: "Clientes com 3 ou mais pedidos.", colorClass: "text-blue-500" },
-    { title: "Clientes High Spender", value: highSpenders, icon: DollarSign, description: "Clientes que gastaram mais de 5000 MT.", colorClass: "text-purple-500" },
-    { title: "Entregas Pendentes", value: customerMetrics.reduce((sum, m) => sum + m.pendingDeliveriesCount, 0), icon: AlertTriangle, description: "Total de pedidos pendentes de entrega.", colorClass: "text-red-500" },
+    { title: "Novos Clientes (7 dias)", value: newCustomersLast7Days, icon: Users, description: "Contas criadas na última semana (Geral).", colorClass: "text-green-500" },
+    { title: "Compradores Frequentes", value: frequentBuyers, icon: ShoppingCart, description: "Clientes com 3+ pedidos no período.", colorClass: "text-blue-500" },
+    { title: "Clientes High Spender", value: highSpenders, icon: DollarSign, description: "Clientes que gastaram > 5000 MT no período.", colorClass: "text-purple-500" },
+    { title: "Entregas Pendentes", value: customerMetrics.reduce((sum, m) => sum + m.pendingDeliveriesCount, 0), icon: AlertTriangle, description: "Total de pedidos pendentes de entrega no período.", colorClass: "text-red-500" },
   ];
 
   const handleExport = () => {
@@ -137,6 +154,14 @@ const CustomerReports: React.FC = () => {
           <Download className="mr-2 h-4 w-4" /> Exportar Tabela
         </Button>
       </div>
+      
+      {/* Filtro de Data */}
+      <Card>
+        <CardContent className="p-4 flex flex-wrap gap-4 items-center">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <DateRangePicker date={dateRange} setDate={setDateRange} />
+        </CardContent>
+      </Card>
       
       {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -156,10 +181,10 @@ const CustomerReports: React.FC = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Cliente</TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => setSortKey('spent')}>Gasto Total <DollarSign className="h-3 w-3 inline ml-1" /></TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => setSortKey('orders')}>Total Pedidos <ShoppingCart className="h-3 w-3 inline ml-1" /></TableHead>
-                  <TableHead>Último Pedido</TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => setSortKey('failed')}>Falhas/Pendentes</TableHead>
+                  <TableHead className="cursor-pointer" onClick={() => setSortKey('spent')}>Gasto Total (Período) <DollarSign className="h-3 w-3 inline ml-1" /></TableHead>
+                  <TableHead className="cursor-pointer" onClick={() => setSortKey('orders')}>Total Pedidos (Período) <ShoppingCart className="h-3 w-3 inline ml-1" /></TableHead>
+                  <TableHead>Último Pedido (Geral)</TableHead>
+                  <TableHead className="cursor-pointer" onClick={() => setSortKey('failed')}>Falhas/Pendentes (Período)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

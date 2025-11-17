@@ -2,13 +2,15 @@ import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
-import { Download, Key, CheckCircle, AlertTriangle, Clock, RefreshCw, ListOrdered } from 'lucide-react';
+import { Download, Key, CheckCircle, AlertTriangle, Clock, RefreshCw, ListOrdered, Filter } from 'lucide-react';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { ProductItem } from '@/types/data';
-import { format } from 'date-fns';
+import { format, isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
 import { cn } from '@/lib/utils';
+import DateRangePicker from '../DateRangePicker';
+import { DateRange } from 'react-day-picker';
 
 interface StatCardProps {
   title: string;
@@ -40,10 +42,24 @@ interface DeliveryMetric {
 
 const DeliveryReports: React.FC = () => {
   const { productItems, deliveries, orders, users, products } = useMarketplace();
-  
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: subDays(new Date(), 29), to: new Date() });
+
+  // Filtra entregas pelo intervalo de data
+  const filteredDeliveries = useMemo(() => {
+    if (!dateRange?.from) return deliveries;
+    
+    const start = dateRange.from;
+    const end = dateRange.to || new Date(); 
+    
+    return deliveries.filter(delivery => 
+        isWithinInterval(new Date(delivery.delivered_at), { start: startOfDay(start), end: endOfDay(end) })
+    );
+  }, [deliveries, dateRange]);
+
+
   // 1. Agregação de Métricas de Entrega
   const metrics = useMemo(() => {
-    let deliveredCount = deliveries.length;
+    let deliveredCount = filteredDeliveries.length;
     let pendingCount = 0;
     let expiredCount = 0;
     let fixedLimitReachedCount = 0;
@@ -54,7 +70,7 @@ const DeliveryReports: React.FC = () => {
     pendingCount = completedOrderIds.size - deliveredOrderIds.size;
     pendingCount = Math.max(0, pendingCount); // Garante que não seja negativo
 
-    // Análise de Product Items (Credenciais)
+    // Análise de Product Items (Credenciais) - GERAL (não filtrado por data, pois o status é permanente)
     productItems.forEach(item => {
         if (item.expiry_date && new Date(item.expiry_date) < new Date()) {
             expiredCount++;
@@ -65,14 +81,14 @@ const DeliveryReports: React.FC = () => {
     });
 
     return { deliveredCount, pendingCount, expiredCount, fixedLimitReachedCount };
-  }, [productItems, deliveries, orders, users, products]);
+  }, [productItems, deliveries, orders, users, products, filteredDeliveries]);
   
   // 2. KPIs
   const stats = [
-    { title: "Produtos Entregues", value: metrics.deliveredCount, icon: CheckCircle, description: "Total de registros de entrega.", colorClass: "text-green-500" },
-    { title: "Entregas Pendentes", value: metrics.pendingCount, icon: AlertTriangle, description: "Pedidos concluídos sem registro de entrega.", colorClass: "text-red-500" },
-    { title: "Credenciais Expiradas", value: metrics.expiredCount, icon: Clock, description: "Itens com data de validade ultrapassada.", colorClass: "text-yellow-600" },
-    { title: "Limite de Uso Atingido", value: metrics.fixedLimitReachedCount, icon: ListOrdered, description: "Credenciais de acesso fixo esgotadas.", colorClass: "text-purple-500" },
+    { title: "Produtos Entregues (Período)", value: metrics.deliveredCount, icon: CheckCircle, description: "Total de registros de entrega no período.", colorClass: "text-green-500" },
+    { title: "Entregas Pendentes (Geral)", value: metrics.pendingCount, icon: AlertTriangle, description: "Pedidos concluídos sem registro de entrega.", colorClass: "text-red-500" },
+    { title: "Credenciais Expiradas (Geral)", value: metrics.expiredCount, icon: Clock, description: "Itens com data de validade ultrapassada.", colorClass: "text-yellow-600" },
+    { title: "Limite de Uso Atingido (Geral)", value: metrics.fixedLimitReachedCount, icon: ListOrdered, description: "Credenciais de acesso fixo esgotadas.", colorClass: "text-purple-500" },
   ];
 
   const handleExport = () => {
@@ -96,6 +112,14 @@ const DeliveryReports: React.FC = () => {
         </Button>
       </div>
       
+      {/* Filtro de Data */}
+      <Card>
+        <CardContent className="p-4 flex flex-wrap gap-4 items-center">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <DateRangePicker date={dateRange} setDate={setDateRange} />
+        </CardContent>
+      </Card>
+      
       {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
@@ -103,7 +127,7 @@ const DeliveryReports: React.FC = () => {
         ))}
       </div>
 
-      {/* Tabela de Credenciais (Product Items) com Status Crítico */}
+      {/* Tabela de Credenciais (Product Items) com Status Crítico (Geral) */}
       <Card>
         <CardHeader>
           <CardTitle>Credenciais em Status Crítico (Expiradas ou Esgotadas)</CardTitle>
@@ -147,10 +171,10 @@ const DeliveryReports: React.FC = () => {
         </CardContent>
       </Card>
       
-      {/* Tabela de Histórico de Entregas */}
+      {/* Tabela de Histórico de Entregas (Filtrado) */}
       <Card>
         <CardHeader>
-          <CardTitle>Histórico de Entregas Recentes</CardTitle>
+          <CardTitle>Histórico de Entregas Recentes (Período)</CardTitle>
         </CardHeader>
         <CardContent>
             <div className="overflow-x-auto">
@@ -164,7 +188,7 @@ const DeliveryReports: React.FC = () => {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {deliveries.slice(0, 10).map((delivery) => (
+                        {filteredDeliveries.slice(0, 10).map((delivery) => (
                             <TableRow key={delivery.id}>
                                 <TableCell className="font-mono text-xs">{delivery.id.substring(0, 8)}...</TableCell>
                                 <TableCell>{getUserName(delivery.orders?.user_id || '')}</TableCell>

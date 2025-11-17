@@ -2,13 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
-import { Download, Package, TrendingUp, RefreshCw, DollarSign, AlertTriangle } from 'lucide-react';
+import { Download, Package, TrendingUp, RefreshCw, DollarSign, AlertTriangle, Filter } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Product } from '@/types/data';
 import { cn } from '@/lib/utils';
+import DateRangePicker from '../DateRangePicker';
+import { DateRange } from 'react-day-picker';
+import { isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
 
 interface StatCardProps {
   title: string;
@@ -47,6 +50,32 @@ const getStatusBadge = (status: Product['status']) => {
 const ProductReports: React.FC = () => {
   const { products, orders, refunds, productItems } = useMarketplace();
   const [sortKey, setSortKey] = useState<'sales' | 'revenue' | 'stock' | 'refunds'>('sales');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: subDays(new Date(), 29), to: new Date() });
+
+  // Filtra pedidos concluídos e reembolsos pelo intervalo de data
+  const filteredCompletedOrders = useMemo(() => {
+    if (!dateRange?.from) return orders.filter(o => o.status === 'Completed');
+    
+    const start = dateRange.from;
+    const end = dateRange.to || new Date(); 
+    
+    return orders.filter(order => 
+        order.status === 'Completed' && 
+        isWithinInterval(new Date(order.created_at), { start: startOfDay(start), end: endOfDay(end) })
+    );
+  }, [orders, dateRange]);
+  
+  const filteredRefunds = useMemo(() => {
+    if (!dateRange?.from) return refunds;
+    
+    const start = dateRange.from;
+    const end = dateRange.to || new Date(); 
+    
+    return refunds.filter(refund => 
+        isWithinInterval(new Date(refund.created_at), { start: startOfDay(start), end: endOfDay(end) })
+    );
+  }, [refunds, dateRange]);
+
 
   // 1. Agregação de Dados
   const productMetrics = useMemo(() => {
@@ -72,8 +101,8 @@ const ProductReports: React.FC = () => {
         };
     });
 
-    // Calcula Vendas e Receita
-    orders.filter(o => o.status === 'Completed').forEach(order => {
+    // Calcula Vendas e Receita (Filtrado por Data)
+    filteredCompletedOrders.forEach(order => {
         order.order_items?.forEach(item => {
             if (item.product_id && metrics[item.product_id]) {
                 metrics[item.product_id].salesCount += item.quantity;
@@ -82,8 +111,8 @@ const ProductReports: React.FC = () => {
         });
     });
     
-    // Calcula Reembolsos
-    refunds.forEach(refund => {
+    // Calcula Reembolsos (Filtrado por Data)
+    filteredRefunds.forEach(refund => {
         const refundedOrder = orders.find(o => o.id === refund.order_id);
         refundedOrder?.order_items?.forEach(item => {
             if (item.product_id && metrics[item.product_id]) {
@@ -93,7 +122,7 @@ const ProductReports: React.FC = () => {
     });
 
     return Object.values(metrics);
-  }, [products, orders, refunds, productItems]);
+  }, [products, orders, filteredCompletedOrders, filteredRefunds, productItems]);
 
   // 2. Ordenação
   const sortedProducts = useMemo(() => {
@@ -116,6 +145,18 @@ const ProductReports: React.FC = () => {
   const handleExport = () => {
     toast.success(`Relatório de Produtos exportado com sucesso! (Simulação)`);
   };
+  
+  // KPIs do Relatório
+  const totalSales = filteredCompletedOrders.length;
+  const totalRevenue = filteredCompletedOrders.reduce((sum, order) => sum + order.total, 0);
+  const totalRefunds = filteredRefunds.length;
+
+  const stats = [
+    { title: "Vendas no Período", value: totalSales, icon: TrendingUp, description: "Total de pedidos concluídos.", colorClass: "text-blue-500" },
+    { title: "Receita no Período", value: formatMetical(totalRevenue), icon: DollarSign, description: "Receita total gerada.", colorClass: "text-green-500" },
+    { title: "Total de Reembolsos", value: totalRefunds, icon: RefreshCw, description: "Solicitações de reembolso no período.", colorClass: "text-red-500" },
+    { title: "Produtos Cadastrados", value: products.length, icon: Package, description: "Total de produtos no catálogo (Geral).", colorClass: "text-purple-500" },
+  ];
 
   return (
     <div className="space-y-6">
@@ -126,36 +167,19 @@ const ProductReports: React.FC = () => {
         </Button>
       </div>
       
-      {/* Ranking Cards (Simulado) */}
+      {/* Filtro de Data */}
+      <Card>
+        <CardContent className="p-4 flex flex-wrap gap-4 items-center">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <DateRangePicker date={dateRange} setDate={setDateRange} />
+        </CardContent>
+      </Card>
+      
+      {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Mais Vendido</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-xl font-bold line-clamp-1">{sortedProducts[0]?.product.title || 'N/A'}</div>
-            <p className="text-xs text-muted-foreground">{sortedProducts[0]?.salesCount || 0} unidades</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Maior Receita</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-xl font-bold line-clamp-1">{sortedProducts.sort((a, b) => b.totalRevenue - a.totalRevenue)[0]?.product.title || 'N/A'}</div>
-            <p className="text-xs text-muted-foreground">{formatMetical(sortedProducts[0]?.totalRevenue || 0)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Menor Estoque</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-xl font-bold line-clamp-1">{sortedProducts.sort((a, b) => a.currentStock - b.currentStock)[0]?.product.title || 'N/A'}</div>
-            <p className="text-xs text-muted-foreground">{sortedProducts[0]?.currentStock || 0} unidades</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Mais Reembolsado</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-xl font-bold line-clamp-1">{sortedProducts.sort((a, b) => b.refundCount - a.refundCount)[0]?.product.title || 'N/A'}</div>
-            <p className="text-xs text-muted-foreground">{sortedProducts[0]?.refundCount || 0} reembolsos</p>
-          </CardContent>
-        </Card>
+        {stats.map((stat) => (
+          <StatCard key={stat.title} {...stat} />
+        ))}
       </div>
 
       {/* Tabela de Métricas */}

@@ -2,13 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
-import { Download, Zap, DollarSign, TrendingUp, Users, Percent } from 'lucide-react';
+import { Download, Zap, DollarSign, TrendingUp, Users, Percent, Filter } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Affiliate, AffiliateEarning } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import DateRangePicker from '../DateRangePicker';
+import { DateRange } from 'react-day-picker';
+import { isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
 
 interface StatCardProps {
   title: string;
@@ -51,6 +54,20 @@ interface AffiliateMetric {
 const AffiliateReports: React.FC = () => {
   const { affiliates, affiliateEarnings, withdrawRequests, users } = useMarketplace();
   const [sortKey, setSortKey] = useState<'sales' | 'pending' | 'paid'>('sales');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: subDays(new Date(), 29), to: new Date() });
+
+  // Filtra ganhos pelo intervalo de data
+  const filteredEarnings = useMemo(() => {
+    if (!dateRange?.from) return affiliateEarnings;
+    
+    const start = dateRange.from;
+    const end = dateRange.to || new Date(); 
+    
+    return affiliateEarnings.filter(earning => 
+        isWithinInterval(new Date(earning.created_at), { start: startOfDay(start), end: endOfDay(end) })
+    );
+  }, [affiliateEarnings, dateRange]);
+
 
   // 1. Agregação de Dados por Afiliado
   const affiliateMetrics = useMemo(() => {
@@ -61,12 +78,12 @@ const AffiliateReports: React.FC = () => {
         if (userProfile) {
             const level = getAffiliateLevel(a.sales_count);
             
-            // Filtra ganhos específicos deste afiliado
-            const earnings = affiliateEarnings.filter(e => e.referrer_id === a.user_id);
+            // Filtra ganhos específicos deste afiliado NO PERÍODO
+            const earningsInPeriod = filteredEarnings.filter(e => e.referrer_id === a.user_id);
             
-            const totalEarnings = earnings.reduce((sum, e) => sum + e.amount_earned, 0);
-            const paidCommission = earnings.filter(e => e.status === 'paid').reduce((sum, e) => sum + e.amount_earned, 0);
-            const pendingCommission = earnings.filter(e => e.status === 'pending').reduce((sum, e) => sum + e.amount_earned, 0);
+            const totalEarnings = earningsInPeriod.reduce((sum, e) => sum + e.amount_earned, 0);
+            const paidCommission = earningsInPeriod.filter(e => e.status === 'paid').reduce((sum, e) => sum + e.amount_earned, 0);
+            const pendingCommission = earningsInPeriod.filter(e => e.status === 'pending').reduce((sum, e) => sum + e.amount_earned, 0);
             
             metrics[a.user_id] = {
                 affiliate: a,
@@ -74,14 +91,14 @@ const AffiliateReports: React.FC = () => {
                 totalEarnings,
                 paidCommission,
                 pendingCommission,
-                totalSales: a.sales_count,
+                totalSales: earningsInPeriod.length, // Total de vendas no período
                 level,
             };
         }
     });
 
     return Object.values(metrics);
-  }, [affiliates, affiliateEarnings, users]);
+  }, [affiliates, filteredEarnings, users]);
 
   // 2. Ordenação
   const sortedAffiliates = useMemo(() => {
@@ -106,10 +123,10 @@ const AffiliateReports: React.FC = () => {
   const topAffiliate = sortedAffiliates[0];
 
   const stats = [
-    { title: "Total de Afiliados", value: totalAffiliates, icon: Users, description: "Contas registradas como afiliado.", colorClass: "text-purple-500" },
-    { title: "Comissão Pendente", value: formatMetical(totalPendingCommission), icon: DollarSign, description: "Ganhos aguardando saque.", colorClass: "text-yellow-600" },
-    { title: "Comissão Paga", value: formatMetical(totalPaidCommission), icon: DollarSign, description: "Total já pago aos afiliados.", colorClass: "text-green-500" },
-    { title: "Afiliado Top (Vendas)", value: topAffiliate?.user.full_name || 'N/A', icon: TrendingUp, description: `${topAffiliate?.totalSales || 0} vendas.`, colorClass: "text-primary" },
+    { title: "Total de Afiliados", value: totalAffiliates, icon: Users, description: "Contas registradas como afiliado (Geral).", colorClass: "text-purple-500" },
+    { title: "Comissão Pendente (Período)", value: formatMetical(totalPendingCommission), icon: DollarSign, description: "Ganhos pendentes no período.", colorClass: "text-yellow-600" },
+    { title: "Comissão Paga (Período)", value: formatMetical(totalPaidCommission), icon: DollarSign, description: "Total pago no período.", colorClass: "text-green-500" },
+    { title: "Afiliado Top (Vendas)", value: topAffiliate?.user.full_name || 'N/A', icon: TrendingUp, description: `${topAffiliate?.totalSales || 0} vendas no período.`, colorClass: "text-primary" },
   ];
 
   const handleExport = () => {
@@ -125,6 +142,14 @@ const AffiliateReports: React.FC = () => {
         </Button>
       </div>
       
+      {/* Filtro de Data */}
+      <Card>
+        <CardContent className="p-4 flex flex-wrap gap-4 items-center">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <DateRangePicker date={dateRange} setDate={setDateRange} />
+        </CardContent>
+      </Card>
+      
       {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
@@ -135,7 +160,7 @@ const AffiliateReports: React.FC = () => {
       {/* Tabela de Afiliados */}
       <Card>
         <CardHeader>
-          <CardTitle>Métricas por Afiliado ({totalAffiliates})</CardTitle>
+          <CardTitle>Métricas por Afiliado (Ganhos no Período)</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -144,11 +169,11 @@ const AffiliateReports: React.FC = () => {
                 <TableRow>
                   <TableHead>Afiliado</TableHead>
                   <TableHead>Código</TableHead>
-                  <TableHead>Nível</TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => setSortKey('sales')}>Vendas <TrendingUp className="h-3 w-3 inline ml-1" /></TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => setSortKey('pending')}>Pendente <DollarSign className="h-3 w-3 inline ml-1" /></TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => setSortKey('paid')}>Pago <DollarSign className="h-3 w-3 inline ml-1" /></TableHead>
-                  <TableHead>Taxa</TableHead>
+                  <TableHead>Nível (Geral)</TableHead>
+                  <TableHead className="cursor-pointer" onClick={() => setSortKey('sales')}>Vendas (Período) <TrendingUp className="h-3 w-3 inline ml-1" /></TableHead>
+                  <TableHead className="cursor-pointer" onClick={() => setSortKey('pending')}>Pendente (Período) <DollarSign className="h-3 w-3 inline ml-1" /></TableHead>
+                  <TableHead className="cursor-pointer" onClick={() => setSortKey('paid')}>Pago (Período) <DollarSign className="h-3 w-3 inline ml-1" /></TableHead>
+                  <TableHead>Taxa (Geral)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
