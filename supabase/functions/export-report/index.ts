@@ -11,26 +11,29 @@ const corsHeaders = {
 
 // Função auxiliar para formatar dados para o corpo do e-mail (agora mais limpa)
 const formatDataForEmail = (data: any[], dateRange: string, reportName: string) => {
+    // Estilos inline para máxima compatibilidade com clientes de e-mail
     let html = `
-        <p>Prezado Administrador,</p>
-        <p>Segue o relatório <strong>${reportName}</strong>, gerado em ${new Date().toLocaleDateString('pt-BR')} para o período: <strong>${dateRange}</strong>.</p>
+        <p style="font-size: 14px; color: #333;">Prezado Administrador,</p>
+        <p style="font-size: 14px; color: #333;">Segue o relatório <strong>${reportName}</strong>, gerado em ${new Date().toLocaleDateString('pt-BR')} para o período: <strong>${dateRange}</strong>.</p>
         
         <h3 style="font-size: 1.2em; margin-top: 25px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Dados do Relatório:</h3>
         
-        <table style="width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em;">
-            <thead>
-                <tr style="background-color: #f0f0f0;">
-                    ${Object.keys(data[0] || {}).map(header => `<th style="padding: 8px; border: 1px solid #ddd; text-align: left;">${header.toUpperCase().replace(/_/g, ' ')}</th>`).join('')}
-                </tr>
-            </thead>
-            <tbody>
-                ${data.map((row: any) => `
-                    <tr>
-                        ${Object.values(row).map((val: any) => `<td style="padding: 8px; border: 1px solid #ddd;">${String(val)}</td>`).join('')}
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.85em; table-layout: auto;">
+                <thead>
+                    <tr style="background-color: #f0f0f0;">
+                        ${Object.keys(data[0] || {}).map(header => `<th style="padding: 10px; border: 1px solid #ddd; text-align: left; font-weight: bold; color: #333;">${header.toUpperCase().replace(/_/g, ' ')}</th>`).join('')}
                     </tr>
-                `).join('')}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    ${data.map((row: any) => `
+                        <tr>
+                            ${Object.values(row).map((val: any) => `<td style="padding: 10px; border: 1px solid #ddd; vertical-align: top; word-break: break-word;">${String(val)}</td>`).join('')}
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
     `;
     return html;
 };
