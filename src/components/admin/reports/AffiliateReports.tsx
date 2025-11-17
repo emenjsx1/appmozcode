@@ -123,13 +123,6 @@ const AffiliateReports: React.FC = () => {
   const totalPaidCommission = affiliateMetrics.reduce((sum, m) => sum + m.paidCommission, 0);
   const topAffiliate = sortedAffiliates[0];
 
-  const stats = [
-    { title: "Total de Afiliados", value: totalAffiliates, icon: Users, description: "Contas registradas como afiliado (Geral).", colorClass: "text-purple-500" },
-    { title: "Comissão Pendente (Período)", value: formatMetical(totalPendingCommission), icon: DollarSign, description: "Ganhos pendentes no período.", colorClass: "text-yellow-600" },
-    { title: "Comissão Paga (Período)", value: formatMetical(totalPaidCommission), icon: DollarSign, description: "Total pago no período.", colorClass: "text-green-500" },
-    { title: "Afiliado Top (Vendas)", value: topAffiliate?.user.full_name || 'N/A', icon: TrendingUp, description: `${topAffiliate?.totalSales || 0} vendas no período.`, colorClass: "text-primary" },
-  ];
-
   // Dados para exportação
   const exportData = useMemo(() => sortedAffiliates.map(m => ({
       nome: m.user.full_name,
@@ -141,6 +134,13 @@ const AffiliateReports: React.FC = () => {
       comissao_paga: m.paidCommission,
       taxa_geral: m.affiliate.commission_rate * 100,
   })), [sortedAffiliates]);
+
+  const stats = [
+    { title: "Total de Afiliados", value: totalAffiliates, icon: Users, description: "Contas registradas como afiliado (Geral).", colorClass: "text-purple-500" },
+    { title: "Comissão Pendente (Período)", value: formatMetical(totalPendingCommission), icon: DollarSign, description: "Ganhos pendentes no período.", colorClass: "text-yellow-600" },
+    { title: "Comissão Paga (Período)", value: formatMetical(totalPaidCommission), icon: DollarSign, description: "Total pago no período.", colorClass: "text-green-500" },
+    { title: "Afiliado Top (Vendas)", value: topAffiliate?.user.full_name || 'N/A', icon: TrendingUp, description: `${topAffiliate?.totalSales || 0} vendas no período.`, colorClass: "text-primary" },
+  ];
 
   return (
     <div className="space-y-6">

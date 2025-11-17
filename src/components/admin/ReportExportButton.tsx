@@ -7,6 +7,8 @@ import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { saveAs } from 'file-saver';
+import { useMarketplace } from '@/context/MarketplaceContext'; // Importado
+import { sendEmailNotification } from '@/utils/email'; // Importado
 
 // URL da Edge Function
 const EDGE_FUNCTION_URL = "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1/export-report";
@@ -18,6 +20,7 @@ interface ReportExportButtonProps {
 }
 
 const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, data, dateRange }) => {
+  const { currentUser } = useMarketplace();
   const [isExporting, setIsExporting] = useState(false);
 
   const formatDateRange = (range: DateRange | undefined) => {
@@ -30,6 +33,11 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
   const handleExport = async (format: 'csv' | 'pdf') => {
     if (data.length === 0) {
         toast.warning("Não há dados para exportar.");
+        return;
+    }
+    
+    if (format === 'pdf' && (!currentUser || !currentUser.email)) {
+        toast.error("E-mail do administrador não encontrado para envio do PDF.");
         return;
     }
     
@@ -73,29 +81,43 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
         });
 
         if (!response.ok) {
-            const errorBody = await response.json();
+            // Tenta ler o corpo do erro se for JSON
+            let errorBody;
+            try {
+                errorBody = await response.json();
+            } catch {
+                errorBody = { error: `Erro HTTP ${response.status}` };
+            }
             throw new Error(errorBody.error || `Erro HTTP ${response.status}`);
         }
 
         if (format === 'csv') {
-            // Para CSV, a Edge Function retorna o conteúdo bruto
+            // Para CSV, a Edge Function retorna o conteúdo bruto (texto)
             const csvContent = await response.text();
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             saveAs(blob, `${reportName.replace(/\s/g, '_')}_${format(new Date(), 'yyyyMMdd')}.csv`);
             toast.dismiss(loadingToastId);
             toast.success("Relatório CSV exportado com sucesso!");
         } else if (format === 'pdf') {
-            // Para PDF, a Edge Function retorna um JSON com o link de download simulado
+            // Para PDF, a Edge Function retorna um JSON de sucesso
             const result = await response.json();
             
-            // Simulação de geração de PDF com design (Ação real seria feita por um serviço como Puppeteer/Headless Chrome)
+            // 1. Simulação de Geração de PDF (Notificação de E-mail)
+            const adminEmail = currentUser!.email;
+            
+            await sendEmailNotification({
+                type: 'manual_email',
+                data: {
+                    subject: `✅ Relatório Solicitado: ${reportName} (${formatDateRange(dateRange)})`,
+                    body: `Olá Administrador,\n\nO relatório "${reportName}" no formato PDF foi solicitado e está sendo processado.\n\n**Simulação de Conteúdo:**\n\n${JSON.stringify(result.pdfData, null, 2)}\n\nO PDF final com design profissional e logotipo será anexado em um e-mail separado (Simulação).`,
+                },
+                recipientEmail: adminEmail,
+            });
+            
             toast.dismiss(loadingToastId);
-            toast.success("Relatório PDF gerado!", {
-                description: "O PDF com design profissional e logotipo foi gerado (Simulação).",
-                action: {
-                    label: "Baixar Simulação",
-                    onClick: () => window.open(result.downloadUrl, '_blank'),
-                }
+            toast.success("Relatório PDF solicitado!", {
+                description: `O relatório será enviado para o seu e-mail (${adminEmail}) em breve.`,
+                duration: 8000,
             });
         }
 
@@ -126,7 +148,7 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
           <FileType className="mr-2 h-4 w-4" /> Exportar CSV
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => handleExport('pdf')} disabled={isExporting}>
-          <FileText className="mr-2 h-4 w-4" /> Exportar PDF (Design)
+          <FileText className="mr-2 h-4 w-4" /> Exportar PDF (E-mail)
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

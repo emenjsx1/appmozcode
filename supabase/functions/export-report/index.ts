@@ -26,44 +26,53 @@ serve(async (req) => {
     
     let fileContent: string;
     let contentType: string;
-    let fileExtension: string;
     
     // Simulação de Geração de Conteúdo
     if (format === 'csv') {
-        // Geração de CSV simples (apenas cabeçalhos e algumas linhas)
+        // Geração de CSV simples
         const headers = Object.keys(data[0] || {}).join(',');
-        const rows = data.map((row: any) => Object.values(row).join(',')).join('\n');
+        const rows = data.map((row: any) => Object.values(row).map(val => {
+            // Envolve valores com vírgulas ou quebras de linha em aspas
+            const strVal = String(val);
+            if (strVal.includes(',') || strVal.includes('\n') || strVal.includes('"')) {
+                return `"${strVal.replace(/"/g, '""')}"`;
+            }
+            return strVal;
+        }).join(',')).join('\n');
+        
         fileContent = headers + '\n' + rows;
         contentType = 'text/csv';
-        fileExtension = 'csv';
+        
+        // Retorna o CSV como texto puro (o frontend fará o download)
+        return new Response(fileContent, {
+            status: 200,
+            headers: { 
+                ...corsHeaders, 
+                "Content-Type": contentType,
+            },
+        });
+        
     } else if (format === 'pdf') {
-        // Simulação de PDF: Retorna um JSON que o frontend usará para gerar o PDF (ou um link para um PDF pré-gerado)
-        // Para simplificar, vamos retornar um link simulado para o frontend baixar.
+        // Simulação de PDF: Retorna JSON de sucesso para o frontend acionar o envio de e-mail
         fileContent = JSON.stringify({ 
-            message: `PDF gerado com sucesso para ${reportName}.`,
-            downloadUrl: `https://mozcodes.space/reports/download/${reportName.replace(/\s/g, '_')}_${Date.now()}.pdf`,
-            reportData: data,
+            message: `PDF gerado com sucesso para ${reportName}. Será enviado por e-mail.`,
             reportName: reportName,
             dateRange: dateRange,
+            // Simulação de dados para o e-mail
+            pdfData: data.slice(0, 5), 
         });
         contentType = 'application/json';
-        fileExtension = 'json'; // Retorna JSON para o frontend processar
+        
+        return new Response(fileContent, {
+            status: 200,
+            headers: { ...corsHeaders, 'Content-Type': contentType },
+        });
     } else {
         return new Response(JSON.stringify({ error: "Invalid format specified." }), {
             status: 400,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
     }
-
-    return new Response(fileContent, {
-      status: 200,
-      headers: { 
-          ...corsHeaders, 
-          "Content-Type": contentType,
-          // Se for CSV, adicionamos o header de download
-          ...(format === 'csv' && { 'Content-Disposition': `attachment; filename="${reportName.replace(/\s/g, '_')}.${fileExtension}"` })
-      },
-    });
   } catch (error) {
     console.error("Error processing export request:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
