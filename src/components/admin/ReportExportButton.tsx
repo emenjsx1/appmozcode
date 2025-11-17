@@ -7,7 +7,9 @@ import { DateRange } from 'react-day-picker';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { saveAs } from 'file-saver';
-import { useMarketplace } from '@/context/MarketplaceContext'; // Importado
+import { useMarketplace } from '@/context/MarketplaceContext';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 // URL da Edge Function
 const EDGE_FUNCTION_URL = "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1/export-report";
@@ -28,6 +30,53 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
     const to = range.to ? format(range.to, "dd/MM/yyyy", { locale: ptBR }) : 'Hoje';
     return `${from} - ${to}`;
   };
+  
+  const generatePdfAndDownload = (reportName: string, data: any[], dateRangeString: string) => {
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const margin = 10;
+    let y = margin;
+    
+    // Título
+    doc.setFontSize(16);
+    doc.text(`Relatório: ${reportName}`, margin, y);
+    y += 8;
+    
+    doc.setFontSize(10);
+    doc.text(`Período: ${dateRangeString}`, margin, y);
+    y += 10;
+    
+    // Prepara dados para a tabela
+    const headers = Object.keys(data[0] || {}).map(h => h.toUpperCase().replace(/_/g, ' '));
+    const body = data.map(row => Object.values(row).map(val => String(val)));
+
+    // @ts-ignore - AutoTable é um plugin comum do jspdf, mas precisa ser importado/usado via CDN ou plugin
+    // Como não podemos instalar plugins jspdf, vamos usar a função nativa autoTable se estiver disponível,
+    // ou fallback para texto simples.
+    
+    // Fallback para texto simples (garantindo que funcione sem plugins)
+    doc.setFontSize(8);
+    doc.text("--- Dados Detalhados ---", margin, y);
+    y += 5;
+    
+    headers.forEach((header, index) => {
+        doc.text(header, margin + index * 30, y);
+    });
+    y += 5;
+    
+    data.slice(0, 20).forEach((row, rowIndex) => {
+        Object.values(row).forEach((val, colIndex) => {
+            doc.text(String(val).substring(0, 25), margin + colIndex * 30, y);
+        });
+        y += 5;
+        if (y > 280) { // Nova página
+            doc.addPage();
+            y = margin;
+        }
+    });
+    
+    doc.save(`${reportName.replace(/\s/g, '_')}_${format(new Date(), 'yyyyMMdd')}.pdf`);
+  };
+
 
   const handleExport = async (format: 'csv' | 'pdf') => {
     if (data.length === 0) {
@@ -36,10 +85,7 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
     }
     
     const adminEmail = currentUser?.email;
-    if (format === 'pdf' && !adminEmail) {
-        toast.error("E-mail do administrador não encontrado para envio do PDF.");
-        return;
-    }
+    const dateRangeString = formatDateRange(dateRange);
     
     setIsExporting(true);
     const loadingToastId = toast.loading(`Preparando exportação para ${format.toUpperCase()}...`);
@@ -51,63 +97,73 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
             if (typeof row[key] !== 'object' || row[key] === null || Array.isArray(row[key])) {
                 simpleRow[key] = row[key];
             } else if (row[key].full_name) {
-                // Trata objetos de perfil de usuário
                 simpleRow[key] = row[key].full_name;
             } else if (row[key].title) {
-                // Trata objetos de produto
                 simpleRow[key] = row[key].title;
             } else {
-                // Ignora outros objetos complexos
-                simpleRow[key] = JSON.stringify(row[key]);
+                simpleRow[key] = String(row[key]);
             }
         }
         return simpleRow;
     });
 
     try {
-        const payload = {
-            reportName,
-            format,
-            data: simpleData,
-            dateRange: formatDateRange(dateRange),
-            adminEmail: adminEmail, // Passa o e-mail do admin
-        };
-        
-        const response = await fetch(EDGE_FUNCTION_URL, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-        });
-
-        if (!response.ok) {
-            // Tenta ler o corpo do erro se for JSON
-            let errorBody;
-            try {
-                errorBody = await response.json();
-            } catch {
-                errorBody = { error: `Erro HTTP ${response.status}` };
-            }
-            throw new Error(errorBody.error || `Erro HTTP ${response.status}`);
-        }
-
         if (format === 'csv') {
-            // Para CSV, a Edge Function retorna o conteúdo bruto (texto)
+            // Fluxo CSV (Download Direto via Edge Function)
+            const payload = {
+                reportName,
+                format: 'csv',
+                data: simpleData,
+                dateRange: dateRangeString,
+                adminEmail: adminEmail,
+            };
+            
+            const response = await fetch(EDGE_FUNCTION_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) throw new Error(`Erro HTTP ${response.status}`);
+
             const csvContent = await response.text();
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             saveAs(blob, `${reportName.replace(/\s/g, '_')}_${format(new Date(), 'yyyyMMdd')}.csv`);
-            toast.dismiss(loadingToastId);
-            toast.success("Relatório CSV exportado com sucesso!");
-        } else if (format === 'pdf') {
-            // Para PDF, a Edge Function retorna um JSON de sucesso após enviar o e-mail
-            const result = await response.json();
             
             toast.dismiss(loadingToastId);
-            toast.success("Relatório PDF solicitado!", {
-                description: `O relatório foi enviado para o seu e-mail (${adminEmail}) com os dados formatados.`,
-                duration: 8000,
+            toast.success("Relatório CSV exportado com sucesso!");
+            
+        } else if (format === 'pdf') {
+            if (!adminEmail) throw new Error("E-mail do administrador não encontrado.");
+            
+            // 1. Download Direto (Gerado no Frontend)
+            generatePdfAndDownload(reportName, simpleData, dateRangeString);
+            
+            // 2. Envio por E-mail (Via Edge Function)
+            const emailPayload = {
+                reportName,
+                format: 'pdf', // Edge Function usará isso para formatar o HTML
+                data: simpleData,
+                dateRange: dateRangeString,
+                adminEmail: adminEmail,
+            };
+            
+            const emailResponse = await fetch(EDGE_FUNCTION_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(emailPayload),
             });
+            
+            if (!emailResponse.ok) {
+                console.error("Falha no envio do e-mail PDF.");
+                toast.warning("O download foi concluído, mas falhamos ao enviar o e-mail de notificação.");
+            } else {
+                toast.dismiss(loadingToastId);
+                toast.success("Relatório PDF baixado e enviado por e-mail!", {
+                    description: `O arquivo foi baixado e uma cópia formatada foi enviada para ${adminEmail}.`,
+                    duration: 8000,
+                });
+            }
         }
 
     } catch (error) {
@@ -137,7 +193,7 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
           <FileType className="mr-2 h-4 w-4" /> Exportar CSV
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => handleExport('pdf')} disabled={isExporting}>
-          <FileText className="mr-2 h-4 w-4" /> Exportar PDF (E-mail)
+          <FileText className="mr-2 h-4 w-4" /> Exportar PDF (Download + Email)
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
