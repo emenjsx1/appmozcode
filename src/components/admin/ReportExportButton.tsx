@@ -8,7 +8,6 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { saveAs } from 'file-saver';
 import { useMarketplace } from '@/context/MarketplaceContext'; // Importado
-import { sendEmailNotification } from '@/utils/email'; // Importado
 
 // URL da Edge Function
 const EDGE_FUNCTION_URL = "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1/export-report";
@@ -36,7 +35,8 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
         return;
     }
     
-    if (format === 'pdf' && (!currentUser || !currentUser.email)) {
+    const adminEmail = currentUser?.email;
+    if (format === 'pdf' && !adminEmail) {
         toast.error("E-mail do administrador não encontrado para envio do PDF.");
         return;
     }
@@ -70,6 +70,7 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
             format,
             data: simpleData,
             dateRange: formatDateRange(dateRange),
+            adminEmail: adminEmail, // Passa o e-mail do admin
         };
         
         const response = await fetch(EDGE_FUNCTION_URL, {
@@ -99,24 +100,12 @@ const ReportExportButton: React.FC<ReportExportButtonProps> = ({ reportName, dat
             toast.dismiss(loadingToastId);
             toast.success("Relatório CSV exportado com sucesso!");
         } else if (format === 'pdf') {
-            // Para PDF, a Edge Function retorna um JSON de sucesso
+            // Para PDF, a Edge Function retorna um JSON de sucesso após enviar o e-mail
             const result = await response.json();
-            
-            // 1. Simulação de Geração de PDF (Notificação de E-mail)
-            const adminEmail = currentUser!.email;
-            
-            await sendEmailNotification({
-                type: 'manual_email',
-                data: {
-                    subject: `✅ Relatório Solicitado: ${reportName} (${formatDateRange(dateRange)})`,
-                    body: `Olá Administrador,\n\nO relatório "${reportName}" no formato PDF foi solicitado e está sendo processado.\n\n**Simulação de Conteúdo:**\n\n${JSON.stringify(result.pdfData, null, 2)}\n\nO PDF final com design profissional e logotipo será anexado em um e-mail separado (Simulação).`,
-                },
-                recipientEmail: adminEmail,
-            });
             
             toast.dismiss(loadingToastId);
             toast.success("Relatório PDF solicitado!", {
-                description: `O relatório será enviado para o seu e-mail (${adminEmail}) em breve.`,
+                description: `O relatório foi enviado para o seu e-mail (${adminEmail}) com os dados formatados.`,
                 duration: 8000,
             });
         }

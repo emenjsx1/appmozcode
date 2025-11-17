@@ -1,9 +1,40 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SEND_EMAIL_URL = `${SUPABASE_URL}/functions/v1/send-email`;
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
+
+// Função auxiliar para formatar dados para o corpo do e-mail
+const formatDataForEmail = (data: any[], dateRange: string) => {
+    let html = `
+        <h3 style="color: #6c63ff;">Relatório Gerado: ${data.reportName}</h3>
+        <p>Período: ${dateRange}</p>
+        <table style="width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em;">
+            <thead>
+                <tr style="background-color: #f0f0f0;">
+                    ${Object.keys(data[0] || {}).map(header => `<th style="padding: 8px; border: 1px solid #ddd; text-align: left;">${header}</th>`).join('')}
+                </tr>
+            </thead>
+            <tbody>
+                ${data.map((row: any) => `
+                    <tr>
+                        ${Object.values(row).map((val: any) => `<td style="padding: 8px; border: 1px solid #ddd;">${String(val)}</td>`).join('')}
+                    </tr>
+                `).join('')}
+            </tbody>
+        </table>
+        <p style="margin-top: 20px; color: #cc0000;">
+            ⚠️ Este é um relatório em formato HTML simples. Para um PDF formatado, use um serviço de terceiros (Simulação).
+        </p>
+    `;
+    return html;
+};
+
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -15,10 +46,10 @@ serve(async (req) => {
   }
   
   try {
-    const { reportName, format, data, dateRange } = await req.json();
+    const { reportName, format, data, dateRange, adminEmail } = await req.json();
     
-    if (!reportName || !format || !data) {
-        return new Response(JSON.stringify({ error: "Missing required fields: reportName, format, data." }), {
+    if (!reportName || !format || !data || !adminEmail) {
+        return new Response(JSON.stringify({ error: "Missing required fields: reportName, format, data, or adminEmail." }), {
             status: 400,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -27,12 +58,10 @@ serve(async (req) => {
     let fileContent: string;
     let contentType: string;
     
-    // Simulação de Geração de Conteúdo
     if (format === 'csv') {
-        // Geração de CSV simples
+        // Geração de CSV (mantida)
         const headers = Object.keys(data[0] || {}).join(',');
         const rows = data.map((row: any) => Object.values(row).map(val => {
-            // Envolve valores com vírgulas ou quebras de linha em aspas
             const strVal = String(val);
             if (strVal.includes(',') || strVal.includes('\n') || strVal.includes('"')) {
                 return `"${strVal.replace(/"/g, '""')}"`;
@@ -43,7 +72,6 @@ serve(async (req) => {
         fileContent = headers + '\n' + rows;
         contentType = 'text/csv';
         
-        // Retorna o CSV como texto puro (o frontend fará o download)
         return new Response(fileContent, {
             status: 200,
             headers: { 
@@ -53,19 +81,42 @@ serve(async (req) => {
         });
         
     } else if (format === 'pdf') {
-        // Simulação de PDF: Retorna JSON de sucesso para o frontend acionar o envio de e-mail
-        fileContent = JSON.stringify({ 
-            message: `PDF gerado com sucesso para ${reportName}. Será enviado por e-mail.`,
-            reportName: reportName,
-            dateRange: dateRange,
-            // Simulação de dados para o e-mail
-            pdfData: data.slice(0, 5), 
-        });
-        contentType = 'application/json';
+        // 1. Formata os dados em HTML para o corpo do e-mail
+        const htmlBody = formatDataForEmail(data, dateRange);
         
-        return new Response(fileContent, {
+        // 2. Chama a Edge Function 'send-email' usando o Service Role Key
+        const emailPayload = {
+            type: 'manual_email',
+            data: {
+                subject: `📄 Relatório PDF: ${reportName} (${dateRange})`,
+                body: htmlBody,
+            },
+            recipientEmail: adminEmail,
+        };
+        
+        const emailResponse = await fetch(SEND_EMAIL_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                // Usamos o Service Role Key para autenticar a chamada entre funções
+                'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`, 
+            },
+            body: JSON.stringify(emailPayload),
+        });
+        
+        if (!emailResponse.ok) {
+            const emailError = await emailResponse.json();
+            console.error("Error calling send-email function:", emailError);
+            throw new Error(`Falha ao enviar e-mail de relatório: ${emailError.error || 'Erro desconhecido'}`);
+        }
+
+        // Retorna sucesso para o frontend
+        return new Response(JSON.stringify({ 
+            success: true, 
+            message: `Relatório PDF enviado para ${adminEmail}.` 
+        }), {
             status: 200,
-            headers: { ...corsHeaders, 'Content-Type': contentType },
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
     } else {
         return new Response(JSON.stringify({ error: "Invalid format specified." }), {
