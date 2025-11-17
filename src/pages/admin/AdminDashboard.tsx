@@ -6,7 +6,7 @@ import AdminOverview from '@/components/admin/AdminOverview';
 import AdminProducts from '@/components/admin/AdminProducts';
 import AdminUsers from '@/components/admin/AdminUsers';
 import AdminReviews from '@/components/admin/AdminReviews';
-import AdminReports from '@/components/admin/AdminReports';
+import AdminReportsLayout from '@/components/admin/reports/AdminReportsLayout'; // Importado
 import AdminOrders from '@/components/admin/AdminOrders';
 import AdminRefunds from '@/components/admin/AdminRefunds';
 import AdminSettings from '@/components/admin/AdminSettings';
@@ -18,7 +18,7 @@ import AdminNotificationsPage from '@/components/admin/AdminNotificationsPage';
 import AdminInboundEmails from '@/components/admin/AdminInboundEmails'; 
 import AdminCommunication from '@/components/admin/AdminCommunication'; 
 import AdminCoupons from '@/components/admin/AdminCoupons'; 
-import AdminWithdrawals from '@/components/admin/AdminWithdrawals'; // NOVO
+import AdminWithdrawals from '@/components/admin/AdminWithdrawals';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -87,7 +87,7 @@ const AdminDashboard = () => {
         return 'Relatórios e Estatísticas';
       case 'refunds':
         return 'Reembolsos';
-      case 'withdrawals': // NOVO
+      case 'withdrawals':
         return 'Saques de Afiliados';
       case 'settings':
         return 'Configurações do Sistema';
@@ -179,8 +179,8 @@ const AdminDashboard = () => {
             <Route path="/reviews" element={<AdminReviews />} />
             <Route path="/tickets" element={<AdminTickets />} /> 
             <Route path="/refunds" element={<AdminRefunds />} />
-            <Route path="/withdrawals" element={<AdminWithdrawals />} /> {/* NOVO */}
-            <Route path="/reports" element={<AdminReports />} />
+            <Route path="/withdrawals" element={<AdminWithdrawals />} />
+            <Route path="/reports/*" element={<AdminReportsLayout />} /> {/* Rota aninhada para relatórios */}
             <Route path="/settings" element={<AdminSettings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
