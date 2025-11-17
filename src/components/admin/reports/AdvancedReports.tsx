@@ -1,6 +1,6 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TrendingUp, Funnel, Tag, MousePointerClick } from 'lucide-react';
+import { TrendingUp, Filter, Tag, MousePointerClick } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Progress } from '@/components/ui/progress';
 import { formatMetical } from '@/lib/formatters';
@@ -10,9 +10,9 @@ const AdvancedReports: React.FC = () => {
   const funnelData = [
     { step: 'Visualização (Home/Categoria)', count: 1000, total: 1000, icon: TrendingUp },
     { step: 'Clique no Produto', count: 500, total: 1000, icon: MousePointerClick },
-    { step: 'Adicionar ao Carrinho', count: 150, total: 1000, icon: Funnel },
-    { step: 'Pagamento Iniciado', count: 100, total: 1000, icon: Funnel },
-    { step: 'Pedido Concluído', count: 80, total: 1000, icon: Funnel },
+    { step: 'Adicionar ao Carrinho', count: 150, total: 1000, icon: Filter }, // Usando Filter como substituto
+    { step: 'Pagamento Iniciado', count: 100, total: 1000, icon: Filter }, // Usando Filter como substituto
+    { step: 'Pedido Concluído', count: 80, total: 1000, icon: Filter }, // Usando Filter como substituto
   ];
   
   // Simulação de Origem de Tráfego (UTMs)

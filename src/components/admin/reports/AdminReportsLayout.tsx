@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
-import { LayoutDashboard, ShoppingBag, Package, Users, Zap, DollarSign, Key, Shield, Activity, TrendingUp, Menu } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Package, Users, Zap, DollarSign, Key, Shield, Activity, TrendingUp, Menu, Filter } from 'lucide-react';
 import GeneralDashboard from './GeneralDashboard';
 import SalesReports from './SalesReports';
 import ProductReports from './ProductReports';
