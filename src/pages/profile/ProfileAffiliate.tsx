@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Link, Navigate } from 'react-router-dom'; // Importando Navigate
-import { Zap, Link as LinkIcon, Copy, DollarSign, TrendingUp, Package, RefreshCw, Send, Loader2, User, AlertTriangle } from 'lucide-react'; // Importando AlertTriangle
+import { Zap, Link as LinkIcon, Copy, DollarSign, TrendingUp, Users, Percent, RefreshCw, Send, Loader2, User, AlertTriangle } from 'lucide-react'; // Importando AlertTriangle
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -18,6 +18,13 @@ import { Label } from '@/components/ui/label'; // Importação garantida
 // Tipo para o histórico de saques (WithdrawRequest)
 type Payout = WithdrawRequest;
 
+// Definição dos Níveis de Afiliado (Deve ser consistente com a lógica SQL)
+const getAffiliateLevel = (salesCount: number) => {
+    if (salesCount <= 5) return { name: 'Básico', rate: 0.10, color: 'bg-blue-500' };
+    if (salesCount <= 20) return { name: 'Intermediário', rate: 0.15, color: 'bg-yellow-600' };
+    return { name: 'Profissional', rate: 0.20, color: 'bg-green-600' };
+};
+
 const ProfileAffiliate: React.FC = () => {
   const { currentUser, affiliates, affiliateEarnings, withdrawRequests, users, refetchAllData } = useMarketplace();
   
@@ -29,8 +36,21 @@ const ProfileAffiliate: React.FC = () => {
   const [payoutMethod, setPayoutMethod] = useState<'mpesa' | 'emola'>('mpesa');
 
   // --- Lógica de Cálculo de Saldo e Vendas (REAL) ---
-  const { totalCommission, availableBalance, pendingCommission, registeredReferrals } = useMemo(() => {
-    if (!currentUser?.auth_uid) return { totalCommission: 0, availableBalance: 0, pendingCommission: 0, registeredReferrals: [] };
+  const { totalCommission, availableBalance, pendingCommission, registeredReferrals, currentLevel, currentRatePercent, totalSalesCount } = useMemo(() => {
+    if (!currentUser?.auth_uid || !affiliateRecord) return { 
+        totalCommission: 0, 
+        availableBalance: 0, 
+        pendingCommission: 0, 
+        registeredReferrals: [],
+        currentLevel: { name: 'N/A', rate: 0, color: 'bg-gray-500' },
+        currentRatePercent: '0',
+        totalSalesCount: 0,
+    };
+    
+    // Dados do registro de afiliado
+    const totalSalesCount = affiliateRecord.sales_count;
+    const currentLevel = getAffiliateLevel(totalSalesCount);
+    const currentRatePercent = (currentLevel.rate * 100).toFixed(0);
     
     // 1. Total Ganho (Comissões Pendentes + Pagas)
     const totalComm = affiliateEarnings.reduce((sum, earning) => sum + earning.amount_earned, 0);
@@ -58,9 +78,12 @@ const ProfileAffiliate: React.FC = () => {
         totalCommission: totalComm, 
         availableBalance: availableBalance, 
         pendingCommission: pendingComm,
-        registeredReferrals: registeredReferrals
+        registeredReferrals: registeredReferrals,
+        currentLevel,
+        currentRatePercent,
+        totalSalesCount,
     };
-  }, [affiliateEarnings, withdrawRequests, currentUser?.auth_uid, users]);
+  }, [affiliateEarnings, withdrawRequests, currentUser?.auth_uid, users, affiliateRecord]);
   
   // --- Ação de Saque ---
   const handleRequestPayout = async (e: React.FormEvent) => {
@@ -123,8 +146,6 @@ const ProfileAffiliate: React.FC = () => {
   
   // Usamos o código amigável do registro de afiliado
   const affiliateCode = affiliateRecord.code; 
-  // Calcula a taxa de comissão em porcentagem
-  const commissionRatePercent = (affiliateRecord.commission_rate * 100).toFixed(0); 
   
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -182,27 +203,27 @@ const ProfileAffiliate: React.FC = () => {
                     <Copy className="h-4 w-4" />
                 </Button>
             </div>
-            <p className="text-xs text-muted-foreground">Taxa: {commissionRatePercent}% Vitalício</p>
+            <p className="text-xs text-muted-foreground">Nível: <Badge className={currentLevel.color}>{currentLevel.name}</Badge></p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Convidados Registrados</CardTitle>
-            <User className="h-4 w-4 text-purple-500" />
+            <CardTitle className="text-sm font-medium">Vendas Acumuladas</CardTitle>
+            <TrendingUp className="h-4 w-4 text-purple-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{registeredReferrals.length}</div>
-            <p className="text-xs text-muted-foreground">Usuários que usaram seu link.</p>
+            <div className="text-2xl font-bold">{totalSalesCount}</div>
+            <p className="text-xs text-muted-foreground">Próxima taxa: {currentLevel.rate === 0.20 ? 'Máxima' : `${(currentLevel.rate + 0.05) * 100}%`}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Comissão Total</CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-500" />
+            <DollarSign className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-500">{formatMetical(totalCommission)}</div>
-            <p className="text-xs text-muted-foreground">{affiliateEarnings.length} ganhos registrados.</p>
+            <p className="text-xs text-muted-foreground">Taxa atual: {currentRatePercent}%</p>
           </CardContent>
         </Card>
         <Card>
@@ -212,7 +233,7 @@ const ProfileAffiliate: React.FC = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{formatMetical(availableBalance)}</div>
-            <p className="text-xs text-muted-foreground">Pronto para saque.</p>
+            <p className="text-xs text-muted-foreground">{formatMetical(pendingCommission)} pendente de saque.</p>
           </CardContent>
         </Card>
       </div>
@@ -307,35 +328,45 @@ const ProfileAffiliate: React.FC = () => {
       
       {/* Histórico de Ganhos */}
       <Card>
-        <CardHeader><CardTitle className="text-xl flex items-center"><DollarSign className="h-5 w-5 mr-2" /> Histórico de Ganhos ({commissionRatePercent}% de Comissão)</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-xl flex items-center"><DollarSign className="h-5 w-5 mr-2" /> Histórico de Ganhos</CardTitle></CardHeader>
         <CardContent>
             {affiliateEarnings.length === 0 ? (
                 <p className="text-muted-foreground">Nenhum ganho registrado ainda. Compartilhe seu link!</p>
             ) : (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Comprador</TableHead>
-                            <TableHead>Pedido ID</TableHead>
-                            <TableHead className="text-right">Valor Pedido</TableHead>
-                            <TableHead className="text-right">Comissão ({commissionRatePercent}%)</TableHead>
-                            <TableHead>Data</TableHead>
-                            <TableHead className="text-center">Status</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {affiliateEarnings.map((earning) => (
-                            <TableRow key={earning.id}>
-                                <TableCell>{earning.buyer_id?.full_name || 'N/A'}</TableCell>
-                                <TableCell>{earning.order_id.substring(0, 8)}...</TableCell>
-                                <TableCell className="text-right">{formatMetical(earning.orders?.total || 0)}</TableCell>
-                                <TableCell className="text-right font-semibold text-green-600">{formatMetical(earning.amount_earned)}</TableCell>
-                                <TableCell>{new Date(earning.created_at).toLocaleDateString()}</TableCell>
-                                <TableCell className="text-center">{getEarningStatusBadge(earning.status)}</TableCell>
+                <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Comprador</TableHead>
+                                <TableHead>Pedido ID</TableHead>
+                                <TableHead className="text-right">Valor Pedido</TableHead>
+                                <TableHead className="text-right">Comissão</TableHead>
+                                <TableHead>Data</TableHead>
+                                <TableHead className="text-center">Status</TableHead>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                        </TableHeader>
+                        <TableBody>
+                            {affiliateEarnings.map((earning) => {
+                                // Calcula a taxa de comissão aplicada para esta venda específica
+                                const commissionRate = earning.amount_earned / (earning.orders?.total || 1);
+                                const commissionRatePercent = (commissionRate * 100).toFixed(0);
+                                
+                                return (
+                                    <TableRow key={earning.id}>
+                                        <TableCell>{earning.buyer_id?.full_name || 'N/A'}</TableCell>
+                                        <TableCell>{earning.order_id.substring(0, 8)}...</TableCell>
+                                        <TableCell className="text-right">{formatMetical(earning.orders?.total || 0)}</TableCell>
+                                        <TableCell className="text-right font-semibold text-green-600">
+                                            {formatMetical(earning.amount_earned)} ({commissionRatePercent}%)
+                                        </TableCell>
+                                        <TableCell>{new Date(earning.created_at).toLocaleDateString()}</TableCell>
+                                        <TableCell className="text-center">{getEarningStatusBadge(earning.status)}</TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </div>
             )}
         </CardContent>
       </Card>
