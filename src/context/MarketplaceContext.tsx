@@ -87,6 +87,7 @@ interface MarketplaceContextType {
     fetchNextUsers: () => void;
     hasNextUsers: boolean;
     isFetchingUsers: boolean;
+    totalUsersCount: number; // ADICIONADO
     
     // Cart & Favorites
     cart: CartItem[];
@@ -159,10 +160,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         data: usersData, 
         isLoading: loadingUsers, 
         refetch: refetchUsers,
-        fetchNextPage: fetchNextUsers, // EXPOSTO
-        hasNextPage: hasNextUsers,     // EXPOSTO
-        isFetching: isFetchingUsers,   // EXPOSTO
+        fetchNextPage: fetchNextUsers, 
+        hasNextPage: hasNextUsers,     
+        isFetching: isFetchingUsers,   
+        dataUpdatedAt, // Usado para forçar a re-extração do totalCount
     } = useAllUsers(isAdmin);
+    
+    // Extrai o totalCount da primeira página (se existir)
+    const totalUsersCount = usersData?.pages[0]?.totalCount ?? 0;
     const users = usersData?.pages || [];
 
     const { data: reviews = [], refetch: refetchReviews } = useReviews();
@@ -625,6 +630,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         fetchNextUsers: fetchNextUsers as () => void,
         hasNextUsers: hasNextUsers as boolean,
         isFetchingUsers: isFetchingUsers as boolean,
+        totalUsersCount: totalUsersCount as number, // EXPOSTO
         
         cart,
         favorites,
@@ -646,7 +652,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests,
         loadingProducts, loadingCategories, loadingOrders, loadingUsers,
         fetchNextProducts, hasNextProducts, isFetchingProducts,
-        fetchNextUsers, hasNextUsers, isFetchingUsers,
+        fetchNextUsers, hasNextUsers, isFetchingUsers, totalUsersCount,
         cart, favorites, addToCart, removeFromCart, updateCartQuantity, toggleFavorite,
         appliedCoupon, affiliateCode, applyCoupon, removeCoupon, checkout,
         refetchAllData, updateUserAffiliation
