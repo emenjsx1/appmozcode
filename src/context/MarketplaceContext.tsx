@@ -83,6 +83,12 @@ interface MarketplaceContextType {
     hasNextProducts: boolean;
     isFetchingProducts: boolean;
     
+    // NOVO: Infinite Scroll Controls para Usuários
+    fetchNextUsers: () => void;
+    hasNextUsers: boolean;
+    isFetchingUsers: boolean;
+    totalUsersCount: number;
+    
     // Cart & Favorites
     cart: CartItem[];
     favorites: string[]; // Array de IDs de produtos favoritos
@@ -153,6 +159,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { 
         data: usersData, 
         isLoading: loadingUsers, 
+        fetchNextPage: fetchNextUsers, // NOVO
+        hasNextPage: hasNextUsers,     // NOVO
+        isFetching: isFetchingUsers,   // NOVO
+        totalCount: totalUsersCount = 0, // NOVO
         refetch: refetchUsers 
     } = useAllUsers(isAdmin);
     const users = usersData?.pages || [];
@@ -570,12 +580,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         if (error) throw error;
         
         // Atualiza o estado local (refetchAllData fará isso, mas podemos otimizar)
-        setCurrentUser(prev => {
-            if (prev?.auth_uid === userId) {
-                return { ...prev, referrer_id: affiliateId };
-            }
-            return prev;
-        });
+        // Como o AdminUsers usa o hook useAllUsers, o refetchUsers já deve ser suficiente.
+        // Não precisamos atualizar o currentUser aqui, a menos que seja o próprio admin.
+        
     }, [isAdmin]);
 
 
@@ -614,6 +621,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         hasNextProducts: hasNextProducts as boolean,
         isFetchingProducts: isFetchingProducts as boolean,
         
+        fetchNextUsers: fetchNextUsers as () => void,
+        hasNextUsers: hasNextUsers as boolean,
+        isFetchingUsers: isFetchingUsers as boolean,
+        totalUsersCount: totalUsersCount as number,
+        
         cart,
         favorites,
         addToCart,
@@ -634,6 +646,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests,
         loadingProducts, loadingCategories, loadingOrders, loadingUsers,
         fetchNextProducts, hasNextProducts, isFetchingProducts,
+        fetchNextUsers, hasNextUsers, isFetchingUsers, totalUsersCount,
         cart, favorites, addToCart, removeFromCart, updateCartQuantity, toggleFavorite,
         appliedCoupon, affiliateCode, applyCoupon, removeCoupon, checkout,
         refetchAllData, updateUserAffiliation
