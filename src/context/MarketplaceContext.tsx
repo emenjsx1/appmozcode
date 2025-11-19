@@ -83,11 +83,6 @@ interface MarketplaceContextType {
     hasNextProducts: boolean;
     isFetchingProducts: boolean;
     
-    // Infinite Scroll Controls for Users
-    fetchNextUsers: () => void;
-    hasNextUsers: boolean;
-    isFetchingUsers: boolean;
-    
     // Cart & Favorites
     cart: CartItem[];
     favorites: string[]; // Array de IDs de produtos favoritos
@@ -112,10 +107,6 @@ interface MarketplaceContextType {
 
 const MarketplaceContext = createContext<MarketplaceContextType | undefined>(undefined);
 
-const STORAGE_KEY_CART = "mozzcodes_cart";
-const STORAGE_KEY_FAVORITES = "mozzcodes_favorites";
-const STORAGE_KEY_AFFILIATE = "mozzcodes_affiliate"; // NOVO
-
 export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     // --- Auth & Profile State ---
     const [user, setUser] = useState<User | null>(null);
@@ -135,9 +126,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     });
     const [favorites, setFavorites] = useState<string[]>([]);
     const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
-    const [affiliateCode, setAffiliateCode] = useState<string | null>(() => {
-        return localStorage.getItem(STORAGE_KEY_AFFILIATE);
-    });
+    const [affiliateCode, setAffiliateCode] = useState<string | null>(null);
 
     // --- Data Hooks ---
     const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
@@ -151,7 +140,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         isFetching: isFetchingProducts,
         refetch: refetchActiveProducts 
     } = useActiveProducts();
-    // CORREÇÃO: Acessando o array achatado 'pages'
     const products = activeProductsData?.pages || [];
     const loadingProducts = loadingActiveProducts;
     
@@ -165,12 +153,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { 
         data: usersData, 
         isLoading: loadingUsers, 
-        fetchNextPage: fetchNextUsers, // NOVO
-        hasNextPage: hasNextUsers, // NOVO
-        isFetching: isFetchingUsers, // NOVO
         refetch: refetchUsers 
     } = useAllUsers(isAdmin);
-    // CORREÇÃO: Acessando o array achatado 'pages'
     const users = usersData?.pages || [];
 
     const { data: reviews = [], refetch: refetchReviews } = useReviews();
@@ -630,10 +614,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         hasNextProducts: hasNextProducts as boolean,
         isFetchingProducts: isFetchingProducts as boolean,
         
-        fetchNextUsers: fetchNextUsers as () => void,
-        hasNextUsers: hasNextUsers as boolean,
-        isFetchingUsers: isFetchingUsers as boolean,
-        
         cart,
         favorites,
         addToCart,
@@ -654,7 +634,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests,
         loadingProducts, loadingCategories, loadingOrders, loadingUsers,
         fetchNextProducts, hasNextProducts, isFetchingProducts,
-        fetchNextUsers, hasNextUsers, isFetchingUsers,
         cart, favorites, addToCart, removeFromCart, updateCartQuantity, toggleFavorite,
         appliedCoupon, affiliateCode, applyCoupon, removeCoupon, checkout,
         refetchAllData, updateUserAffiliation

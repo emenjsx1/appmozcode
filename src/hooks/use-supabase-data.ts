@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
+import { useInfiniteScroll } from "./use-infinite-scroll"; // Importado
 
 // --- Tipos Adicionais ---
 export type AdminNotification = {
@@ -25,11 +26,12 @@ export type InboundEmail = {
 };
 
 // Colunas essenciais para o frontend (Card e Page)
-// REMOVIDO: plans
 const PRODUCT_SELECT_FIELDS = 'id, title, slug, description, long_description, category_id, price, currency, vendor, thumbnail_url, type, stock, status, is_featured, created_at, delivery_model, max_deliveries';
 const CATEGORY_SELECT_FIELDS = 'id, name, slug, description, icon_name';
+const USER_PROFILE_SELECT_FIELDS = 'id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at, referrer_id';
 
-// --- Fetching Functions ---
+
+// --- Fetching Functions (Mantidas para dados não paginados ou Admin) ---
 
 const fetchCategories = async (): Promise<Category[]> => {
   const { data, error } = await supabase
@@ -49,29 +51,15 @@ const fetchCategories = async (): Promise<Category[]> => {
   })) as Category[];
 };
 
-// CORRIGIDO: Busca apenas produtos com status 'Active' para o frontend
-const fetchActiveProducts = async (): Promise<Product[]> => {
-  const { data, error } = await supabase
-    .from('products')
-    .select(PRODUCT_SELECT_FIELDS)
-    .eq('status', 'Active') // Filtra apenas produtos ativos
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error("Supabase Error (Active Products):", error.message);
-    throw new Error(error.message);
-  }
-  return data as Product[];
-};
-
-// NOVO: Busca produtos em destaque
+// Fetch de produtos em destaque (não paginado, pois é uma lista pequena)
 const fetchFeaturedProducts = async (): Promise<Product[]> => {
     const { data, error } = await supabase
         .from('products')
         .select(PRODUCT_SELECT_FIELDS)
         .eq('status', 'Active')
         .eq('is_featured', true) // Filtra por destaque
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(10); // Limita para garantir performance
 
     if (error) {
         console.error("Supabase Error (Featured Products):", error.message);
@@ -80,13 +68,13 @@ const fetchFeaturedProducts = async (): Promise<Product[]> => {
     return data as Product[];
 };
 
-
-// NOVO: Busca todos os produtos para o Admin
+// Fetch de todos os produtos (Admin - não paginado, mas limitado)
 const fetchAllProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase
     .from('products')
     .select(PRODUCT_SELECT_FIELDS)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(500); // Limite para evitar sobrecarga
 
   if (error) {
     console.error("Supabase Error (All Products):", error.message);
@@ -95,6 +83,7 @@ const fetchAllProducts = async (): Promise<Product[]> => {
   return data as Product[];
 };
 
+// ... (Outras funções de fetch mantidas, como fetchReviews, fetchOrderItems, fetchOrders, etc.)
 
 const fetchReviews = async (): Promise<Review[]> => {
   const { data, error } = await supabase
@@ -419,16 +408,19 @@ export const useCategories = () => {
   });
 };
 
-// Hook para produtos ativos (Frontend)
+// CORRIGIDO: Hook para produtos ativos (Frontend) - AGORA USA INFINITE SCROLL
 export const useActiveProducts = () => {
-  return useQuery({
-    queryKey: ['active_products'],
-    queryFn: fetchActiveProducts,
-    staleTime: Infinity, // Carregamento instantâneo após o primeiro fetch
-  });
+  return useInfiniteScroll<Product>(
+    ['active_products'],
+    'products',
+    PRODUCT_SELECT_FIELDS,
+    (query) => query.eq('status', 'Active'),
+    'created_at',
+    false
+  );
 };
 
-// Hook para produtos em destaque (Frontend)
+// Hook para produtos em destaque (Frontend) - Mantido sem paginação
 export const useFeaturedProducts = () => {
     return useQuery({
         queryKey: ['featured_products'],
@@ -437,7 +429,7 @@ export const useFeaturedProducts = () => {
     });
 };
 
-// Hook para todos os produtos (Admin)
+// Hook para todos os produtos (Admin) - Mantido sem paginação, mas limitado
 export const useAllProducts = (isAdmin: boolean) => {
   return useQuery({
     queryKey: ['all_products'],
@@ -482,13 +474,17 @@ export const useTickets = (userId: string | null, isAdmin: boolean) => {
   });
 };
 
+// CORRIGIDO: Hook para todos os usuários (Admin) - AGORA USA INFINITE SCROLL
 export const useAllUsers = (isAdmin: boolean) => {
-  return useQuery({
-    queryKey: ['users_profiles'],
-    queryFn: fetchAllUserProfiles,
-    enabled: isAdmin,
-    staleTime: 1000 * 60 * 5,
-  });
+  return useInfiniteScroll<UserProfile>(
+    ['users_profiles'],
+    'users_profiles',
+    USER_PROFILE_SELECT_FIELDS,
+    (query) => query, // Sem filtros adicionais
+    'created_at',
+    false,
+    { enabled: isAdmin }
+  );
 };
 
 // NOVO: Hook para Product Items (Admin)

@@ -42,8 +42,7 @@ const fetchPage = async <T,>(
 
     if (error) {
         console.error(`Supabase Error (${tableName} Page ${pageParam}):`, error.message);
-        // Não lançamos o erro aqui para evitar que o React Query trave, mas o logamos.
-        // O componente deve lidar com o estado de erro.
+        toast.error(`Erro ao carregar dados de ${tableName}: ${error.message}`);
         throw new Error(error.message);
     }
     
@@ -81,7 +80,6 @@ export const useInfiniteScroll = <T,>(
             fetchPage<T>(tableName, pageParam, selectFields, filters, orderBy, ascending),
         initialPageParam: 0,
         getNextPageParam: (lastPage) => lastPage.nextPage,
-        // CORREÇÃO: O seletor deve retornar um objeto com a chave 'pages' contendo o array achatado
         select: (data) => ({
             pages: data.pages.flatMap(page => page.data),
             pageParams: data.pageParams,

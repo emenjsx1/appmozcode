@@ -4,16 +4,15 @@ import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Trash2, Minus, Plus, ShoppingCart, AlertTriangle, Tag, X, Loader2 } from 'lucide-react';
+import { Trash2, Minus, Plus, ShoppingCart, AlertTriangle, Tag, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
-import PageLoader from '@/components/PageLoader';
 
 const CartPage = () => {
-  const { cart, removeFromCart, updateCartQuantity, currentUser, products, appliedCoupon, applyCoupon, removeCoupon, loadingProducts } = useMarketplace();
+  const { cart, removeFromCart, updateCartQuantity, currentUser, products, appliedCoupon, applyCoupon, removeCoupon } = useMarketplace();
   const navigate = useNavigate();
   
   const [couponInput, setCouponInput] = useState('');
@@ -39,29 +38,20 @@ const CartPage = () => {
 
   // Verifica se há problemas de estoque ou indisponibilidade
   const cartIssues = useMemo(() => {
-    // Se os produtos ainda estiverem carregando, não podemos validar o carrinho
-    if (loadingProducts) return []; 
-    
     return cart.map(item => {
       const productDetails = products.find(p => p.id === item.id);
-      
-      // Se o produto não for encontrado no catálogo ativo, é um problema
-      if (!productDetails) {
-          return { id: item.id, message: `Produto não encontrado no catálogo ativo.` };
-      }
-      
-      const maxStock = productDetails.stock || 0;
-      const isUnavailable = productDetails.status !== 'Active';
+      const maxStock = productDetails?.stock || 0;
+      const isUnavailable = productDetails?.status !== 'Active';
       
       if (isUnavailable) {
-        return { id: item.id, message: `Produto indisponível (${productDetails.status}).` };
+        return { id: item.id, message: `Produto indisponível (${productDetails?.status}).` };
       }
       if (item.quantity > maxStock) {
         return { id: item.id, message: `Quantidade excede o estoque. Máximo: ${maxStock}.` };
       }
       return null;
     }).filter(issue => issue !== null);
-  }, [cart, products, loadingProducts]);
+  }, [cart, products]);
   
   const hasCriticalIssues = cartIssues.length > 0;
 
@@ -95,10 +85,6 @@ const CartPage = () => {
         setIsApplyingCoupon(false);
     }
   };
-
-  if (loadingProducts) {
-      return <PageLoader />;
-  }
 
   if (cart.length === 0) {
     return (
