@@ -41,7 +41,7 @@ const ProductSkeleton = () => (
 
 
 const Index = () => {
-  const { products, featuredProducts, categories, loadingProducts, loadingCategories } = useMarketplace();
+  const { products, featuredProducts, categories, loadingProducts, loadingCategories, fetchNextProducts, hasNextProducts, isFetchingProducts } = useMarketplace();
   const location = useLocation();
   
   // Filtra os produtos que NÃO estão em destaque para a seção "Todos os Produtos"
@@ -49,6 +49,33 @@ const Index = () => {
     const featuredIds = new Set(featuredProducts.map(p => p.id));
     return products.filter(p => !featuredIds.has(p.id));
   }, [products, featuredProducts]);
+  
+  // --- Infinite Scroll Trigger para a Home ---
+  const loadMoreRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!hasNextProducts || isFetchingProducts || loadingProducts) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          fetchNextProducts();
+        }
+      },
+      { threshold: 1.0 }
+    );
+
+    if (loadMoreRef.current) {
+      observer.observe(loadMoreRef.current);
+    }
+
+    return () => {
+      if (loadMoreRef.current) {
+        observer.unobserve(loadMoreRef.current);
+      }
+    };
+  }, [hasNextProducts, isFetchingProducts, loadingProducts, fetchNextProducts]);
+
 
   return (
     <div className="space-y-12 p-4 md:p-0">
@@ -110,7 +137,7 @@ const Index = () => {
       </section>
       
       {/* Produtos em Destaque (NOVA SEÇÃO) */}
-      {loadingProducts ? (
+      {loadingProducts && featuredProducts.length === 0 ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {[...Array(4)].map((_, i) => <ProductSkeleton key={i} />)}
         </div>
@@ -131,11 +158,11 @@ const Index = () => {
       <section>
         <h2 className="text-2xl font-bold mb-6 border-l-4 border-primary pl-3">Todos os Produtos</h2>
         
-        {loadingProducts ? (
+        {loadingProducts && nonFeaturedProducts.length === 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {[...Array(8)].map((_, i) => <ProductSkeleton key={i} />)}
           </div>
-        ) : nonFeaturedProducts.length === 0 ? (
+        ) : nonFeaturedProducts.length === 0 && !loadingProducts ? (
           <div className="text-center py-12 border rounded-lg bg-muted/50">
             <p className="text-lg text-muted-foreground">Nenhum produto ativo encontrado.</p>
           </div>
@@ -146,6 +173,19 @@ const Index = () => {
             ))}
           </div>
         )}
+        
+        {/* Loader e Trigger do Infinite Scroll */}
+        <div ref={loadMoreRef} className="mt-8 text-center">
+            {isFetchingProducts && hasNextProducts && (
+                <div className="flex justify-center items-center space-x-2">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    <p className="text-muted-foreground">Carregando mais produtos...</p>
+                </div>
+            )}
+            {!hasNextProducts && products.length > 0 && (
+                <p className="text-muted-foreground">Fim do catálogo.</p>
+            )}
+        </div>
       </section>
     </div>
   );
