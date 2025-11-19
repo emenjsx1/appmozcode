@@ -4,6 +4,42 @@ import { createClient } from '@supabase/supabase-js';
 const SUPABASE_URL = "https://weguvybnxlujnopqrvsd.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlZ3V2eWJueGx1am5vcHFydnNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI4NjYwOTUsImV4cCI6MjA3ODQ0MjA5NX0.A8g-eU4oIHjfgNchmA8vRUMxB58EH_KcSlxg2AdsctM";
 
+// Função de logger simples para capturar erros de rede e performance
+const customFetch = async (input: RequestInfo, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === 'string' ? input : input.url;
+    const method = init?.method || 'GET';
+    const startTime = performance.now();
+    
+    try {
+        const response = await fetch(input, init);
+        const endTime = performance.now();
+        const duration = (endTime - startTime).toFixed(2);
+        
+        if (!response.ok) {
+            console.error(`[Supabase Fetch Error] ${method} ${url} failed with status ${response.status}. Duration: ${duration}ms`);
+            // Adiciona um log de erro para o console
+        } else {
+            console.log(`[Supabase Fetch Success] ${method} ${url} completed in ${duration}ms. Status: ${response.status}`);
+        }
+        
+        return response;
+    } catch (error) {
+        const endTime = performance.now();
+        const duration = (endTime - startTime).toFixed(2);
+        
+        // Captura erros de rede, incluindo QUIC/HTTP3
+        console.error(`[Supabase Network Error] ${method} ${url} failed. Duration: ${duration}ms. Error:`, error);
+        
+        // Tenta forçar o fallback para HTTP/1.1 ou HTTP/2 se o erro for de protocolo (ERR_QUIC_PROTOCOL_ERROR)
+        // Nota: O fallback é primariamente uma configuração de servidor/CDN, mas podemos tentar uma nova requisição
+        // se o erro for detectado, embora isso seja complexo de implementar de forma robusta no fetch API.
+        // A melhor prática é garantir que o servidor (Vercel/CDN) suporte ALPN corretamente.
+        
+        throw error;
+    }
+};
+
+
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
@@ -17,5 +53,9 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
+    },
+    global: {
+        // Usa o fetch customizado para logging e monitoramento
+        fetch: customFetch,
     }
 });
