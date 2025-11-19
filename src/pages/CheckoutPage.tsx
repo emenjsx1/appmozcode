@@ -17,11 +17,12 @@ import { cn } from '@/lib/utils';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogOverlay } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { Order, Deliverable } from '@/types/data';
+import PageLoader from '@/components/PageLoader';
 
 const PAYMENT_TIMEOUT_SECONDS = 180;
 
 const CheckoutPage = () => {
-  const { cart, currentUser, checkout, updateUserProfile, products, appliedCoupon, affiliateCode } = useMarketplace();
+  const { cart, currentUser, checkout, updateUserProfile, products, appliedCoupon, affiliateCode, loadingProducts } = useMarketplace();
   const navigate = useNavigate();
   
   const [contactInfo, setContactInfo] = useState({
@@ -66,8 +67,15 @@ const CheckoutPage = () => {
 
   // Verifica se há problemas de estoque ou indisponibilidade
   const cartIssues = useMemo(() => {
+    if (loadingProducts) return [];
+    
     return cart.map(item => {
       const productDetails = products.find(p => p.id === item.id);
+      
+      if (!productDetails) {
+          return { id: item.id, message: `Produto não encontrado no catálogo ativo.` };
+      }
+      
       const maxStock = productDetails?.stock || 0;
       const isUnavailable = productDetails?.status !== 'Active';
       
@@ -82,7 +90,7 @@ const CheckoutPage = () => {
       
       return null;
     }).filter(issue => issue !== null);
-  }, [cart, products]);
+  }, [cart, products, loadingProducts]);
   
   const hasCriticalIssues = cartIssues.length > 0;
 
@@ -438,6 +446,10 @@ const CheckoutPage = () => {
     }
   }, [cart, contactInfo, updateUserProfile, navigate, determineDeliveryStatus, createOrderAndNotify]);
 
+
+  if (loadingProducts) {
+      return <PageLoader />;
+  }
 
   if (!currentUser || cart.length === 0 || hasCriticalIssues) {
     return null; 
