@@ -65,20 +65,8 @@ const ProfileOverview = () => {
   };
 
   const handleSave = async () => {
-    // Mapeia campos vazios para null para o Supabase
-    const fieldsToSave = {
-        full_name: formData.full_name,
-        phone: formData.phone.trim() === '' ? null : formData.phone.trim(),
-        payment_number: formData.payment_number.trim() === '' ? null : formData.payment_number.trim(),
-    };
-    
-    if (!fieldsToSave.full_name) {
-        toast.error("O nome completo é obrigatório.");
-        return;
-    }
-
     try {
-        await updateUserProfile(fieldsToSave);
+        await updateUserProfile(formData);
         setIsEditing(false);
     } catch (e) {
         // Erro já tratado dentro de updateUserProfile
