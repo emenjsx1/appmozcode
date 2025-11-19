@@ -1,655 +1,752 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { User } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
-import { Product, UserProfile, Order, Review, Refund, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest, Category } from '@/types/data';
-import { 
-    useCategories, 
-    useActiveProducts, // Agora usa Infinite Scroll
-    useAllProducts, 
-    useReviews, 
-    useOrders, 
-    useRefunds, 
-    useTickets, 
-    useAllUsers, // Agora usa Infinite Scroll
-    useAllProductItems, 
-    useAllDeliveries, 
-    useAdminNotifications, 
-    useInboundEmails, 
-    useCoupons, 
-    useAffiliates, 
-    useAffiliateEarnings, 
-    useWithdrawRequests,
-    fetchUserProfile,
-    useFeaturedProducts,
-    AdminNotification,
-    InboundEmail
-} from '@/hooks/use-supabase-data';
-import { getAffiliateAuthUidByCode } from '@/utils/affiliate';
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest } from "@/types/data";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Session, User as SupabaseUser } from "@supabase/supabase-js";
+import { useCategories, useActiveProducts, useAllProducts, useReviews, useOrders, useRefunds, fetchUserProfile, useAllUsers, useTickets, useAdminNotifications, AdminNotification, useInboundEmails, InboundEmail, useCoupons, useAffiliates, useFeaturedProducts, useAllProductItems, useAllDeliveries, useAffiliateEarnings, useWithdrawRequests } from "@/hooks/use-supabase-data";
+import { useQueryClient } from "@tanstack/react-query";
+import { logout as supabaseLogout } from "@/utils/auth";
+import { formatMetical } from '@/lib/formatters';
+import { sendEmailNotification } from "@/utils/email";
 
-// --- Tipos de Carrinho e Cupom ---
-interface CartItem {
-    id: string;
-    title: string;
-    price: number;
-    quantity: number;
-    thumbnail_url: string | null;
-    // Removido planDetails e planPrice
-}
+// --- Tipos ---
+// Removido: selectedPlan e planPrice do CartItem, pois Product não tem mais plans
+export type CartItem = Product & { quantity: number };
 
-interface AppliedCoupon extends Coupon {
-    // Adiciona campos de uso específico se necessário
-}
-
-// --- Tipos de Contexto ---
 interface MarketplaceContextType {
-    // Auth & Profile
-    currentUser: UserProfile | null;
-    user: User | null;
-    loadingAuth: boolean;
-    isAdmin: boolean;
-    logout: () => Promise<void>;
-    updateUserProfile: (updates: Partial<UserProfile>) => Promise<void>;
-    
-    // Data
-    products: Product[]; // Produtos ativos paginados (Frontend)
-    allProducts: Product[]; // Todos os produtos (Admin - limitado)
-    featuredProducts: Product[];
-    categories: Category[];
-    reviews: Review[];
-    orders: Order[];
-    refunds: Refund[];
-    tickets: Ticket[];
-    
-    // Admin Data (Paginated/Limited)
-    users: UserProfile[]; // All users (Admin - paginated)
-    productItems: ProductItem[]; // All product items (Admin)
-    deliveries: Delivery[]; // All deliveries (Admin)
-    adminNotifications: AdminNotification[]; // Admin notifications
-    inboundEmails: InboundEmail[]; // Admin inbound emails
-    coupons: Coupon[];
-    affiliates: Affiliate[];
-    affiliateEarnings: AffiliateEarning[];
-    withdrawRequests: WithdrawRequest[];
-    
-    // Loading States
-    loadingProducts: boolean;
-    loadingCategories: boolean;
-    loadingOrders: boolean;
-    loadingUsers: boolean;
-    
-    // Infinite Scroll Controls
-    fetchNextProducts: () => void;
-    hasNextProducts: boolean;
-    isFetchingProducts: boolean;
-    
-    // Cart & Favorites
-    cart: CartItem[];
-    favorites: string[]; // Array de IDs de produtos favoritos
-    addToCart: (product: Product, quantity: number) => void;
-    removeFromCart: (productId: string) => void;
-    updateCartQuantity: (productId: string, quantity: number) => void;
-    toggleFavorite: (productId: string) => void;
-    
-    // Checkout & Coupons
-    appliedCoupon: AppliedCoupon | null;
-    affiliateCode: string | null;
-    applyCoupon: (code: string) => Promise<boolean>;
-    removeCoupon: () => void;
-    checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string, affiliateCode?: string | null, couponId?: string | null) => Promise<string | null>;
-    
-    // Refetch
-    refetchAllData: () => Promise<void>;
-    
-    // Admin Actions
-    updateUserAffiliation: (userId: string, affiliateId: string | null) => Promise<void>;
+  products: Product[];
+  featuredProducts: Product[]; // NOVO: Produtos em destaque
+  categories: Category[];
+  orders: Order[];
+  reviews: Review[];
+  refunds: Refund[];
+  tickets: Ticket[]; 
+  productItems: ProductItem[]; // NOVO: Substitui deliverables
+  deliveries: Delivery[]; // NOVO
+  users: UserProfile[]; 
+  adminNotifications: AdminNotification[];
+  inboundEmails: InboundEmail[]; // Adicionado
+  coupons: Coupon[]; // NOVO
+  affiliates: Affiliate[]; // NOVO
+  affiliateEarnings: AffiliateEarning[]; // NOVO
+  withdrawRequests: WithdrawRequest[]; // NOVO
+  cart: CartItem[];
+  currentUser: UserProfile | null;
+  session: Session | null;
+  loadingAuth: boolean;
+  loadingProducts: boolean; 
+  loadingCategories: boolean; 
+  appliedCoupon: Coupon | null; // NOVO
+  affiliateCode: string | null; // NOVO
+  // Removido selectedPlan e planPrice
+  addToCart: (product: Product, quantity: number) => void;
+  removeFromCart: (productId: string) => void;
+  updateCartQuantity: (productId: string, quantity: number) => void;
+  checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string, affiliateCode?: string | null, couponId?: string | null) => Promise<string | null>; // Checkout atualizado
+  toggleFavorite: (productId: string) => void;
+  updateUserProfile: (updatedFields: Partial<UserProfile>) => Promise<void>;
+  applyCoupon: (code: string) => Promise<boolean>; // NOVO
+  removeCoupon: () => void; // NOVO
+  favorites: string[];
+  isAdmin: boolean;
+  refetchAllData: () => void;
+  logout: () => void;
 }
 
 const MarketplaceContext = createContext<MarketplaceContextType | undefined>(undefined);
 
+const STORAGE_KEY_CART = "mozzcodes_cart";
+const STORAGE_KEY_FAVORITES = "mozzcodes_favorites";
+const STORAGE_KEY_AFFILIATE = "mozzcodes_affiliate"; // NOVO
+
 export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    // --- Auth & Profile State ---
-    const [user, setUser] = useState<User | null>(null);
-    const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
-    const [loadingAuth, setLoadingAuth] = useState(true);
-    const isAdmin = currentUser?.role === 'admin';
-    
-    // --- Cart & Favorites State ---
-    const [cart, setCart] = useState<CartItem[]>(() => {
+  const queryClient = useQueryClient();
+  
+  const [session, setSession] = useState<Session | null>(null);
+  const [supabaseUser, setSupabaseUser] = useState<SupabaseUser | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [loadingAuth, setLoadingAuth] = useState(true);
+
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    const savedCart = localStorage.getItem(STORAGE_KEY_CART);
+    return savedCart ? JSON.parse(savedCart) : [];
+  });
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    const savedFavorites = localStorage.getItem(STORAGE_KEY_FAVORITES);
+    return savedFavorites ? JSON.parse(savedFavorites) : [];
+  });
+  
+  // Estado para Cupons e Afiliados
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [affiliateCode, setAffiliateCode] = useState<string | null>(() => {
+    return localStorage.getItem(STORAGE_KEY_AFFILIATE);
+  });
+
+  // --- Data Fetching Hooks ---
+  const isAdmin = useMemo(() => currentUser?.role === "admin", [currentUser]);
+  const authUid = supabaseUser?.id || null;
+
+  // Busca produtos ativos para o frontend
+  const { data: activeProducts = [], isLoading: loadingActiveProducts, refetch: refetchActiveProducts } = useActiveProducts();
+  // Busca produtos em destaque
+  const { data: featuredProducts = [], isLoading: loadingFeaturedProducts, refetch: refetchFeaturedProducts } = useFeaturedProducts();
+  // Busca todos os produtos para o Admin
+  const { data: allProducts = [], isLoading: loadingAllProducts, refetch: refetchAllProducts } = useAllProducts(isAdmin);
+  
+  // Define a lista de produtos visível no contexto (todos para admin, ativos para user)
+  const products = isAdmin ? allProducts : activeProducts;
+  const loadingProducts = isAdmin ? loadingAllProducts : loadingActiveProducts;
+
+
+  const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
+  const { data: reviews = [], isLoading: loadingReviews, refetch: refetchReviews } = useReviews();
+  const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(authUid, isAdmin);
+  const { data: refunds = [], isLoading: loadingRefunds, refetch: refetchRefunds } = useRefunds(authUid, isAdmin);
+  
+  // Hooks que dependem de isAdmin
+  const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin); 
+  const { data: tickets = [], isLoading: loadingTickets, refetch: refetchTickets } = useTickets(authUid, isAdmin); 
+  
+  // NOVO: Substituindo Deliverables por ProductItems e Deliveries
+  const { data: productItems = [], isLoading: loadingProductItems, refetch: refetchProductItems } = useAllProductItems(isAdmin); 
+  const { data: deliveries = [], isLoading: loadingDeliveries, refetch: refetchDeliveries } = useAllDeliveries(isAdmin); 
+  
+  const { data: adminNotifications = [], isLoading: loadingAdminNotifications, refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin); 
+  const { data: inboundEmails = [], isLoading: loadingInboundEmails, refetch: refetchInboundEmails } = useInboundEmails(isAdmin); 
+  
+  // Novos Hooks
+  const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
+  const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
+  
+  // CORRIGIDO: Consumindo o hook useAffiliateEarnings
+  const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(authUid); 
+  
+  const { data: withdrawRequests = [], refetch: refetchWithdrawRequests } = useWithdrawRequests(authUid, isAdmin); 
+
+
+  // --- Auth State Management ---
+  useEffect(() => {
+    const handleSession = async (session: Session | null) => {
+      setSession(session);
+      setSupabaseUser(session?.user || null);
+      
+      if (session?.user) {
         try {
-            const localCart = localStorage.getItem('cart');
-            return localCart ? JSON.parse(localCart) : [];
+          const profile = await fetchUserProfile(session.user.id);
+          if (profile) {
+            // is_active é adicionado no fetchUserProfile agora
+            setCurrentUser({ ...profile, email: session.user.email || '' });
+          } else {
+            // Fallback if profile doesn't exist immediately (should be rare due to trigger)
+            setCurrentUser({ 
+              id: 'temp', // Placeholder ID (Note: This ID is NOT used for DB updates)
+              auth_uid: session.user.id,
+              full_name: session.user.email?.split('@')[0] || 'Usuário', 
+              email: session.user.email || '',
+              role: 'user', 
+              phone: null, 
+              avatar_url: null,
+              payment_number: null,
+              created_at: new Date().toISOString(),
+              referrer_id: null, // Default referrer_id
+            });
+          }
         } catch (e) {
-            console.error("Could not load cart from localStorage", e);
-            return [];
+          console.error("Error fetching profile:", e);
+          setCurrentUser(null);
         }
+      } else {
+        setCurrentUser(null);
+      }
+      setLoadingAuth(false);
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        // Clear state on sign out
+        handleSession(null);
+      } else if (session) {
+        // Handle sign in, initial session, or token refresh
+        handleSession(session);
+      }
     });
-    const [favorites, setFavorites] = useState<string[]>([]);
-    const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
-    const [affiliateCode, setAffiliateCode] = useState<string | null>(null);
 
-    // --- Data Hooks ---
-    const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
-    
-    // Produtos Ativos (Frontend - Infinite Scroll)
-    const { 
-        data: activeProductsData, 
-        isLoading: loadingActiveProducts, 
-        fetchNextPage: fetchNextProducts, 
-        hasNextPage: hasNextProducts, 
-        isFetching: isFetchingProducts,
-        refetch: refetchActiveProducts 
-    } = useActiveProducts();
-    const products = activeProductsData?.pages || [];
-    const loadingProducts = loadingActiveProducts;
-    
-    // Produtos Admin (Limitado)
-    const { data: allProducts = [], refetch: refetchAllProducts } = useAllProducts(isAdmin);
-    
-    // Produtos em Destaque (Limitado)
-    const { data: featuredProducts = [], refetch: refetchFeaturedProducts } = useFeaturedProducts();
-    
-    // Usuários (Admin - Infinite Scroll)
-    const { 
-        data: usersData, 
-        isLoading: loadingUsers, 
-        refetch: refetchUsers 
-    } = useAllUsers(isAdmin);
-    const users = usersData?.pages || [];
+    // Fetch initial session status and set loadingAuth to false afterwards
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+        await handleSession(session);
+    }).catch((e) => {
+        console.error("Error fetching initial session:", e);
+        handleSession(null); // Ensure state is cleared on error
+    }).finally(() => {
+        setLoadingAuth(false);
+    });
 
-    const { data: reviews = [], refetch: refetchReviews } = useReviews();
-    const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(user?.id || null, isAdmin);
-    const { data: refunds = [], refetch: refetchRefunds } = useRefunds(user?.id || null, isAdmin);
-    const { data: tickets = [], refetch: refetchTickets } = useTickets(user?.id || null, isAdmin);
-    const { data: productItems = [], refetch: refetchProductItems } = useAllProductItems(isAdmin);
-    const { data: deliveries = [], refetch: refetchDeliveries } = useAllDeliveries(isAdmin);
-    const { data: adminNotifications = [], refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin);
-    const { data: inboundEmails = [], refetch: refetchInboundEmails } = useInboundEmails(isAdmin);
-    const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
-    const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
-    const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(user?.id || null);
-    const { data: withdrawRequests = [], refetch: refetchWithdrawRequests } = useWithdrawRequests(user?.id || null, isAdmin);
+    return () => subscription.unsubscribe();
+  }, [isAdmin]); // Adicionado isAdmin para garantir que o hook de dados seja reavaliado
 
-    // --- Auth & Profile Logic ---
+  // --- Side Effects ---
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY_CART, JSON.stringify(cart));
+  }, [cart]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY_FAVORITES, JSON.stringify(favorites));
+  }, [favorites]);
+  
+  useEffect(() => {
+    if (affiliateCode) {
+        localStorage.setItem(STORAGE_KEY_AFFILIATE, affiliateCode);
+    } else {
+        localStorage.removeItem(STORAGE_KEY_AFFILIATE);
+    }
+  }, [affiliateCode]);
+  
+  // Lógica para capturar código de afiliado da URL (utm_source)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const utmSource = urlParams.get('utm_source');
     
-    const fetchAndSetUserProfile = useCallback(async (userId: string) => {
-        const profileData = await fetchUserProfile(userId);
-        setCurrentUser(profileData);
-        
-        // Se o usuário tem um referrer_id no perfil, armazena no estado
-        if (profileData?.referrer_id) {
-            // Busca o código amigável do afiliado
-            const affiliate = affiliates.find(a => a.user_id === profileData.referrer_id);
-            if (affiliate) {
-                setAffiliateCode(affiliate.code);
-            }
+    if (utmSource) {
+        // Verifica se o utm_source corresponde a um código de afiliado ativo
+        const affiliate = affiliates.find(a => a.code.toLowerCase() === utmSource.toLowerCase() && a.is_active);
+        if (affiliate) {
+            setAffiliateCode(affiliate.code);
+            toast.info(`Código de Afiliado "${affiliate.code}" aplicado!`, { duration: 5000 });
+        }
+    }
+  }, [affiliates]);
+
+
+  const refetchAllData = () => {
+    queryClient.invalidateQueries(); // Invalida todas as queries para forçar o refetch
+    // Chamadas explícitas para garantir que os dados principais sejam atualizados
+    refetchActiveProducts();
+    refetchFeaturedProducts(); 
+    refetchCategories();
+    refetchReviews();
+    refetchOrders();
+    refetchRefunds();
+    refetchTickets(); 
+    refetchCoupons(); 
+    refetchAffiliates(); 
+    refetchAffiliateEarnings(); // NOVO
+    refetchWithdrawRequests(); // NOVO
+    if (isAdmin) {
+        refetchUsers();
+        refetchAllProducts();
+        refetchProductItems(); // NOVO
+        refetchDeliveries(); // NOVO
+        refetchAdminNotifications();
+        refetchInboundEmails();
+    }
+  };
+
+  // --- User Actions ---
+
+  const logout = () => {
+    supabaseLogout();
+    // State updates handled by onAuthStateChange listener
+  };
+
+  const updateUserProfile = async (updatedFields: Partial<UserProfile>) => {
+    if (!currentUser || !currentUser.auth_uid) {
+      toast.error("Você precisa estar logado para atualizar o perfil.");
+      return;
+    }
+    
+    // Remove is_active do payload se estiver presente, pois a coluna não existe no DB
+    const { is_active, ...fieldsToUpdate } = updatedFields;
+    
+    // We update the users_profiles table using the auth_uid, which is the user's ID in auth.users
+    // This matches the RLS policy: USING (auth.uid() = auth_uid)
+    const { error } = await supabase
+      .from('users_profiles')
+      .update(fieldsToUpdate)
+      .eq('auth_uid', currentUser.auth_uid); // <-- CORRIGIDO: Usando auth_uid
+
+    if (error) {
+      toast.error("Erro ao atualizar perfil: " + error.message);
+      throw error;
+    }
+    
+    setCurrentUser(prev => prev ? { ...prev, ...updatedFields } : null);
+    toast.success("Perfil atualizado com sucesso!");
+    queryClient.invalidateQueries({ queryKey: ['users_profiles'] });
+  };
+
+  // Removido selectedPlan e planPrice
+  const addToCart = (product: Product, quantity: number) => {
+    // 1. Verificação de Estoque antes de adicionar
+    const productDetails = products.find(p => p.id === product.id);
+    if (productDetails) {
+        // Se for modelo 'unit', o estoque é o número de credenciais disponíveis
+        if (productDetails.delivery_model === 'unit' && productDetails.stock < quantity) {
+            toast.error(`Estoque insuficiente para ${product.title}. Disponível: ${productDetails.stock}`);
+            return;
+        }
+        // Se for modelo 'fixed', o estoque é manual e não deve ser verificado aqui (assumimos que o admin gerencia o limite de max_deliveries)
+    }
+    
+    setCart(prevCart => {
+      // Use apenas o ID do produto para identificar itens únicos (já removemos planos)
+      const uniqueId = product.id;
+      
+      const existingItem = prevCart.find(item => item.id === uniqueId);
+      
+      if (existingItem) {
+        // 2. Verificação de Estoque ao aumentar quantidade
+        if (productDetails && productDetails.delivery_model === 'unit' && productDetails.stock < existingItem.quantity + quantity) {
+            toast.error(`A quantidade máxima para ${product.title} é ${productDetails.stock}.`);
+            return prevCart; // Não altera o carrinho
         }
         
-        // Carrega favoritos
-        const { data: favs, error: favError } = await supabase
-            .from('favorites')
-            .select('product_id')
-            .eq('user_id', userId);
-            
-        if (!favError && favs) {
-            setFavorites(favs.map(f => f.product_id));
-        }
-        
-    }, [affiliates]);
-
-    useEffect(() => {
-        const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-            setUser(session?.user ?? null);
-            setLoadingAuth(false);
-            if (session?.user) {
-                fetchAndSetUserProfile(session.user.id);
-            } else {
-                setCurrentUser(null);
-                setFavorites([]);
-            }
-        });
-
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            setUser(session?.user ?? null);
-            setLoadingAuth(false);
-            if (session?.user) {
-                fetchAndSetUserProfile(session.user.id);
-            }
-        });
-
-        return () => {
-            authListener.subscription.unsubscribe();
-        };
-    }, [fetchAndSetUserProfile]);
-    
-    // --- Data Refetch Function ---
-    const refetchAllData = useCallback(async () => {
-        await Promise.all([
-            refetchCategories(),
-            refetchActiveProducts(),
-            refetchFeaturedProducts(),
-            refetchAllProducts(),
-            refetchReviews(),
-            refetchOrders(),
-            refetchRefunds(),
-            refetchTickets(),
-            refetchUsers(),
-            refetchProductItems(),
-            refetchDeliveries(),
-            refetchAdminNotifications(),
-            refetchInboundEmails(),
-            refetchCoupons(),
-            refetchAffiliates(),
-            refetchAffiliateEarnings(),
-            refetchWithdrawRequests(),
-        ]);
-        if (user) {
-            await fetchAndSetUserProfile(user.id);
-        }
-        toast.info("Dados atualizados com sucesso!");
-    }, [
-        user,
-        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchAllProducts, refetchReviews, refetchOrders, refetchRefunds, refetchTickets, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchWithdrawRequests, fetchAndSetUserProfile
-    ]);
-
-    // --- Cart Logic ---
-    useEffect(() => {
-        localStorage.setItem('cart', JSON.stringify(cart));
-    }, [cart]);
-
-    const addToCart = useCallback((product: Product, quantity: number) => {
-        setCart(prevCart => {
-            const existingItem = prevCart.find(item => item.id === product.id);
-            if (existingItem) {
-                // Se o produto já estiver no carrinho, apenas aumenta a quantidade
-                return prevCart.map(item =>
-                    item.id === product.id
-                        ? { ...item, quantity: item.quantity + quantity }
-                        : item
-                );
-            } else {
-                // Adiciona novo item
-                return [
-                    ...prevCart,
-                    {
-                        id: product.id,
-                        title: product.title,
-                        price: product.price,
-                        quantity: quantity,
-                        thumbnail_url: product.thumbnail_url,
-                    },
-                ];
-            }
-        });
-        toast.success(`${quantity}x ${product.title} adicionado ao carrinho!`);
-    }, []);
-
-    const removeFromCart = useCallback((productId: string) => {
-        setCart(prevCart => prevCart.filter(item => item.id !== productId));
-        toast.info("Item removido do carrinho.");
-    }, []);
-
-    const updateCartQuantity = useCallback((productId: string, quantity: number) => {
-        const productDetails = products.find(p => p.id === productId);
-        const maxStock = productDetails?.stock || 1;
-        
-        let newQuantity = Math.max(1, quantity);
-        
-        // Limita a quantidade ao estoque disponível
-        if (newQuantity > maxStock) {
-            newQuantity = maxStock;
-            toast.warning(`Quantidade limitada ao estoque disponível: ${maxStock}.`);
-        }
-        
-        setCart(prevCart =>
-            prevCart.map(item =>
-                item.id === productId ? { ...item, quantity: newQuantity } : item
-            ).filter(item => item.quantity > 0)
+        return prevCart.map(item =>
+          item.id === uniqueId
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
         );
-    }, [products]);
-    
-    // --- Favorites Logic ---
-    const toggleFavorite = useCallback(async (productId: string) => {
-        if (!user) {
-            toast.error('Você precisa estar logado para favoritar.');
-            return;
-        }
+      } else {
+        // Removido selectedPlan e planPrice
+        return [...prevCart, { ...product, quantity }];
+      }
+    });
+    toast.success(`${product.title} adicionado ao carrinho!`);
+  };
 
-        const isCurrentlyFavorite = favorites.includes(productId);
+  const removeFromCart = (productId: string) => {
+    // Note: This currently removes all items with the same product ID, regardless of plan.
+    // For full accuracy, we should pass the unique identifier (product ID + plan).
+    setCart(prevCart => prevCart.filter(item => item.id !== productId));
+    toast.info("Item removido do carrinho.");
+  };
 
-        if (isCurrentlyFavorite) {
-            // Remover
-            const { error } = await supabase
-                .from('favorites')
-                .delete()
-                .eq('user_id', user.id)
-                .eq('product_id', productId);
-
-            if (error) {
-                console.error('Error removing favorite:', error);
-                toast.error('Falha ao remover favorito.');
-            } else {
-                setFavorites(prev => prev.filter(id => id !== productId));
-                toast.success('Removido dos favoritos.');
-            }
-        } else {
-            // Adicionar
-            const { error } = await supabase
-                .from('favorites')
-                .insert({ user_id: user.id, product_id: productId });
-
-            if (error) {
-                console.error('Error adding favorite:', error);
-                toast.error('Falha ao adicionar favorito.');
-            } else {
-                setFavorites(prev => [...prev, productId]);
-                toast.success('Adicionado aos favoritos!');
-            }
-        }
-    }, [user, favorites]);
-    
-    // --- Coupon Logic ---
-    const applyCoupon = useCallback(async (code: string): Promise<boolean> => {
-        const coupon = coupons.find(c => c.code.toUpperCase() === code.toUpperCase());
-        
-        if (!coupon) {
-            toast.error("Cupom inválido ou não encontrado.");
-            return false;
-        }
-        
-        if (!coupon.is_active) {
-            toast.error("Este cupom está inativo.");
-            return false;
-        }
-        
-        if (coupon.expiry_date && new Date(coupon.expiry_date) < new Date()) {
-            toast.error("Este cupom expirou.");
-            return false;
-        }
-        
-        if (coupon.max_uses !== null && coupon.current_uses >= coupon.max_uses) {
-            toast.error("Este cupom atingiu o limite máximo de usos.");
-            return false;
-        }
-        
-        const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
-        if (subtotal < coupon.min_purchase) {
-            toast.error(`Compra mínima de ${coupon.min_purchase} MZN necessária.`);
-            return false;
-        }
-        
-        setAppliedCoupon(coupon as AppliedCoupon);
-        toast.success(`Cupom ${coupon.code} aplicado com sucesso!`);
-        return true;
-    }, [coupons, cart]);
-    
-    const removeCoupon = useCallback(() => {
-        setAppliedCoupon(null);
-        toast.info("Cupom removido.");
-    }, []);
-    
-    // --- Checkout Logic ---
-    const checkout = useCallback(async (
-        paymentMethod: string, 
-        paymentRef: string, 
-        status: Order['status'], 
-        downloadLink?: string,
-        affiliateCode?: string | null,
-        couponId?: string | null
-    ): Promise<string | null> => {
-        if (!user || cart.length === 0) return null;
-
-        const total = cart.reduce((sum, item) => sum + item.quantity * item.price, 0) - (appliedCoupon?.discount_value || 0);
-        
-        // 1. Cria o Pedido Principal
-        const { data: orderData, error: orderError } = await supabase
-            .from('orders')
-            .insert({
-                user_id: user.id,
-                total: total,
-                status: status,
-                payment_method: paymentMethod,
-                payment_ref: paymentRef,
-                download_link: downloadLink || null,
-            })
-            .select('id')
-            .single();
-
-        if (orderError || !orderData) {
-            console.error("Erro ao criar pedido:", orderError);
-            throw new Error("Falha ao criar pedido no banco de dados.");
-        }
-        
-        const orderId = orderData.id;
-        
-        // 2. Cria os Itens do Pedido
-        const orderItemsPayload = cart.map(item => ({
-            order_id: orderId,
-            product_id: item.id,
-            product_name: item.title,
-            price: item.price,
-            quantity: item.quantity,
-            plan_details: null, // Removido planDetails
-        }));
-        
-        const { error: itemsError } = await supabase
-            .from('order_items')
-            .insert(orderItemsPayload);
+  const updateCartQuantity = (productId: string, quantity: number) => {
+    setCart(prevCart =>
+      prevCart.map(item => {
+        if (item.id === productId) {
+            const newQuantity = Math.max(1, quantity);
+            const productDetails = products.find(p => p.id === productId);
             
-        if (itemsError) {
-            console.error("Erro ao criar itens do pedido:", itemsError);
-            // Continua, mas loga o erro
-        }
-        
-        // 3. Atualiza o uso do cupom (se aplicável)
-        if (appliedCoupon) {
-            const { error: couponUpdateError } = await supabase
-                .from('coupons')
-                .update({ current_uses: appliedCoupon.current_uses + 1 })
-                .eq('id', appliedCoupon.id);
-            
-            if (couponUpdateError) console.error("Erro ao atualizar uso do cupom:", couponUpdateError);
-        }
-        
-        // 4. Se o status for 'Completed', registra a entrega e atualiza o estoque/delivery_count
-        if (status === 'Completed') {
-            for (const item of cart) {
-                const productDetails = products.find(p => p.id === item.id);
-                if (!productDetails) continue;
-                
-                // Busca credenciais disponíveis para este produto
-                let query = supabase
-                    .from('product_items')
-                    .select('id, delivery_count, max_deliveries')
-                    .eq('product_id', item.id)
-                    .eq('is_available', true);
-                    
-                if (productDetails.delivery_model === 'unit') {
-                    query = query.limit(item.quantity);
-                } else if (productDetails.delivery_model === 'fixed') {
-                    query = query.limit(1).lt('delivery_count', productDetails.max_deliveries);
-                }
-                
-                const { data: availableItems, error: fetchError } = await query;
-                
-                if (fetchError) {
-                    console.error("Erro ao buscar credenciais para entrega:", fetchError);
-                    continue;
-                }
-                
-                // Processa a entrega
-                if (availableItems && availableItems.length > 0) {
-                    for (let i = 0; i < item.quantity; i++) {
-                        const itemToDeliver = productDetails.delivery_model === 'unit' 
-                            ? availableItems[i] 
-                            : availableItems[0]; // Apenas o primeiro para fixed
-                            
-                        if (!itemToDeliver) break;
-                        
-                        // a) Registra a entrega na tabela 'deliveries'
-                        const { error: deliveryError } = await supabase
-                            .from('deliveries')
-                            .insert({
-                                order_id: orderId,
-                                user_id: user.id,
-                                product_item_id: itemToDeliver.id,
-                            });
-                            
-                        if (deliveryError) console.error("Erro ao registrar entrega:", deliveryError);
-                        
-                        // b) Atualiza o delivery_count e is_available (se for unit)
-                        const newDeliveryCount = itemToDeliver.delivery_count + 1;
-                        let updatePayload: Partial<ProductItem> = { delivery_count: newDeliveryCount };
-                        
-                        if (productDetails.delivery_model === 'unit') {
-                            // Se for unit, marca como indisponível após a primeira entrega
-                            updatePayload.is_available = false;
-                        } else if (productDetails.delivery_model === 'fixed' && newDeliveryCount >= productDetails.max_deliveries) {
-                            // Se for fixed e atingir o limite, marca como indisponível
-                            updatePayload.is_available = false;
-                        }
-                        
-                        const { error: updateItemError } = await supabase
-                            .from('product_items')
-                            .update(updatePayload)
-                            .eq('id', itemToDeliver.id);
-                            
-                        if (updateItemError) console.error("Erro ao atualizar product_item:", updateItemError);
-                        
-                        // Se for fixed, só precisamos entregar uma vez, independentemente da quantidade do pedido
-                        if (productDetails.delivery_model === 'fixed') break;
-                    }
-                }
+            // 3. Verificação de Estoque ao atualizar quantidade
+            if (productDetails && productDetails.delivery_model === 'unit' && newQuantity > productDetails.stock) {
+                toast.error(`A quantidade máxima para ${item.title} é ${productDetails.stock}.`);
+                return item; // Retorna o item sem alteração
             }
             
-            // 5. Atualiza o estoque do produto (trigger update_product_stock deve fazer isso)
-            // Não precisamos fazer manualmente se o trigger estiver configurado.
+            return { ...item, quantity: newQuantity };
         }
-        
-        // 6. Limpa o carrinho e o cupom
-        setCart([]);
-        setAppliedCoupon(null);
-        
-        // 7. Refetch dos dados do usuário (pedidos, etc.)
-        refetchAllData();
-
-        return orderId;
-    }, [user, cart, appliedCoupon, products, refetchAllData]);
+        return item;
+      })
+    );
+  };
+  
+  // --- Lógica de Cupons ---
+  const applyCoupon = async (code: string): Promise<boolean> => {
+    const coupon = coupons.find(c => c.code.toLowerCase() === code.toLowerCase());
     
-    // --- Admin Actions ---
-    const updateUserProfile = useCallback(async (updates: Partial<UserProfile>) => {
-        if (!currentUser) {
-            toast.error("Usuário não autenticado.");
-            return;
-        }
-        
-        const { error } = await supabase
-            .from('users_profiles')
-            .update(updates)
-            .eq('auth_uid', currentUser.auth_uid);
-            
-        if (error) {
-            console.error("Erro ao atualizar perfil:", error);
-            toast.error("Falha ao salvar alterações no perfil: " + error.message);
-            throw error;
-        }
-        
-        // Atualiza o estado local
-        setCurrentUser(prev => (prev ? { ...prev, ...updates } : null));
-        toast.success("Perfil atualizado com sucesso!");
-    }, [currentUser]);
+    if (!coupon) {
+        toast.error("Cupom inválido.");
+        return false;
+    }
     
-    const updateUserAffiliation = useCallback(async (userId: string, affiliateId: string | null) => {
-        if (!isAdmin) throw new Error("Apenas administradores podem gerenciar afiliações.");
-        
-        const { error } = await supabase
-            .from('users_profiles')
-            .update({ referrer_id: affiliateId })
-            .eq('auth_uid', userId);
-            
-        if (error) throw error;
-        
-        // Atualiza o estado local (refetchAllData fará isso, mas podemos otimizar)
-        setCurrentUser(prev => {
-            if (prev?.auth_uid === userId) {
-                return { ...prev, referrer_id: affiliateId };
-            }
-            return prev;
-        });
-    }, [isAdmin]);
+    if (!coupon.is_active || (coupon.expiry_date && new Date(coupon.expiry_date) < new Date())) {
+        toast.error("Cupom expirado ou inativo.");
+        return false;
+    }
+    
+    if (coupon.max_uses !== null && coupon.current_uses >= coupon.max_uses) {
+        toast.error("Este cupom atingiu o limite máximo de usos.");
+        return false;
+    }
+    
+    // Removido planPrice
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+    if (subtotal < coupon.min_purchase) {
+        toast.error(`O valor mínimo de compra para este cupom é ${formatMetical(coupon.min_purchase)}.`);
+        return false;
+    }
+    
+    setAppliedCoupon(coupon);
+    toast.success(`Cupom "${coupon.code}" aplicado com sucesso!`);
+    return true;
+  };
+  
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+  };
+  
+  // Cálculo do Desconto
+  const discount = useMemo(() => {
+    if (!appliedCoupon || cart.length === 0) return 0;
+    
+    // Removido planPrice
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+    
+    if (appliedCoupon.discount_type === 'percentage') {
+        return subtotal * (appliedCoupon.discount_value / 100);
+    } else if (appliedCoupon.discount_type === 'fixed') {
+        return appliedCoupon.discount_value;
+    }
+    return 0;
+  }, [cart, appliedCoupon]);
+  
+  // --- Checkout Atualizado ---
+
+  const checkout = async (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string, affiliateCode: string | null = null, couponId: string | null = null): Promise<string | null> => {
+    if (!currentUser || cart.length === 0 || !authUid) return null;
+
+    // Removido planPrice
+    const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+    const finalTotal = subtotal - discount; // Usa o total com desconto
+    
+    const loadingToastId = toast.loading(`Criando pedido...`);
+
+    try {
+      // 0. Verificação final de estoque antes de criar o pedido
+      const stockUpdates: { id: string; newStock: number }[] = [];
+      for (const item of cart) {
+          const productDetails = products.find(p => p.id === item.id);
+          if (!productDetails) throw new Error(`Produto ${item.title} não encontrado.`);
+          
+          // Se for modelo 'unit', o estoque é o número de credenciais disponíveis
+          if (productDetails.delivery_model === 'unit' && productDetails.stock < item.quantity) {
+              throw new Error(`Credenciais insuficientes para ${item.title}. Disponível: ${productDetails.stock}.`);
+          }
+          
+          // Prepara a atualização de estoque (apenas para 'unit' se for necessário)
+          if (productDetails.delivery_model === 'unit') {
+              stockUpdates.push({ id: item.id, newStock: productDetails.stock - item.quantity });
+          }
+          // Se for 'fixed', o estoque é manual e não é reduzido aqui.
+      }
+      
+      // --- NOVO: Lógica de Alocação de Credenciais (Product Items) ---
+      const allocatedItems: { productId: string; itemId: string; quantity: number }[] = [];
+      let finalStatus = status; // Status pode ser rebaixado para Pending se a alocação falhar
+
+      if (status === 'Completed') {
+          try {
+              for (const cartItem of cart) {
+                  const productDetails = products.find(p => p.id === cartItem.id);
+                  if (!productDetails) continue;
+
+                  // 1. Constrói a query de busca de credenciais
+                  let query = supabase
+                      .from('product_items')
+                      .select('id, delivery_count, max_deliveries')
+                      .eq('product_id', cartItem.id)
+                      .eq('is_available', true)
+                      .limit(cartItem.quantity); 
+                      
+                  if (productDetails.delivery_model === 'fixed') {
+                      // Modelo Fixed: Busca APENAS UMA credencial que ainda não atingiu o limite
+                      query = supabase
+                          .from('product_items')
+                          .select('id, delivery_count, max_deliveries')
+                          .eq('product_id', cartItem.id)
+                          .eq('is_available', true)
+                          .lt('delivery_count', productDetails.max_deliveries)
+                          .limit(1); // Limita a 1, pois a mesma credencial será usada para todas as unidades
+                  }
+                  
+                  const { data: availableItems, error: fetchError } = await query;
+
+                  if (fetchError) {
+                      console.error("Erro ao buscar credenciais:", fetchError);
+                      throw new Error(`Erro ao buscar credenciais: ${fetchError.message}`);
+                  }
+                  
+                  if (availableItems.length === 0) {
+                      // Se não houver credenciais disponíveis, forçamos o pedido para Pending
+                      console.warn(`Alocação falhou para ${cartItem.title}. Forçando status para Pending.`);
+                      finalStatus = 'Pending';
+                      break; // Sai do loop de alocação
+                  }
+                  
+                  // 2. Aloca e prepara para atualização
+                  if (productDetails.delivery_model === 'fixed') {
+                      // Modelo Fixed: Aloca a mesma credencial para todas as unidades compradas
+                      const singleItem = availableItems[0];
+                      for (let i = 0; i < cartItem.quantity; i++) {
+                          allocatedItems.push({
+                              productId: cartItem.id,
+                              itemId: singleItem.id,
+                              quantity: 1, 
+                          });
+                      }
+                  } else {
+                      // Modelo Unit: Aloca uma credencial diferente para cada unidade
+                      if (availableItems.length < cartItem.quantity) {
+                          // Isso não deve acontecer se a verificação inicial de estoque estiver correta, mas é uma segurança
+                          console.warn(`Estoque de credenciais insuficiente para ${cartItem.title} durante a alocação.`);
+                          finalStatus = 'Pending';
+                          break;
+                      }
+                      for (let i = 0; i < cartItem.quantity; i++) {
+                          allocatedItems.push({
+                              productId: cartItem.id,
+                              itemId: availableItems[i].id,
+                              quantity: 1, 
+                          });
+                      }
+                  }
+              }
+          } catch (e) {
+              // Se qualquer erro ocorrer durante a alocação, rebaixa o status
+              console.error("Erro durante a alocação de credenciais:", e);
+              finalStatus = 'Pending';
+          }
+      }
+      // --- FIM da Lógica de Alocação ---
+      
+      
+      // 1. Cria o Pedido (Order)
+      let finalDownloadLink = downloadLink;
+      
+      const { data: orderData, error: orderError } = await supabase
+        .from('orders')
+        .insert({
+          user_id: authUid, 
+          total: finalTotal, // Usa o total com desconto
+          status: finalStatus, // Usa o status determinado (Completed ou Pending)
+          payment_method: paymentMethod,
+          payment_ref: paymentRef, 
+          download_link: finalDownloadLink, 
+        })
+        .select()
+        .single();
+
+      if (orderError || !orderData) throw new Error(orderError?.message || "Falha ao criar pedido.");
+
+      const orderId = orderData.id;
+      
+      // 1b. Se o link for 'internal_deliverable', atualizamos o pedido com o ID real
+      if (finalDownloadLink === 'internal_deliverable') {
+          finalDownloadLink = `/deliverable/${orderId}`;
+          const { error: updateLinkError } = await supabase
+              .from('orders')
+              .update({ download_link: finalDownloadLink })
+              .eq('id', orderId);
+              
+          if (updateLinkError) throw new Error(updateLinkError.message);
+          
+          // Atualiza o objeto orderData localmente para a notificação
+          orderData.download_link = finalDownloadLink;
+      }
+      
+      // 1c. Se o pedido for concluído, registra notificações e entregas
+      if (finalStatus === 'Completed') {
+          const { error: notificationError } = await supabase
+              .from('admin_notifications')
+              .insert({
+                  type: 'new_order',
+                  title: `🎉 Novo Pedido Concluído: ${formatMetical(finalTotal)}`,
+                  body: `O cliente ${currentUser.full_name} finalizou o pedido #${orderId.substring(0, 8)} via ${paymentMethod.toUpperCase()}.`,
+                  related_id: orderId,
+              });
+          if (notificationError) console.error("Failed to log admin notification for new order:", notificationError);
+          
+          // 1d. Atualiza o uso do cupom (se aplicável)
+          if (couponId) {
+              const { error: couponUpdateError } = await supabase
+                  .from('coupons')
+                  .update({ current_uses: appliedCoupon!.current_uses + 1 })
+                  .eq('id', couponId);
+              if (couponUpdateError) console.error("Failed to update coupon usage:", couponUpdateError);
+          }
+          
+          // --- NOVO: Lógica de Notificação de Comissão (DB Trigger agora insere o earning) ---
+          if (currentUser.referrer_id) {
+              try {
+                  // 1. Busca o perfil do referrer para obter o email
+                  const referrerProfile = await fetchUserProfile(currentUser.referrer_id);
+                  
+                  if (referrerProfile && referrerProfile.email) {
+                      // 2. Envia um email genérico de comissão (o valor exato será calculado pelo DB trigger)
+                      await sendEmailNotification({
+                          type: 'manual_email',
+                          data: {
+                              subject: `💰 Parabéns! Você ganhou comissão pela venda!`,
+                              body: `Olá ${referrerProfile.full_name},\n\nParabéns! Seu indicado, ${currentUser.full_name}, acabou de fazer uma compra de ${formatMetical(finalTotal)}.\n\nSua comissão será calculada automaticamente com base no seu nível de afiliado e registrada no seu painel.\n\nVerifique seu Painel de Afiliado para mais detalhes.`,
+                          },
+                          recipientEmail: referrerProfile.email,
+                      });
+                      console.log(`[AFILIADO] Email de comissão enviado para o referrer ${referrerProfile.full_name}.`);
+                  }
+              } catch (e) {
+                  console.error("Falha ao enviar email de comissão:", e);
+              }
+          }
+          // --- FIM da Lógica de Notificação de Comissão ---
+          
+          // --- 2. Registra Entregas e Atualiza Product Items (USANDO RPC) ---
+          const deliveryPromises: Promise<any>[] = [];
+          const itemUpdatePromises: Promise<any>[] = [];
+          
+          const itemsToUpdate = new Set<string>(); 
+          
+          for (const allocatedItem of allocatedItems) {
+              // a) Registrar a entrega (uma entrega por unidade comprada)
+              deliveryPromises.push(
+                  supabase.from('deliveries').insert({
+                      order_id: orderId,
+                      user_id: authUid,
+                      product_item_id: allocatedItem.itemId,
+                  }).select() 
+              );
+              
+              itemsToUpdate.add(allocatedItem.itemId);
+          }
+          
+          // b) Atualizar o Product Item (is_available ou delivery_count) usando RPC
+          for (const itemId of itemsToUpdate) {
+              const productDetail = products.find(p => p.id === allocatedItems.find(a => a.itemId === itemId)?.productId);
+              
+              if (productDetail?.delivery_model === 'unit') {
+                  // Modelo Unit: Marca como indisponível usando RPC
+                  itemUpdatePromises.push(
+                      supabase.rpc('mark_product_item_unavailable', { item_id: itemId }).select() 
+                  );
+              } else if (productDetail?.delivery_model === 'fixed') {
+                  // Modelo Fixed: Incrementa o contador de entregas usando RPC
+                  const totalQuantityForThisItem = allocatedItems.filter(a => a.itemId === itemId).length;
+                  
+                  for (let i = 0; i < totalQuantityForThisItem; i++) {
+                      itemUpdatePromises.push(
+                          supabase.rpc('increment_delivery_count', { item_id: itemId }).select() 
+                      );
+                  }
+              }
+          }
+          
+          // Executa todas as operações de entrega e atualização de itens
+          const deliveryResults = await Promise.all([...deliveryPromises, ...itemUpdatePromises]);
+          deliveryResults.forEach(result => {
+              if (result.error) throw new Error(`Falha na entrega/atualização de credencial: ${result.error.message}`);
+          });
+          // --- FIM da Lógica de Entrega ---
+      }
 
 
-    const contextValue = useMemo(() => ({
-        currentUser,
-        user,
-        loadingAuth,
-        isAdmin,
-        logout: supabase.auth.signOut,
-        updateUserProfile,
-        
+      // 3. Cria os Itens do Pedido (Order Items)
+      const orderItemsPayload = cart.map(item => ({
+        order_id: orderId,
+        product_id: item.id,
+        product_name: item.title, // Removido planDetails
+        price: item.price, // CORRIGIDO: Usando price
+        quantity: item.quantity,
+        plan_details: null, // Removido planDetails
+      }));
+
+      const { error: itemsError } = await supabase
+        .from('order_items')
+        .insert(orderItemsPayload);
+
+      if (itemsError) throw new Error(itemsError.message);
+      
+      // 4. Reduz o Estoque (Apenas se o pedido for concluído imediatamente)
+      if (finalStatus === 'Completed') {
+          const updatePromises = stockUpdates.map(update => 
+              supabase.from('products')
+                  .update({ stock: update.newStock })
+                  .eq('id', update.id)
+          );
+          const updateResults = await Promise.all(updatePromises);
+          updateResults.forEach(result => {
+              if (result.error) throw new Error(`Falha ao atualizar estoque: ${result.error.message}`);
+          });
+      }
+      
+      // 5. Prepara e envia o e-mail de confirmação (Lógica movida para o CheckoutPage para melhor tratamento de erros)
+      // Apenas garantimos que o refetch ocorra
+      
+      setCart([]);
+      removeCoupon(); // Remove o cupom após o checkout
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['active_products'] }); // Atualiza estoque no frontend
+      queryClient.invalidateQueries({ queryKey: ['all_products'] });
+      queryClient.invalidateQueries({ queryKey: ['admin_notifications'] }); // Invalida notificações
+      queryClient.invalidateQueries({ queryKey: ['coupons'] }); // Invalida cupons para atualizar o uso
+      queryClient.invalidateQueries({ queryKey: ['product_items'] }); // Invalida credenciais
+      queryClient.invalidateQueries({ queryKey: ['deliveries'] }); // Invalida histórico de entregas
+      queryClient.invalidateQueries({ queryKey: ['affiliate_earnings'] }); // NOVO
+      
+      toast.dismiss(loadingToastId);
+      
+      return orderId; // Retorna o ID do pedido do Supabase
+
+    } catch (error) {
+      toast.dismiss(loadingToastId);
+      toast.error("Erro ao finalizar a compra.", {
+        description: (error as Error).message,
+      });
+      throw error;
+    }
+  };
+  
+  const toggleFavorite = (productId: string) => {
+    setFavorites(prevFavorites => {
+      if (prevFavorites.includes(productId)) {
+        toast.info("Removido dos favoritos.");
+        return prevFavorites.filter(id => id !== productId);
+      } else {
+        toast.success("Adicionado aos favoritos!");
+        return [...prevFavorites, productId];
+      }
+    });
+  };
+
+  return (
+    <MarketplaceContext.Provider
+      value={{
         products,
-        allProducts,
-        featuredProducts,
+        featuredProducts, // EXPORTADO
         categories,
-        reviews,
         orders,
+        reviews,
         refunds,
-        tickets,
+        tickets, 
+        productItems, // EXPORTADO
+        deliveries, // EXPORTADO
         users,
-        productItems,
-        deliveries,
         adminNotifications,
-        inboundEmails,
-        coupons,
-        affiliates,
-        affiliateEarnings,
-        withdrawRequests,
-        
-        loadingProducts,
-        loadingCategories,
-        loadingOrders,
-        loadingUsers,
-        
-        fetchNextProducts: fetchNextProducts as () => void,
-        hasNextProducts: hasNextProducts as boolean,
-        isFetchingProducts: isFetchingProducts as boolean,
-        
+        inboundEmails, 
+        coupons, // Exportado
+        affiliates, // Exportado
+        affiliateEarnings, // EXPORTADO
+        withdrawRequests, // EXPORTADO
         cart,
-        favorites,
-        addToCart,
+        currentUser,
+        session,
+        loadingAuth,
+        loadingProducts, 
+        loadingCategories, 
+        appliedCoupon, // Exportado
+        affiliateCode, // Exportado
+        // Removido selectedPlan e planPrice
+        addToCart: (product, quantity) => addToCart(product, quantity),
         removeFromCart,
         updateCartQuantity,
-        toggleFavorite,
-        
-        appliedCoupon,
-        affiliateCode,
-        applyCoupon,
-        removeCoupon,
         checkout,
-        
+        toggleFavorite,
+        updateUserProfile,
+        applyCoupon, // Exportado
+        removeCoupon, // Exportado
+        favorites,
+        isAdmin,
         refetchAllData,
-        updateUserAffiliation,
-    }), [
-        currentUser, user, loadingAuth, isAdmin, updateUserProfile,
-        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests,
-        loadingProducts, loadingCategories, loadingOrders, loadingUsers,
-        fetchNextProducts, hasNextProducts, isFetchingProducts,
-        cart, favorites, addToCart, removeFromCart, updateCartQuantity, toggleFavorite,
-        appliedCoupon, affiliateCode, applyCoupon, removeCoupon, checkout,
-        refetchAllData, updateUserAffiliation
-    ]);
-
-    return (
-        <MarketplaceContext.Provider value={contextValue}>
-            {children}
-        </MarketplaceContext.Provider>
-    );
+        logout,
+      }}
+    >
+      {children}
+    </MarketplaceContext.Provider>
+  );
 };
 
 export const useMarketplace = () => {
-    const context = useContext(MarketplaceContext);
-    if (context === undefined) {
-        throw new Error('useMarketplace must be used within a MarketplaceProvider');
-    }
-    return context;
+  const context = useContext(MarketplaceContext);
+  if (context === undefined) {
+    throw new Error("useMarketplace must be used within a MarketplaceProvider");
+  }
+  return context;
 };

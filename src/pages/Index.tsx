@@ -1,16 +1,16 @@
-import React, { useMemo, useRef, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import ProductCard from '@/components/ProductCard';
 import { Button } from '@/components/ui/button';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Tv, Cpu, Gift, Zap, Loader2 } from 'lucide-react';
+import { ArrowRight, Tv, Cpu, Gift, Zap } from 'lucide-react';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { cn } from '@/lib/utils';
-import { ICON_MAP, Product } from '@/types/data';
+import { ICON_MAP } from '@/types/data';
 import { Skeleton } from '@/components/ui/skeleton';
 import HeroBanner from '@/components/HeroBanner';
-import SEO from '@/components/SEO'; 
+import SEO from '@/components/SEO'; // Importado
 
 const CategorySkeleton = () => (
   <div className="pl-4 basis-1/3 sm:basis-1/4 lg:basis-1/6">
@@ -41,60 +41,14 @@ const ProductSkeleton = () => (
 
 
 const Index = () => {
-  const { 
-    products: paginatedProducts, // Produtos paginados (array de Product)
-    featuredProducts, 
-    categories, 
-    loadingProducts, 
-    loadingCategories,
-    fetchNextProducts,
-    hasNextProducts,
-    isFetchingProducts,
-    isAdmin
-  } = useMarketplace();
-  
+  const { products, featuredProducts, categories, loadingProducts, loadingCategories } = useMarketplace();
   const location = useLocation();
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  
-  // Combina produtos paginados e filtra os destacados
-  const allActiveProducts = useMemo(() => {
-    // Se for admin, usamos a lista limitada de allProducts (não paginada)
-    if (isAdmin) return paginatedProducts as Product[]; 
-    
-    // Para usuários normais, usamos a lista paginada
-    return paginatedProducts as Product[];
-  }, [paginatedProducts, isAdmin]);
   
   // Filtra os produtos que NÃO estão em destaque para a seção "Todos os Produtos"
   const nonFeaturedProducts = useMemo(() => {
     const featuredIds = new Set(featuredProducts.map(p => p.id));
-    return allActiveProducts.filter(p => !featuredIds.has(p.id));
-  }, [allActiveProducts, featuredProducts]);
-  
-  // --- Infinite Scroll Logic ---
-  useEffect(() => {
-    if (!hasNextProducts || isFetchingProducts || isAdmin) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          fetchNextProducts();
-        }
-      },
-      { threshold: 1.0 }
-    );
-
-    if (loadMoreRef.current) {
-      observer.observe(loadMoreRef.current);
-    }
-
-    return () => {
-      if (loadMoreRef.current) {
-        observer.unobserve(loadMoreRef.current);
-      }
-    };
-  }, [hasNextProducts, isFetchingProducts, fetchNextProducts, isAdmin]);
-
+    return products.filter(p => !featuredIds.has(p.id));
+  }, [products, featuredProducts]);
 
   return (
     <div className="space-y-12 p-4 md:p-0">
@@ -108,10 +62,10 @@ const Index = () => {
       <HeroBanner 
         title=""
         subtitle=""
-        ctaText="" 
-        ctaLink="" 
-        mobileImageUrl="/MOB.png" 
-        desktopImageUrl="/PC.png" 
+        ctaText="" // Removido o texto do CTA
+        ctaLink="" // Removido o link do CTA
+        mobileImageUrl="/MOB.png" // Imagem para mobile (4:3)
+        desktopImageUrl="/PC.png" // Imagem para desktop (5:2)
       />
 
       <h1 className="text-3xl sm:text-4xl font-bold text-center mb-8">
@@ -155,8 +109,8 @@ const Index = () => {
         </Carousel>
       </section>
       
-      {/* Produtos em Destaque */}
-      {loadingProducts && featuredProducts.length === 0 ? (
+      {/* Produtos em Destaque (NOVA SEÇÃO) */}
+      {loadingProducts ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {[...Array(4)].map((_, i) => <ProductSkeleton key={i} />)}
         </div>
@@ -173,11 +127,11 @@ const Index = () => {
         </section>
       )}
 
-      {/* Lista de Todos os Outros Produtos (Infinite Scroll) */}
+      {/* Lista de Todos os Outros Produtos */}
       <section>
         <h2 className="text-2xl font-bold mb-6 border-l-4 border-primary pl-3">Todos os Produtos</h2>
         
-        {loadingProducts && nonFeaturedProducts.length === 0 ? (
+        {loadingProducts ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {[...Array(8)].map((_, i) => <ProductSkeleton key={i} />)}
           </div>
@@ -192,19 +146,6 @@ const Index = () => {
             ))}
           </div>
         )}
-        
-        {/* Loader e Trigger do Infinite Scroll */}
-        <div ref={loadMoreRef} className="mt-8 text-center">
-            {isFetchingProducts && hasNextProducts && (
-                <div className="flex justify-center items-center space-x-2">
-                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                    <p className="text-muted-foreground">Carregando mais produtos...</p>
-                </div>
-            )}
-            {!hasNextProducts && allActiveProducts.length > 0 && (
-                <p className="text-muted-foreground">Fim da lista de produtos.</p>
-            )}
-        </div>
       </section>
     </div>
   );
