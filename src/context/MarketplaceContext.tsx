@@ -5,13 +5,13 @@ import { toast } from 'sonner';
 import { Product, UserProfile, Order, Review, Refund, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest, Category } from '@/types/data';
 import { 
     useCategories, 
-    useActiveProducts, 
+    useActiveProducts, // Agora usa Infinite Scroll
     useAllProducts, 
     useReviews, 
     useOrders, 
     useRefunds, 
     useTickets, 
-    useAllUsers, 
+    useAllUsers, // Agora usa Infinite Scroll
     useAllProductItems, 
     useAllDeliveries, 
     useAdminNotifications, 
@@ -52,14 +52,17 @@ interface MarketplaceContextType {
     updateUserProfile: (updates: Partial<UserProfile>) => Promise<void>;
     
     // Data
-    products: Product[];
+    products: Product[]; // Produtos ativos paginados (Frontend)
+    allProducts: Product[]; // Todos os produtos (Admin - limitado)
     featuredProducts: Product[];
     categories: Category[];
     reviews: Review[];
     orders: Order[];
     refunds: Refund[];
     tickets: Ticket[];
-    users: UserProfile[]; // All users (Admin)
+    
+    // Admin Data (Paginated/Limited)
+    users: UserProfile[]; // All users (Admin - paginated)
     productItems: ProductItem[]; // All product items (Admin)
     deliveries: Delivery[]; // All deliveries (Admin)
     adminNotifications: AdminNotification[]; // Admin notifications
@@ -74,6 +77,11 @@ interface MarketplaceContextType {
     loadingCategories: boolean;
     loadingOrders: boolean;
     loadingUsers: boolean;
+    
+    // Infinite Scroll Controls
+    fetchNextProducts: () => void;
+    hasNextProducts: boolean;
+    isFetchingProducts: boolean;
     
     // Cart & Favorites
     cart: CartItem[];
@@ -122,17 +130,37 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     // --- Data Hooks ---
     const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
-    const { data: activeProducts = [], isLoading: loadingActiveProducts, refetch: refetchActiveProducts } = useActiveProducts();
-    const { data: featuredProducts = [], refetch: refetchFeaturedProducts } = useFeaturedProducts();
-    const { data: allProducts = [], refetch: refetchAllProducts } = useAllProducts(isAdmin);
-    const products = isAdmin ? allProducts : activeProducts;
-    const loadingProducts = isAdmin ? false : loadingActiveProducts;
     
+    // Produtos Ativos (Frontend - Infinite Scroll)
+    const { 
+        data: activeProductsData, 
+        isLoading: loadingActiveProducts, 
+        fetchNextPage: fetchNextProducts, 
+        hasNextPage: hasNextProducts, 
+        isFetching: isFetchingProducts,
+        refetch: refetchActiveProducts 
+    } = useActiveProducts();
+    const products = activeProductsData?.pages || [];
+    const loadingProducts = loadingActiveProducts;
+    
+    // Produtos Admin (Limitado)
+    const { data: allProducts = [], refetch: refetchAllProducts } = useAllProducts(isAdmin);
+    
+    // Produtos em Destaque (Limitado)
+    const { data: featuredProducts = [], refetch: refetchFeaturedProducts } = useFeaturedProducts();
+    
+    // Usuários (Admin - Infinite Scroll)
+    const { 
+        data: usersData, 
+        isLoading: loadingUsers, 
+        refetch: refetchUsers 
+    } = useAllUsers(isAdmin);
+    const users = usersData?.pages || [];
+
     const { data: reviews = [], refetch: refetchReviews } = useReviews();
     const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(user?.id || null, isAdmin);
     const { data: refunds = [], refetch: refetchRefunds } = useRefunds(user?.id || null, isAdmin);
     const { data: tickets = [], refetch: refetchTickets } = useTickets(user?.id || null, isAdmin);
-    const { data: users = [], isLoading: loadingUsers, refetch: refetchUsers } = useAllUsers(isAdmin);
     const { data: productItems = [], refetch: refetchProductItems } = useAllProductItems(isAdmin);
     const { data: deliveries = [], refetch: refetchDeliveries } = useAllDeliveries(isAdmin);
     const { data: adminNotifications = [], refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin);
@@ -560,6 +588,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         updateUserProfile,
         
         products,
+        allProducts,
         featuredProducts,
         categories,
         reviews,
@@ -581,6 +610,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         loadingOrders,
         loadingUsers,
         
+        fetchNextProducts: fetchNextProducts as () => void,
+        hasNextProducts: hasNextProducts as boolean,
+        isFetchingProducts: isFetchingProducts as boolean,
+        
         cart,
         favorites,
         addToCart,
@@ -598,8 +631,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         updateUserAffiliation,
     }), [
         currentUser, user, loadingAuth, isAdmin, updateUserProfile,
-        products, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests,
+        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests,
         loadingProducts, loadingCategories, loadingOrders, loadingUsers,
+        fetchNextProducts, hasNextProducts, isFetchingProducts,
         cart, favorites, addToCart, removeFromCart, updateCartQuantity, toggleFavorite,
         appliedCoupon, affiliateCode, applyCoupon, removeCoupon, checkout,
         refetchAllData, updateUserAffiliation
