@@ -22,6 +22,7 @@ import {
     useWithdrawRequests,
     fetchUserProfile,
     useFeaturedProducts,
+    useUserReferrals, // NOVO HOOK
     AdminNotification,
     InboundEmail
 } from '@/hooks/use-supabase-data';
@@ -71,6 +72,7 @@ interface MarketplaceContextType {
     affiliates: Affiliate[];
     affiliateEarnings: AffiliateEarning[];
     withdrawRequests: WithdrawRequest[];
+    userReferrals: UserProfile[]; // NOVO: Referidos do usuário logado
     
     // Loading States
     loadingProducts: boolean;
@@ -163,7 +165,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         fetchNextPage: fetchNextUsers, 
         hasNextPage: hasNextUsers,     
         isFetching: isFetchingUsers,   
-        dataUpdatedAt, // Usado para forçar a re-extração do totalCount
     } = useAllUsers(isAdmin);
     
     // Extrai o totalCount da primeira página (se existir)
@@ -180,8 +181,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { data: inboundEmails = [], refetch: refetchInboundEmails } = useInboundEmails(isAdmin);
     const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
     const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
-    const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(user?.id || null);
+    
+    // Dados de Afiliado do Usuário Logado
+    const affiliateRecord = affiliates.find(a => a.user_id === user?.id);
+    const affiliateAuthUid = affiliateRecord?.user_id || null;
+    
+    const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(affiliateAuthUid);
     const { data: withdrawRequests = [], refetch: refetchWithdrawRequests } = useWithdrawRequests(user?.id || null, isAdmin);
+    const { data: userReferrals = [], refetch: refetchUserReferrals } = useUserReferrals(affiliateAuthUid); // NOVO
 
     // --- Auth & Profile Logic ---
     
@@ -255,6 +262,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             refetchAffiliates(),
             refetchAffiliateEarnings(),
             refetchWithdrawRequests(),
+            refetchUserReferrals(), // NOVO REFETCH
         ]);
         if (user) {
             await fetchAndSetUserProfile(user.id);
@@ -262,7 +270,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         toast.info("Dados atualizados com sucesso!");
     }, [
         user,
-        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchAllProducts, refetchReviews, refetchOrders, refetchRefunds, refetchTickets, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchWithdrawRequests, fetchAndSetUserProfile
+        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchAllProducts, refetchReviews, refetchOrders, refetchRefunds, refetchTickets, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchWithdrawRequests, fetchAndSetUserProfile, refetchUserReferrals
     ]);
 
     // --- Cart Logic ---
@@ -617,6 +625,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         affiliates,
         affiliateEarnings,
         withdrawRequests,
+        userReferrals, // EXPOSTO
         
         loadingProducts,
         loadingCategories,
@@ -630,7 +639,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         fetchNextUsers: fetchNextUsers as () => void,
         hasNextUsers: hasNextUsers as boolean,
         isFetchingUsers: isFetchingUsers as boolean,
-        totalUsersCount: totalUsersCount as number, // EXPOSTO
+        totalUsersCount: totalUsersCount as number, 
         
         cart,
         favorites,
@@ -649,7 +658,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         updateUserAffiliation,
     }), [
         currentUser, user, loadingAuth, isAdmin, updateUserProfile,
-        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests,
+        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests, userReferrals,
         loadingProducts, loadingCategories, loadingOrders, loadingUsers,
         fetchNextProducts, hasNextProducts, isFetchingProducts,
         fetchNextUsers, hasNextUsers, isFetchingUsers, totalUsersCount,
