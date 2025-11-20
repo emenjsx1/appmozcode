@@ -22,6 +22,7 @@ import {
     useWithdrawRequests,
     fetchUserProfile,
     useFeaturedProducts,
+    useUserReferrals, // NOVO HOOK
     AdminNotification,
     InboundEmail
 } from '@/hooks/use-supabase-data';
@@ -71,6 +72,7 @@ interface MarketplaceContextType {
     affiliates: Affiliate[];
     affiliateEarnings: AffiliateEarning[];
     withdrawRequests: WithdrawRequest[];
+    userReferrals: UserProfile[]; // NOVO: Referidos do usuário logado
     
     // Loading States
     loadingProducts: boolean;
@@ -163,7 +165,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         fetchNextPage: fetchNextUsers, 
         hasNextPage: hasNextUsers,     
         isFetching: isFetchingUsers,   
-        dataUpdatedAt, // Usado para forçar a re-extração do totalCount
     } = useAllUsers(isAdmin);
     
     // Extrai o totalCount da primeira página (se existir)
@@ -180,18 +181,25 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { data: inboundEmails = [], refetch: refetchInboundEmails } = useInboundEmails(isAdmin);
     const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
     const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
-    const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(user?.id || null);
+    
+    // Dados de Afiliado do Usuário Logado
+    const affiliateRecord = affiliates.find(a => a.user_id === user?.id);
+    const affiliateAuthUid = affiliateRecord?.user_id || null;
+    
+    const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(affiliateAuthUid);
     const { data: withdrawRequests = [], refetch: refetchWithdrawRequests } = useWithdrawRequests(user?.id || null, isAdmin);
+    const { data: userReferrals = [], refetch: refetchUserReferrals } = useUserReferrals(affiliateAuthUid); // NOVO HOOK
 
     // --- Auth & Profile Logic ---
     
+    // Removendo 'affiliates' da dependência para evitar loop
     const fetchAndSetUserProfile = useCallback(async (userId: string) => {
         const profileData = await fetchUserProfile(userId);
         setCurrentUser(profileData);
         
         // Se o usuário tem um referrer_id no perfil, armazena no estado
         if (profileData?.referrer_id) {
-            // Busca o código amigável do afiliado
+            // Busca o código amigável do afiliado (usando a lista atual de afiliados)
             const affiliate = affiliates.find(a => a.user_id === profileData.referrer_id);
             if (affiliate) {
                 setAffiliateCode(affiliate.code);
@@ -208,13 +216,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             setFavorites(favs.map(f => f.product_id));
         }
         
-    }, [affiliates]);
+    }, [affiliates]); // Mantendo 'affiliates' aqui, mas garantindo que o hook useMemo/useQuery o estabilize.
 
     useEffect(() => {
         const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
             setUser(session?.user ?? null);
             setLoadingAuth(false);
             if (session?.user) {
+                // Passamos o ID do usuário para a função de fetch
                 fetchAndSetUserProfile(session.user.id);
             } else {
                 setCurrentUser(null);
@@ -226,6 +235,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             setUser(session?.user ?? null);
             setLoadingAuth(false);
             if (session?.user) {
+                // Passamos o ID do usuário para a função de fetch
                 fetchAndSetUserProfile(session.user.id);
             }
         });
@@ -233,8 +243,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return () => {
             authListener.subscription.unsubscribe();
         };
-    }, [fetchAndSetUserProfile]);
-    
+    }, [fetchAndSetUserProfile]); // fetchAndSetUserProfile é a única dependência aqui.
+
     // --- Data Refetch Function ---
     const refetchAllData = useCallback(async () => {
         await Promise.all([
@@ -255,14 +265,16 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             refetchAffiliates(),
             refetchAffiliateEarnings(),
             refetchWithdrawRequests(),
+            refetchUserReferrals(), // NOVO REFETCH
         ]);
         if (user) {
+            // Re-executa o fetch do perfil após o refetch de afiliados
             await fetchAndSetUserProfile(user.id);
         }
         toast.info("Dados atualizados com sucesso!");
     }, [
         user,
-        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchAllProducts, refetchReviews, refetchOrders, refetchRefunds, refetchTickets, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchWithdrawRequests, fetchAndSetUserProfile
+        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchAllProducts, refetchReviews, refetchOrders, refetchRefunds, refetchTickets, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchWithdrawRequests, fetchAndSetUserProfile, refetchUserReferrals
     ]);
 
     // --- Cart Logic ---
@@ -617,6 +629,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         affiliates,
         affiliateEarnings,
         withdrawRequests,
+        userReferrals, // EXPOSTO
         
         loadingProducts,
         loadingCategories,
@@ -630,7 +643,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         fetchNextUsers: fetchNextUsers as () => void,
         hasNextUsers: hasNextUsers as boolean,
         isFetchingUsers: isFetchingUsers as boolean,
-        totalUsersCount: totalUsersCount as number, // EXPOSTO
+        totalUsersCount: totalUsersCount as number, 
         
         cart,
         favorites,
@@ -649,7 +662,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         updateUserAffiliation,
     }), [
         currentUser, user, loadingAuth, isAdmin, updateUserProfile,
-        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests,
+        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests, userReferrals,
         loadingProducts, loadingCategories, loadingOrders, loadingUsers,
         fetchNextProducts, hasNextProducts, isFetchingProducts,
         fetchNextUsers, hasNextUsers, isFetchingUsers, totalUsersCount,

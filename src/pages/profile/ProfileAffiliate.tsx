@@ -26,7 +26,7 @@ const getAffiliateLevel = (salesCount: number) => {
 };
 
 const ProfileAffiliate: React.FC = () => {
-  const { currentUser, affiliates, affiliateEarnings, withdrawRequests, users, refetchAllData } = useMarketplace();
+  const { currentUser, affiliates, affiliateEarnings, withdrawRequests, users, userReferrals, refetchAllData } = useMarketplace();
   
   // Encontra o registro de afiliado do usuário logado
   const affiliateRecord = affiliates.find(a => a.user_id === currentUser?.auth_uid);
@@ -36,12 +36,11 @@ const ProfileAffiliate: React.FC = () => {
   const [payoutMethod, setPayoutMethod] = useState<'mpesa' | 'emola'>('mpesa');
 
   // --- Lógica de Cálculo de Saldo e Vendas (REAL) ---
-  const { totalCommission, availableBalance, pendingCommission, registeredReferrals, currentLevel, currentRatePercent, totalSalesCount } = useMemo(() => {
+  const { totalCommission, availableBalance, pendingCommission, currentLevel, currentRatePercent, totalSalesCount } = useMemo(() => {
     if (!currentUser?.auth_uid || !affiliateRecord) return { 
         totalCommission: 0, 
         availableBalance: 0, 
         pendingCommission: 0, 
-        registeredReferrals: [],
         currentLevel: { name: 'N/A', rate: 0, color: 'bg-gray-500' },
         currentRatePercent: '0',
         totalSalesCount: 0,
@@ -71,19 +70,15 @@ const ProfileAffiliate: React.FC = () => {
     // 5. Saldo Disponível (Total Ganho - Saques Processados - Saques Pendentes)
     const availableBalance = Math.max(0, totalComm - processedPayouts - pendingPayouts);
     
-    // 6. Convidados Registrados
-    const registeredReferrals = users.filter(u => u.referrer_id === currentUser.auth_uid);
-    
     return { 
         totalCommission: totalComm, 
         availableBalance: availableBalance, 
         pendingCommission: pendingComm,
-        registeredReferrals: registeredReferrals,
         currentLevel,
         currentRatePercent,
         totalSalesCount,
     };
-  }, [affiliateEarnings, withdrawRequests, currentUser?.auth_uid, users, affiliateRecord]);
+  }, [affiliateEarnings, withdrawRequests, currentUser?.auth_uid, affiliateRecord]);
   
   // --- Ação de Saque ---
   const handleRequestPayout = async (e: React.FormEvent) => {
@@ -213,7 +208,7 @@ const ProfileAffiliate: React.FC = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalSalesCount}</div>
-            <p className="text-xs text-muted-foreground">Próxima taxa: {currentLevel.rate === 0.20 ? 'Máxima' : `${(currentLevel.rate + 0.05) * 100}%`}</p>
+            <p className="text-xs text-muted-foreground">Próxima taxa: {currentLevel.rate === 0.20 ? 'Máxima' : `${((currentLevel.rate * 100) + 5)}%`}</p>
           </CardContent>
         </Card>
         <Card>
@@ -373,9 +368,9 @@ const ProfileAffiliate: React.FC = () => {
       
       {/* Lista de Convidados */}
       <Card>
-        <CardHeader><CardTitle className="text-xl flex items-center"><User className="h-5 w-5 mr-2" /> Usuários Cadastrados pelo seu Link ({registeredReferrals.length})</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-xl flex items-center"><User className="h-5 w-5 mr-2" /> Usuários Cadastrados pelo seu Link ({userReferrals.length})</CardTitle></CardHeader>
         <CardContent>
-            {registeredReferrals.length === 0 ? (
+            {userReferrals.length === 0 ? (
                 <p className="text-muted-foreground">Nenhum usuário se registrou usando seu link ainda.</p>
             ) : (
                 <div className="overflow-x-auto">
@@ -388,7 +383,7 @@ const ProfileAffiliate: React.FC = () => {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {registeredReferrals.map((user) => (
+                            {userReferrals.map((user) => (
                                 <TableRow key={user.id}>
                                     <TableCell>{user.full_name}</TableCell>
                                     <TableCell>{user.email}</TableCell>
