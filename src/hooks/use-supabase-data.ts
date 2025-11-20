@@ -573,22 +573,3 @@ export const useWithdrawRequests = (userId: string | null, isAdmin: boolean) => 
         staleTime: 1000 * 30,
     });
 };
-
-export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
-  const { data: profileData, error: profileError } = await supabase
-    // REMOVIDO: is_active
-    .from('users_profiles')
-    .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at, referrer_id') // Adicionado referrer_id
-    .eq('auth_uid', auth_uid)
-    .single();
-
-  if (profileError && profileError.code !== 'PGRST116') { // Ignore 'No rows found'
-    console.error("Supabase Error (Single User Profile):", profileError.message);
-    throw new Error(profileError.message);
-  }
-  
-  if (!profileData) return null;
-
-  // Adiciona is_active como true por padrão, já que a coluna não existe no DB
-  return { ...profileData, is_active: true } as UserProfile;
-};
