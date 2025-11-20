@@ -25,6 +25,18 @@ export type InboundEmail = {
     received_at: string;
 };
 
+// NOVO TIPO: Audit Log
+export type AuditLog = {
+    id: string;
+    timestamp: string;
+    user_id: string | null;
+    user_email: string;
+    action: string;
+    status: 'Success' | 'Failed' | 'Info';
+    details: any;
+    is_admin_action: boolean;
+};
+
 // Colunas essenciais para o frontend (Card e Page)
 const PRODUCT_SELECT_FIELDS = 'id, title, slug, description, long_description, category_id, price, currency, vendor, thumbnail_url, type, stock, status, is_featured, created_at, delivery_model, max_deliveries';
 const CATEGORY_SELECT_FIELDS = 'id, name, slug, description, icon_name';
@@ -379,6 +391,23 @@ const fetchWithdrawRequests = async (userId: string | null, isAdmin: boolean): P
     return data as WithdrawRequest[];
 };
 
+// NOVO: Fetch Audit Logs
+const fetchAuditLogs = async (isAdmin: boolean): Promise<AuditLog[]> => {
+    if (!isAdmin) return [];
+    
+    const { data, error } = await supabase
+        .from('audit_logs')
+        .select('id, timestamp, user_id, user_email, action, status, details, is_admin_action')
+        .order('timestamp', { ascending: false })
+        .limit(50); // Limita aos 50 mais recentes
+
+    if (error) {
+        console.error("Supabase Error (Audit Logs):", error.message);
+        throw new Error(error.message);
+    }
+    return data as AuditLog[];
+};
+
 
 export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
@@ -574,7 +603,16 @@ export const useWithdrawRequests = (userId: string | null, isAdmin: boolean) => 
     });
 };
 
+export const useAuditLogs = (isAdmin: boolean) => {
+    return useQuery({
+        queryKey: ['audit_logs'],
+        queryFn: () => fetchAuditLogs(isAdmin),
+        enabled: isAdmin,
+        staleTime: 1000 * 10, // Logs de segurança devem ser mais recentes
+    });
+};
+
 // Exportações
 export { 
-    // fetchUserProfile, // Removido daqui, pois já é exportado na declaração
+    fetchUserProfile, 
 };

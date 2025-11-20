@@ -23,8 +23,10 @@ import {
     fetchUserProfile,
     useFeaturedProducts,
     useUserReferrals, // NOVO HOOK
+    useAuditLogs, // NOVO HOOK
     AdminNotification,
-    InboundEmail
+    InboundEmail,
+    AuditLog // NOVO TIPO
 } from '@/hooks/use-supabase-data';
 import { getAffiliateAuthUidByCode } from '@/utils/affiliate';
 
@@ -68,6 +70,7 @@ interface MarketplaceContextType {
     deliveries: Delivery[]; // All deliveries (Admin)
     adminNotifications: AdminNotification[]; // Admin notifications
     inboundEmails: InboundEmail[]; // Admin inbound emails
+    auditLogs: AuditLog[]; // NOVO: Audit Logs
     coupons: Coupon[];
     affiliates: Affiliate[];
     affiliateEarnings: AffiliateEarning[];
@@ -182,6 +185,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
     const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
     
+    // NOVO: Audit Logs
+    const { data: auditLogs = [], refetch: refetchAuditLogs } = useAuditLogs(isAdmin);
+    
     // Dados de Afiliado do Usuário Logado
     const affiliateRecord = affiliates.find(a => a.user_id === user?.id);
     const affiliateAuthUid = affiliateRecord?.user_id || null;
@@ -266,6 +272,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             refetchAffiliateEarnings(),
             refetchWithdrawRequests(),
             refetchUserReferrals(), // NOVO REFETCH
+            refetchAuditLogs(), // NOVO REFETCH
         ]);
         if (user) {
             // Re-executa o fetch do perfil após o refetch de afiliados
@@ -274,7 +281,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         toast.info("Dados atualizados com sucesso!");
     }, [
         user,
-        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchAllProducts, refetchReviews, refetchOrders, refetchRefunds, refetchTickets, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchWithdrawRequests, fetchAndSetUserProfile, refetchUserReferrals
+        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchAllProducts, refetchReviews, refetchOrders, refetchRefunds, refetchTickets, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchWithdrawRequests, fetchAndSetUserProfile, refetchUserReferrals, refetchAuditLogs
     ]);
 
     // --- Cart Logic ---
@@ -625,11 +632,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         deliveries,
         adminNotifications,
         inboundEmails,
+        auditLogs, // EXPOSTO
         coupons,
         affiliates,
         affiliateEarnings,
         withdrawRequests,
-        userReferrals, // EXPOSTO
+        userReferrals, 
         
         loadingProducts,
         loadingCategories,
@@ -662,7 +670,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         updateUserAffiliation,
     }), [
         currentUser, user, loadingAuth, isAdmin, updateUserProfile,
-        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, coupons, affiliates, affiliateEarnings, withdrawRequests, userReferrals,
+        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, auditLogs, coupons, affiliates, affiliateEarnings, withdrawRequests, userReferrals,
         loadingProducts, loadingCategories, loadingOrders, loadingUsers,
         fetchNextProducts, hasNextProducts, isFetchingProducts,
         fetchNextUsers, hasNextUsers, isFetchingUsers, totalUsersCount,
