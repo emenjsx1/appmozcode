@@ -409,7 +409,7 @@ const fetchAuditLogs = async (isAdmin: boolean): Promise<AuditLog[]> => {
 };
 
 
-export const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
+const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
   const { data: profileData, error: profileError } = await supabase
     // REMOVIDO: is_active
     .from('users_profiles')
