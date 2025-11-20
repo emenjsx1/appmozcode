@@ -318,13 +318,12 @@ const fetchAffiliates = async (): Promise<Affiliate[]> => {
     return data as Affiliate[];
 };
 
-// NOVO: Fetch Affiliate Earnings (FILTRADO PELO REFERRER_ID)
-export const fetchAffiliateEarnings = async (referrerId: string): Promise<AffiliateEarning[]> => {
-    // 1. Busca os ganhos filtrados pelo referrer_id
+// NOVO: Fetch Affiliate Earnings
+export const fetchAffiliateEarnings = async (userId: string): Promise<AffiliateEarning[]> => {
+    // 1. Busca os ganhos sem o join complexo
     const { data: earningsData, error: earningsError } = await supabase
         .from('affiliate_earnings')
-        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total), users_profiles!affiliate_earnings_buyer_id_fkey(full_name)') // Adicionado join para nome do comprador
-        .eq('referrer_id', referrerId) // FILTRO CRUCIAL
+        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total)')
         .order('created_at', { ascending: false })
         .limit(1000); 
 
@@ -335,29 +334,28 @@ export const fetchAffiliateEarnings = async (referrerId: string): Promise<Affili
     
     const earnings = earningsData as AffiliateEarning[];
     
-    // 2. Mapeia os perfis de volta para os ganhos (o join já deve ter trazido o nome)
+    // 2. Coleta IDs de compradores únicos
+    const buyerIds = Array.from(new Set(earnings.map(e => e.buyer_id).filter((id): id is string => !!id)));
+    
+    // 3. Busca os perfis dos compradores
+    let buyerProfiles: Pick<UserProfile, 'auth_uid' | 'full_name'>[] = [];
+    if (buyerIds.length > 0) {
+        const { data: profilesData } = await supabase
+            .from('users_profiles')
+            .select('auth_uid, full_name')
+            .in('auth_uid', buyerIds);
+        buyerProfiles = profilesData as Pick<UserProfile, 'auth_uid' | 'full_name'>[] || [];
+    }
+    
+    const buyerMap = new Map(buyerProfiles.map(p => [p.auth_uid, p]));
+    
+    // 4. Mapeia os perfis de volta para os ganhos
     return earnings.map(earning => ({
         ...earning,
-        // Renomeia a propriedade do join para corresponder ao tipo AffiliateEarning
-        buyer_id: earning.users_profiles! // O join traz o perfil do comprador
+        // Adiciona o perfil do comprador sob o alias 'buyer_id' para corresponder ao tipo
+        buyer_id: buyerMap.get(earning.buyer_id || '')
     }));
 };
-
-// NOVO: Fetch User Referrals (Usuários que se cadastraram usando o link do afiliado)
-export const fetchUserReferrals = async (referrerId: string): Promise<UserProfile[]> => {
-    const { data, error } = await supabase
-        .from('users_profiles')
-        .select(USER_PROFILE_SELECT_FIELDS)
-        .eq('referrer_id', referrerId) // FILTRO CRUCIAL
-        .order('created_at', { ascending: false });
-
-    if (error) {
-        console.error("Supabase Error (User Referrals):", error.message);
-        throw new Error(error.message);
-    }
-    return data.map(p => ({ ...p, is_active: true })) as UserProfile[];
-};
-
 
 // NOVO: Fetch Withdrawal Requests
 const fetchWithdrawRequests = async (userId: string | null, isAdmin: boolean): Promise<WithdrawRequest[]> => {
@@ -544,22 +542,14 @@ export const useAffiliates = () => {
     });
 };
 
-// NOVO: Hook para Ganhos de Afiliados (Filtrado pelo referrerId)
-export const useAffiliateEarnings = (referrerId: string | null) => {
+// NOVO: Hook para Ganhos de Afiliados
+export const useAffiliateEarnings = (userId: string | null) => {
+    // A função fetchAffiliateEarnings agora espera um string, mas o hook pode receber null.
+    // Usamos 'enabled' para garantir que a query só seja executada se userId for válido.
     return useQuery({
-        queryKey: ['affiliate_earnings', referrerId],
-        queryFn: () => fetchAffiliateEarnings(referrerId as string),
-        enabled: !!referrerId,
-        staleTime: 1000 * 30,
-    });
-};
-
-// NOVO: Hook para Referidos do Usuário (Filtrado pelo referrerId)
-export const useUserReferrals = (referrerId: string | null) => {
-    return useQuery({
-        queryKey: ['user_referrals', referrerId],
-        queryFn: () => fetchUserReferrals(referrerId as string),
-        enabled: !!referrerId,
+        queryKey: ['affiliate_earnings', userId],
+        queryFn: () => fetchAffiliateEarnings(userId as string),
+        enabled: !!userId,
         staleTime: 1000 * 30,
     });
 };

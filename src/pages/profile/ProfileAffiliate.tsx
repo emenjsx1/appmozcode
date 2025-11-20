@@ -26,7 +26,7 @@ const getAffiliateLevel = (salesCount: number) => {
 };
 
 const ProfileAffiliate: React.FC = () => {
-  const { currentUser, affiliates, affiliateEarnings, withdrawRequests, userReferrals, refetchAllData } = useMarketplace();
+  const { currentUser, affiliates, affiliateEarnings, withdrawRequests, users, refetchAllData } = useMarketplace();
   
   // Encontra o registro de afiliado do usuário logado
   const affiliateRecord = affiliates.find(a => a.user_id === currentUser?.auth_uid);
@@ -36,11 +36,12 @@ const ProfileAffiliate: React.FC = () => {
   const [payoutMethod, setPayoutMethod] = useState<'mpesa' | 'emola'>('mpesa');
 
   // --- Lógica de Cálculo de Saldo e Vendas (REAL) ---
-  const { totalCommission, availableBalance, pendingCommission, currentLevel, currentRatePercent, totalSalesCount } = useMemo(() => {
+  const { totalCommission, availableBalance, pendingCommission, registeredReferrals, currentLevel, currentRatePercent, totalSalesCount } = useMemo(() => {
     if (!currentUser?.auth_uid || !affiliateRecord) return { 
         totalCommission: 0, 
         availableBalance: 0, 
         pendingCommission: 0, 
+        registeredReferrals: [],
         currentLevel: { name: 'N/A', rate: 0, color: 'bg-gray-500' },
         currentRatePercent: '0',
         totalSalesCount: 0,
@@ -51,15 +52,15 @@ const ProfileAffiliate: React.FC = () => {
     const currentLevel = getAffiliateLevel(totalSalesCount);
     const currentRatePercent = (currentLevel.rate * 100).toFixed(0);
     
-    // 1. Total Ganho (Comissões Pendentes + Pagas) - Usando dados JÁ FILTRADOS pelo hook
+    // 1. Total Ganho (Comissões Pendentes + Pagas)
     const totalComm = affiliateEarnings.reduce((sum, earning) => sum + earning.amount_earned, 0);
     
-    // 2. Saques Processados (Reduzidos do saldo) - Filtrado pelo hook
+    // 2. Saques Processados (Reduzidos do saldo)
     const processedPayouts = withdrawRequests
         .filter(p => p.status === 'paid')
         .reduce((sum, p) => sum + p.amount, 0);
         
-    // 3. Saques Pendentes (Não podem ser sacados novamente) - Filtrado pelo hook
+    // 3. Saques Pendentes (Não podem ser sacados novamente)
     const pendingPayouts = withdrawRequests
         .filter(p => p.status === 'pending')
         .reduce((sum, p) => sum + p.amount, 0);
@@ -70,15 +71,19 @@ const ProfileAffiliate: React.FC = () => {
     // 5. Saldo Disponível (Total Ganho - Saques Processados - Saques Pendentes)
     const availableBalance = Math.max(0, totalComm - processedPayouts - pendingPayouts);
     
+    // 6. Convidados Registrados
+    const registeredReferrals = users.filter(u => u.referrer_id === currentUser.auth_uid);
+    
     return { 
         totalCommission: totalComm, 
         availableBalance: availableBalance, 
         pendingCommission: pendingComm,
+        registeredReferrals: registeredReferrals,
         currentLevel,
         currentRatePercent,
         totalSalesCount,
     };
-  }, [affiliateEarnings, withdrawRequests, currentUser?.auth_uid, affiliateRecord]);
+  }, [affiliateEarnings, withdrawRequests, currentUser?.auth_uid, users, affiliateRecord]);
   
   // --- Ação de Saque ---
   const handleRequestPayout = async (e: React.FormEvent) => {
@@ -348,8 +353,7 @@ const ProfileAffiliate: React.FC = () => {
                                 
                                 return (
                                     <TableRow key={earning.id}>
-                                        {/* CORRIGIDO: Acessando o nome do comprador via users_profiles!affiliate_earnings_buyer_id_fkey */}
-                                        <TableCell>{earning.buyer_id?.full_name || 'N/A'}</TableCell> 
+                                        <TableCell>{earning.buyer_id?.full_name || 'N/A'}</TableCell>
                                         <TableCell>{earning.order_id.substring(0, 8)}...</TableCell>
                                         <TableCell className="text-right">{formatMetical(earning.orders?.total || 0)}</TableCell>
                                         <TableCell className="text-right font-semibold text-green-600">
@@ -367,11 +371,11 @@ const ProfileAffiliate: React.FC = () => {
         </CardContent>
       </Card>
       
-      {/* Lista de Convidados (Referidos) */}
+      {/* Lista de Convidados */}
       <Card>
-        <CardHeader><CardTitle className="text-xl flex items-center"><User className="h-5 w-5 mr-2" /> Usuários Cadastrados pelo seu Link ({userReferrals.length})</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-xl flex items-center"><User className="h-5 w-5 mr-2" /> Usuários Cadastrados pelo seu Link ({registeredReferrals.length})</CardTitle></CardHeader>
         <CardContent>
-            {userReferrals.length === 0 ? (
+            {registeredReferrals.length === 0 ? (
                 <p className="text-muted-foreground">Nenhum usuário se registrou usando seu link ainda.</p>
             ) : (
                 <div className="overflow-x-auto">
@@ -384,7 +388,7 @@ const ProfileAffiliate: React.FC = () => {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {userReferrals.map((user) => (
+                            {registeredReferrals.map((user) => (
                                 <TableRow key={user.id}>
                                     <TableCell>{user.full_name}</TableCell>
                                     <TableCell>{user.email}</TableCell>
