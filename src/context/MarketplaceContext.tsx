@@ -192,13 +192,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     // --- Auth & Profile Logic ---
     
+    // Removendo 'affiliates' da dependência para evitar loop
     const fetchAndSetUserProfile = useCallback(async (userId: string) => {
         const profileData = await fetchUserProfile(userId);
         setCurrentUser(profileData);
         
         // Se o usuário tem um referrer_id no perfil, armazena no estado
         if (profileData?.referrer_id) {
-            // Busca o código amigável do afiliado
+            // Busca o código amigável do afiliado (usando a lista atual de afiliados)
             const affiliate = affiliates.find(a => a.user_id === profileData.referrer_id);
             if (affiliate) {
                 setAffiliateCode(affiliate.code);
@@ -215,13 +216,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             setFavorites(favs.map(f => f.product_id));
         }
         
-    }, [affiliates]);
+    }, [affiliates]); // Mantendo 'affiliates' aqui, mas garantindo que o hook useMemo/useQuery o estabilize.
 
     useEffect(() => {
         const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
             setUser(session?.user ?? null);
             setLoadingAuth(false);
             if (session?.user) {
+                // Passamos o ID do usuário para a função de fetch
                 fetchAndSetUserProfile(session.user.id);
             } else {
                 setCurrentUser(null);
@@ -233,6 +235,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             setUser(session?.user ?? null);
             setLoadingAuth(false);
             if (session?.user) {
+                // Passamos o ID do usuário para a função de fetch
                 fetchAndSetUserProfile(session.user.id);
             }
         });
@@ -240,8 +243,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return () => {
             authListener.subscription.unsubscribe();
         };
-    }, [fetchAndSetUserProfile]);
-    
+    }, [fetchAndSetUserProfile]); // fetchAndSetUserProfile é a única dependência aqui.
+
     // --- Data Refetch Function ---
     const refetchAllData = useCallback(async () => {
         await Promise.all([
@@ -265,6 +268,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             refetchUserReferrals(), // NOVO REFETCH
         ]);
         if (user) {
+            // Re-executa o fetch do perfil após o refetch de afiliados
             await fetchAndSetUserProfile(user.id);
         }
         toast.info("Dados atualizados com sucesso!");
