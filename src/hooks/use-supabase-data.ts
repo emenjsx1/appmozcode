@@ -577,5 +577,5 @@ export const useWithdrawRequests = (userId: string | null, isAdmin: boolean) => 
 // Exportações
 export { 
     fetchUserProfile, 
-    useUserReferrals 
+    // useUserReferrals // REMOVIDO DA LISTA DE EXPORTAÇÕES
 };
