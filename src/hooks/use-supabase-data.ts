@@ -318,25 +318,66 @@ const fetchCoupons = async (): Promise<Coupon[]> => {
 
 // NOVO: Fetch Affiliates
 const fetchAffiliates = async (): Promise<Affiliate[]> => {
-    const { data, error } = await supabase
+    // 1. Busca todos os afiliados (sem coupon_id por enquanto, pois a coluna ainda não existe)
+    const { data: affiliatesData, error } = await supabase
         .from('affiliates')
-        .select('id, user_id, code, commission_rate, is_active, created_at, sales_count') // Adicionado sales_count
+        .select('id, user_id, code, commission_rate, is_active, created_at, sales_count')
         .order('code', { ascending: true });
 
     if (error) {
         console.error("Supabase Error (Affiliates):", error.message);
         throw new Error(error.message);
     }
-    return data as Affiliate[];
+    
+    if (!affiliatesData || affiliatesData.length === 0) {
+        return [];
+    }
+    
+    // 2. Busca os cupons dos afiliados pelo código (formato: AFF[código do afiliado])
+    // Como ainda não temos coupon_id, buscamos pelo padrão do código
+    const affiliateCodes = affiliatesData.map(a => `AFF${a.code}`);
+    
+    let couponsMap: Record<string, Pick<Coupon, 'code' | 'discount_type' | 'discount_value'>> = {};
+    
+    if (affiliateCodes.length > 0) {
+        const { data: couponsData } = await supabase
+            .from('coupons')
+            .select('id, code, discount_type, discount_value')
+            .in('code', affiliateCodes);
+            
+        if (couponsData) {
+            couponsData.forEach(coupon => {
+                // Mapeia pelo código do cupom (sem o prefixo AFF)
+                const affiliateCode = coupon.code.replace(/^AFF/, '');
+                couponsMap[affiliateCode] = {
+                    code: coupon.code,
+                    discount_type: coupon.discount_type,
+                    discount_value: coupon.discount_value
+                };
+            });
+        }
+    }
+    
+    // 3. Mapeia os cupons de volta para os afiliados
+    return affiliatesData.map((affiliate: any) => ({
+        ...affiliate,
+        coupon_id: null, // Será preenchido quando a coluna for criada no banco
+        coupons: couponsMap[affiliate.code] || undefined
+    })) as Affiliate[];
 };
 
 // NOVO: Fetch Affiliate Earnings (FILTRADO PELO REFERRER_ID)
 export const fetchAffiliateEarnings = async (referrerId: string): Promise<AffiliateEarning[]> => {
-    // 1. Busca os ganhos filtrados pelo referrer_id
+    // Validação rigorosa - não faz query se for null, undefined ou string "null"
+    if (!referrerId || referrerId === 'null' || referrerId === 'undefined' || typeof referrerId !== 'string') {
+        return [];
+    }
+    
+    // 1. Busca os ganhos filtrados pelo referrer_id (SEM JOIN problemático)
     const { data: earningsData, error: earningsError } = await supabase
         .from('affiliate_earnings')
-        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total), users_profiles!affiliate_earnings_buyer_id_fkey(full_name)') // Adicionado join para nome do comprador
-        .eq('referrer_id', referrerId) // FILTRO CRUCIAL
+        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total)')
+        .eq('referrer_id', referrerId)
         .order('created_at', { ascending: false })
         .limit(1000); 
 
@@ -345,18 +386,115 @@ export const fetchAffiliateEarnings = async (referrerId: string): Promise<Affili
         throw new Error(earningsError.message);
     }
     
-    const earnings = earningsData as AffiliateEarning[];
+    const earnings = earningsData as any[];
     
-    // 2. Mapeia os perfis de volta para os ganhos (o join já deve ter trazido o nome)
+    // 2. Busca os IDs dos pedidos para buscar os valores totais
+    const orderIds = [...new Set(earnings.map(e => e.order_id).filter(Boolean))] as string[];
+    let ordersMap: Record<string, { total: number }> = {};
+    
+    if (orderIds.length > 0) {
+        const { data: ordersData } = await supabase
+            .from('orders')
+            .select('id, total')
+            .in('id', orderIds);
+            
+        if (ordersData) {
+            ordersData.forEach(order => {
+                ordersMap[order.id] = { total: order.total };
+            });
+        }
+    }
+    
+    // 3. Busca os nomes dos compradores separadamente
+    const buyerIds = [...new Set(earnings.map(e => e.buyer_id).filter(Boolean))] as string[];
+    let buyerProfilesMap: Record<string, { full_name: string }> = {};
+    
+    if (buyerIds.length > 0) {
+        const { data: profilesData } = await supabase
+            .from('users_profiles')
+            .select('auth_uid, full_name')
+            .in('auth_uid', buyerIds);
+            
+        if (profilesData) {
+            profilesData.forEach(profile => {
+                buyerProfilesMap[profile.auth_uid] = { full_name: profile.full_name };
+            });
+        }
+    }
+    
+    // 4. Mapeia os perfis e pedidos de volta para os ganhos
     return earnings.map(earning => ({
         ...earning,
-        // Renomeia a propriedade do join para corresponder ao tipo AffiliateEarning
-        buyer_id: earning.users_profiles! // O join traz o perfil do comprador
-    }));
+        orders: ordersMap[earning.order_id] || { total: 0 },
+        buyer_id: earning.buyer_id ? (buyerProfilesMap[earning.buyer_id] || { full_name: 'N/A' }) : { full_name: 'N/A' }
+    })) as AffiliateEarning[];
+};
+
+// NOVO: Fetch All Affiliate Earnings (SEM FILTRO - para admin)
+export const fetchAllAffiliateEarnings = async (): Promise<AffiliateEarning[]> => {
+    // 1. Busca TODOS os ganhos (sem filtro de referrer_id)
+    const { data: earningsData, error: earningsError } = await supabase
+        .from('affiliate_earnings')
+        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status')
+        .order('created_at', { ascending: false })
+        .limit(10000); // Limite alto para admin ver tudo
+
+    if (earningsError) {
+        console.error("Supabase Error (All Affiliate Earnings):", earningsError.message);
+        throw new Error(earningsError.message);
+    }
+    
+    const earnings = earningsData as any[];
+    
+    // 2. Busca os IDs dos pedidos para buscar os valores totais
+    const orderIds = [...new Set(earnings.map(e => e.order_id).filter(Boolean))] as string[];
+    let ordersMap: Record<string, { total: number }> = {};
+    
+    if (orderIds.length > 0) {
+        const { data: ordersData } = await supabase
+            .from('orders')
+            .select('id, total')
+            .in('id', orderIds);
+            
+        if (ordersData) {
+            ordersData.forEach(order => {
+                ordersMap[order.id] = { total: order.total };
+            });
+        }
+    }
+    
+    // 3. Busca os nomes dos compradores separadamente
+    const buyerIds = [...new Set(earnings.map(e => e.buyer_id).filter(Boolean))] as string[];
+    let buyerProfilesMap: Record<string, { full_name: string }> = {};
+    
+    if (buyerIds.length > 0) {
+        const { data: profilesData } = await supabase
+            .from('users_profiles')
+            .select('auth_uid, full_name')
+            .in('auth_uid', buyerIds);
+            
+        if (profilesData) {
+            profilesData.forEach(profile => {
+                buyerProfilesMap[profile.auth_uid] = { full_name: profile.full_name };
+            });
+        }
+    }
+    
+    // 4. Mapeia os perfis e pedidos de volta para os ganhos
+    return earnings.map(earning => ({
+        ...earning,
+        orders: ordersMap[earning.order_id] || { total: 0 },
+        buyer_id: earning.buyer_id ? (buyerProfilesMap[earning.buyer_id] || { full_name: 'N/A' }) : { full_name: 'N/A' }
+    })) as AffiliateEarning[];
 };
 
 // NOVO: Fetch User Referrals (Usuários que se cadastraram usando o link do afiliado)
 export const fetchUserReferrals = async (referrerId: string): Promise<UserProfile[]> => {
+    // Validação rigorosa - não faz query se for null, undefined ou string "null"
+    if (!referrerId || referrerId === 'null' || referrerId === 'undefined' || typeof referrerId !== 'string') {
+        return [];
+    }
+    
     const { data, error } = await supabase
         .from('users_profiles')
         .select(USER_PROFILE_SELECT_FIELDS)
@@ -367,7 +505,7 @@ export const fetchUserReferrals = async (referrerId: string): Promise<UserProfil
         console.error("Supabase Error (User Referrals):", error.message);
         throw new Error(error.message);
     }
-    return data.map(p => ({ ...p, is_active: true })) as UserProfile[];
+    return (data || []).map(p => ({ ...p, is_active: true })) as UserProfile[];
 };
 
 
@@ -578,7 +716,7 @@ export const useAffiliateEarnings = (referrerId: string | null) => {
     return useQuery({
         queryKey: ['affiliate_earnings', referrerId],
         queryFn: () => fetchAffiliateEarnings(referrerId as string),
-        enabled: !!referrerId,
+        enabled: !!referrerId && referrerId !== 'null' && typeof referrerId === 'string',
         staleTime: 1000 * 30,
     });
 };
@@ -588,7 +726,17 @@ export const useUserReferrals = (referrerId: string | null) => {
     return useQuery({
         queryKey: ['user_referrals', referrerId],
         queryFn: () => fetchUserReferrals(referrerId as string),
-        enabled: !!referrerId,
+        enabled: !!referrerId && referrerId !== 'null' && typeof referrerId === 'string',
+        staleTime: 1000 * 30,
+    });
+};
+
+// NOVO: Hook para TODOS os Affiliate Earnings (Admin - sem filtro)
+export const useAllAffiliateEarnings = (isAdmin: boolean) => {
+    return useQuery({
+        queryKey: ['all_affiliate_earnings'],
+        queryFn: fetchAllAffiliateEarnings,
+        enabled: isAdmin,
         staleTime: 1000 * 30,
     });
 };

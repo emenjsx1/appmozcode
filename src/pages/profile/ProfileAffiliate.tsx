@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Link, Navigate } from 'react-router-dom'; // Importando Navigate
-import { Zap, Link as LinkIcon, Copy, DollarSign, TrendingUp, Users, Percent, RefreshCw, Send, Loader2, User, AlertTriangle } from 'lucide-react'; // Importando AlertTriangle
+import { Zap, Link as LinkIcon, Copy, DollarSign, TrendingUp, Users, Percent, RefreshCw, Send, Loader2, User, AlertTriangle, Tag } from 'lucide-react'; // Importando AlertTriangle e Tag
 import { toast } from 'sonner';
 import { formatMetical } from '@/lib/formatters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -47,7 +47,8 @@ const ProfileAffiliate: React.FC = () => {
     };
     
     // Dados do registro de afiliado
-    const totalSalesCount = affiliateRecord.sales_count;
+    // Usa o número REAL de ganhos (affiliateEarnings.length) em vez de sales_count que pode estar desatualizado
+    const totalSalesCount = affiliateEarnings.length; // Número real de vendas com comissão registrada
     const currentLevel = getAffiliateLevel(totalSalesCount);
     const currentRatePercent = (currentLevel.rate * 100).toFixed(0);
     
@@ -139,19 +140,13 @@ const ProfileAffiliate: React.FC = () => {
       );
   }
   
-  // Usamos o código amigável do registro de afiliado
-  const affiliateCode = affiliateRecord.code; 
+  // Usamos o cupom do afiliado (novo sistema baseado em cupons)
+  const affiliateCoupon = affiliateRecord.coupons?.code || affiliateRecord.code; // Fallback para código se cupom não existir
+  const commissionRate = affiliateRecord.coupons?.discount_value || (affiliateRecord.commission_rate * 100);
   
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     toast.success(`${label} copiado para a área de transferência!`);
-  };
-  
-  // Geração de Links de Afiliado
-  const generateAffiliateLink = () => {
-    // O link agora aponta diretamente para a página de login/cadastro
-    const baseUrl = "https://mozcodes.space"; 
-    return `${baseUrl}/login?ref=${affiliateCode}`;
   };
   
   const getPayoutStatusBadge = (status: Payout['status']) => {
@@ -180,25 +175,40 @@ const ProfileAffiliate: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-bold flex items-center">
-        <Zap className="h-7 w-7 mr-3 text-primary" /> Painel de Afiliado
-      </h2>
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold flex items-center">
+          <Zap className="h-7 w-7 mr-3 text-primary" /> Painel de Afiliado
+        </h2>
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={() => refetchAllData()}
+          className="flex items-center gap-2"
+        >
+          <RefreshCw className="h-4 w-4" />
+          Atualizar Dados
+        </Button>
+      </div>
       
       {/* Estatísticas */}
-      <div className="grid md:grid-cols-4 gap-4">
+      <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Seu Código de Afiliado</CardTitle>
-            <LinkIcon className="h-4 w-4 text-primary" />
+            <CardTitle className="text-sm font-medium">Seu Cupom de Afiliado</CardTitle>
+            <Tag className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold flex items-center justify-between">
-                {affiliateCode}
-                <Button size="icon" variant="ghost" onClick={() => handleCopy(generateAffiliateLink(), 'Link de Convite')}>
+            <div className="text-2xl font-bold flex items-center justify-between font-mono">
+                {affiliateCoupon}
+                <Button size="icon" variant="ghost" onClick={() => handleCopy(affiliateCoupon, 'Cupom Copiado')}>
                     <Copy className="h-4 w-4" />
                 </Button>
             </div>
-            <p className="text-xs text-muted-foreground">Nível: <Badge className={currentLevel.color}>{currentLevel.name}</Badge></p>
+            <div className="text-xs text-muted-foreground flex items-center gap-2 mt-2">
+              <span>Taxa de Comissão:</span>
+              <Badge className={currentLevel.color}>{commissionRate}%</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">Compartilhe este cupom com seus clientes!</p>
           </CardContent>
         </Card>
         <Card>
@@ -209,6 +219,16 @@ const ProfileAffiliate: React.FC = () => {
           <CardContent>
             <div className="text-2xl font-bold">{totalSalesCount}</div>
             <p className="text-xs text-muted-foreground">Próxima taxa: {currentLevel.rate === 0.20 ? 'Máxima' : `${((currentLevel.rate * 100) + 5)}%`}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Usuários Referidos</CardTitle>
+            <Users className="h-4 w-4 text-blue-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-500">{userReferrals.length}</div>
+            <p className="text-xs text-muted-foreground">Cadastrados pelo seu link</p>
           </CardContent>
         </Card>
         <Card>
@@ -323,10 +343,23 @@ const ProfileAffiliate: React.FC = () => {
       
       {/* Histórico de Ganhos */}
       <Card>
-        <CardHeader><CardTitle className="text-xl flex items-center"><DollarSign className="h-5 w-5 mr-2" /> Histórico de Ganhos</CardTitle></CardHeader>
+        <CardHeader>
+            <div className="flex items-center justify-between">
+                <CardTitle className="text-xl flex items-center">
+                    <DollarSign className="h-5 w-5 mr-2" /> Histórico de Ganhos
+                </CardTitle>
+                <div className="text-sm text-muted-foreground">
+                    Total: {affiliateEarnings.length} {affiliateEarnings.length === 1 ? 'ganho' : 'ganhos'}
+                </div>
+            </div>
+        </CardHeader>
         <CardContent>
             {affiliateEarnings.length === 0 ? (
-                <p className="text-muted-foreground">Nenhum ganho registrado ainda. Compartilhe seu link!</p>
+                <div className="text-center py-8">
+                    <DollarSign className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-50" />
+                    <p className="text-muted-foreground font-medium">Nenhum ganho registrado ainda</p>
+                    <p className="text-sm text-muted-foreground mt-2">Compartilhe seu link de afiliado para começar a ganhar comissões!</p>
+                </div>
             ) : (
                 <div className="overflow-x-auto">
                     <Table>
@@ -334,27 +367,44 @@ const ProfileAffiliate: React.FC = () => {
                             <TableRow>
                                 <TableHead>Comprador</TableHead>
                                 <TableHead>Pedido ID</TableHead>
-                                <TableHead className="text-right">Valor Pedido</TableHead>
-                                <TableHead className="text-right">Comissão</TableHead>
-                                <TableHead>Data</TableHead>
+                                <TableHead className="text-right">Valor do Pedido</TableHead>
+                                <TableHead className="text-right">Sua Comissão</TableHead>
+                                <TableHead className="text-right">Taxa Aplicada</TableHead>
+                                <TableHead>Data da Venda</TableHead>
                                 <TableHead className="text-center">Status</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {affiliateEarnings.map((earning) => {
                                 // Calcula a taxa de comissão aplicada para esta venda específica
-                                const commissionRate = earning.amount_earned / (earning.orders?.total || 1);
-                                const commissionRatePercent = (commissionRate * 100).toFixed(0);
+                                const orderTotal = earning.orders?.total || 0;
+                                const commissionRate = orderTotal > 0 ? earning.amount_earned / orderTotal : 0;
+                                const commissionRatePercent = (commissionRate * 100).toFixed(1);
                                 
                                 return (
                                     <TableRow key={earning.id}>
-                                        <TableCell>{earning.buyer_id?.full_name || 'N/A'}</TableCell>
-                                        <TableCell>{earning.order_id.substring(0, 8)}...</TableCell>
-                                        <TableCell className="text-right">{formatMetical(earning.orders?.total || 0)}</TableCell>
-                                        <TableCell className="text-right font-semibold text-green-600">
-                                            {formatMetical(earning.amount_earned)} ({commissionRatePercent}%)
+                                        <TableCell className="font-medium">
+                                            {(typeof earning.buyer_id === 'object' && earning.buyer_id !== null && 'full_name' in earning.buyer_id)
+                                                ? earning.buyer_id.full_name 
+                                                : 'N/A'}
                                         </TableCell>
-                                        <TableCell>{new Date(earning.created_at).toLocaleDateString()}</TableCell>
+                                        <TableCell className="font-mono text-sm">
+                                            {earning.order_id.substring(0, 8)}...
+                                        </TableCell>
+                                        <TableCell className="text-right font-medium">
+                                            {formatMetical(orderTotal)}
+                                        </TableCell>
+                                        <TableCell className="text-right font-semibold text-green-600">
+                                            {formatMetical(earning.amount_earned)}
+                                        </TableCell>
+                                        <TableCell className="text-right text-muted-foreground">
+                                            {commissionRatePercent}%
+                                        </TableCell>
+                                        <TableCell>{new Date(earning.created_at).toLocaleDateString('pt-BR', { 
+                                            day: '2-digit', 
+                                            month: '2-digit', 
+                                            year: 'numeric' 
+                                        })}</TableCell>
                                         <TableCell className="text-center">{getEarningStatusBadge(earning.status)}</TableCell>
                                     </TableRow>
                                 );
@@ -368,10 +418,23 @@ const ProfileAffiliate: React.FC = () => {
       
       {/* Lista de Convidados */}
       <Card>
-        <CardHeader><CardTitle className="text-xl flex items-center"><User className="h-5 w-5 mr-2" /> Usuários Cadastrados pelo seu Link ({userReferrals.length})</CardTitle></CardHeader>
+        <CardHeader>
+            <div className="flex items-center justify-between">
+                <CardTitle className="text-xl flex items-center">
+                    <User className="h-5 w-5 mr-2" /> Usuários Cadastrados pelo seu Link
+                </CardTitle>
+                <Badge variant="secondary" className="text-lg px-3 py-1">
+                    {userReferrals.length} {userReferrals.length === 1 ? 'usuário' : 'usuários'}
+                </Badge>
+            </div>
+        </CardHeader>
         <CardContent>
             {userReferrals.length === 0 ? (
-                <p className="text-muted-foreground">Nenhum usuário se registrou usando seu link ainda.</p>
+                <div className="text-center py-8">
+                    <Users className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-50" />
+                    <p className="text-muted-foreground font-medium">Nenhum usuário se registrou ainda</p>
+                    <p className="text-sm text-muted-foreground mt-2">Compartilhe seu link de afiliado para que pessoas se cadastrem pelo seu link!</p>
+                </div>
             ) : (
                 <div className="overflow-x-auto">
                     <Table>
@@ -385,9 +448,13 @@ const ProfileAffiliate: React.FC = () => {
                         <TableBody>
                             {userReferrals.map((user) => (
                                 <TableRow key={user.id}>
-                                    <TableCell>{user.full_name}</TableCell>
+                                    <TableCell className="font-medium">{user.full_name}</TableCell>
                                     <TableCell>{user.email}</TableCell>
-                                    <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
+                                    <TableCell>{new Date(user.created_at).toLocaleDateString('pt-BR', { 
+                                        day: '2-digit', 
+                                        month: '2-digit', 
+                                        year: 'numeric' 
+                                    })}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

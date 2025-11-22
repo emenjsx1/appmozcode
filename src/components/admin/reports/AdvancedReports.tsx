@@ -7,7 +7,8 @@ import { formatMetical } from '@/lib/formatters';
 import { useMarketplace } from '@/context/MarketplaceContext';
 
 const AdvancedReports: React.FC = () => {
-  const { orders, affiliateEarnings, affiliates, users } = useMarketplace();
+  const { adminOrders, adminAffiliateEarnings, affiliates, users } = useMarketplace();
+  const orders = adminOrders; // Use adminOrders for complete data
 
   // 1. Funil de Vendas Real (Focando na parte final: Pedidos)
   const { totalOrders, completedOrders, pendingOrders, completionRate } = useMemo(() => {
@@ -55,13 +56,15 @@ const AdvancedReports: React.FC = () => {
   const utmData = useMemo(() => {
     const affiliateSales: Record<string, { code: string; name: string; sales: number; revenue: number }> = {};
     
-    affiliateEarnings.forEach(earning => {
+    adminAffiliateEarnings.forEach(earning => {
         const affiliate = affiliates.find(a => a.user_id === earning.referrer_id);
         const order = orders.find(o => o.id === earning.order_id);
         
         if (affiliate && order) {
             const code = affiliate.code;
-            const name = affiliate.users_profiles?.full_name || 'Afiliado Desconhecido';
+            // Busca o nome do afiliado nos usuários
+            const affiliateUser = users.find(u => u.auth_uid === affiliate.user_id);
+            const name = affiliateUser?.full_name || 'Afiliado Desconhecido';
             
             if (!affiliateSales[code]) {
                 affiliateSales[code] = { code, name, sales: 0, revenue: 0 };
@@ -75,7 +78,7 @@ const AdvancedReports: React.FC = () => {
     
     // Converte para array e ordena por receita
     return Object.values(affiliateSales).sort((a, b) => b.revenue - a.revenue);
-  }, [affiliateEarnings, affiliates, orders]);
+  }, [adminAffiliateEarnings, affiliates, orders]);
 
 
   return (

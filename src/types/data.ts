@@ -157,13 +157,15 @@ export interface Coupon {
 export interface Affiliate {
     id: string;
     user_id: string;
-    code: string; // Código amigável
-    commission_rate: number; // Decimal (ex: 0.10)
+    code: string; // Código amigável (mantido para referência)
+    coupon_id: string | null; // ID do cupom do afiliado
+    commission_rate: number; // Decimal (ex: 0.10) - agora vem do cupom
     is_active: boolean;
     created_at: string;
     sales_count: number;
     // Relações (opcional)
     users_profiles?: Pick<UserProfile, 'full_name'>;
+    coupons?: Pick<Coupon, 'code' | 'discount_type' | 'discount_value'> | null; // Cupom do afiliado (objeto único, não array)
 }
 
 export interface AffiliateEarning {

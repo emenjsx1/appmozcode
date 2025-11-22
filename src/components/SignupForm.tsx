@@ -76,25 +76,52 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
             }
         }
         
-        // 3. Se for Afiliado, cria o registro na tabela 'affiliates'
+        // 3. Se for Afiliado, cria o cupom e o registro na tabela 'affiliates'
         if (selectedRole === 'affiliate') {
             const code = generateAffiliateCode(name);
             
-            const { error: affiliateError } = await supabase
-                .from('affiliates')
+            // 3a. Cria um cupom único para o afiliado
+            const couponCode = `AFF${code}`; // Prefixo AFF + código do afiliado
+            const commissionRate = 0.10; // Taxa padrão inicial (Admin pode mudar)
+            
+            const { data: couponData, error: couponError } = await supabase
+                .from('coupons')
                 .insert({
-                    user_id: authUid,
-                    code: code,
-                    commission_rate: 0.10, // Taxa padrão inicial (Admin pode mudar)
+                    code: couponCode,
+                    discount_type: 'percentage',
+                    discount_value: commissionRate * 100, // Converte para porcentagem (10%)
+                    min_purchase: 0,
+                    max_uses: null, // Sem limite de usos
+                    current_uses: 0,
+                    expiry_date: null, // Sem data de expiração
                     is_active: true,
-                });
+                })
+                .select('id')
+                .single();
                 
-            if (affiliateError) {
-                // Se falhar ao criar o afiliado, logamos, mas o usuário ainda é criado como 'user'
-                console.error("Erro ao criar registro de afiliado:", affiliateError);
-                toast.warning("Conta criada, mas houve um erro ao registrar como afiliado. Contacte o suporte.");
+            if (couponError || !couponData) {
+                console.error("Erro ao criar cupom do afiliado:", couponError);
+                toast.warning("Conta criada, mas houve um erro ao criar cupom de afiliado. Contacte o suporte.");
             } else {
-                toast.success("Registro de Afiliado concluído! Você será redirecionado para sua área.");
+                // 3b. Cria o registro de afiliado (sem coupon_id por enquanto, pois a coluna ainda não existe)
+                const { error: affiliateError } = await supabase
+                    .from('affiliates')
+                    .insert({
+                        user_id: authUid,
+                        code: code,
+                        // coupon_id: couponData.id, // Será adicionado quando a coluna for criada no banco
+                        commission_rate: commissionRate, // Taxa padrão inicial
+                        is_active: true,
+                    });
+                    
+                if (affiliateError) {
+                    // Se falhar ao criar o afiliado, deleta o cupom criado
+                    await supabase.from('coupons').delete().eq('id', couponData.id);
+                    console.error("Erro ao criar registro de afiliado:", affiliateError);
+                    toast.warning("Conta criada, mas houve um erro ao registrar como afiliado. Contacte o suporte.");
+                } else {
+                    toast.success(`Registro de Afiliado concluído! Seu cupom é: ${couponCode}`);
+                }
             }
         }
         

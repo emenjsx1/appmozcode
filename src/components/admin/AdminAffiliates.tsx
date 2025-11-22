@@ -68,7 +68,10 @@ const ManualCommissionModal: React.FC<ManualCommissionModalProps> = ({ affiliate
                 .single();
 
             if (existingEarning) {
-                toast.error('Já existe uma comissão registrada para este pedido.');
+                toast.info('Já existe uma comissão registrada para este pedido. Verifique o dashboard do afiliado para ver a comissão existente.');
+                setIsSubmitting(false);
+                // Still call onSuccess to refresh data in case it's not showing
+                onSuccess();
                 return;
             }
 
@@ -103,7 +106,11 @@ const ManualCommissionModal: React.FC<ManualCommissionModalProps> = ({ affiliate
                 toast.warning('Comissão criada, mas houve erro ao atualizar contador de vendas.');
             }
 
-            toast.success('Comissão atribuída manualmente com sucesso!');
+            toast.success('Comissão atribuída manualmente com sucesso! A comissão aparecerá no dashboard do afiliado.');
+            
+            // Aguarda um pouco antes de fechar para garantir que o refetch aconteceu
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
             onSuccess();
             onClose();
             setSelectedOrderId('');
@@ -138,12 +145,14 @@ const ManualCommissionModal: React.FC<ManualCommissionModalProps> = ({ affiliate
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-2">
                         <Label>Afiliado</Label>
-                        <div className="p-3 bg-muted rounded-md">
+                        <div className="p-3 bg-muted rounded-md space-y-2">
                             <p className="font-medium">{affiliate.user?.full_name || 'N/A'}</p>
                             <p className="text-sm text-muted-foreground">Código: {affiliate.code}</p>
-                            <p className="text-sm text-muted-foreground">
-                                Nível: <Badge className={level.color}>{level.name}</Badge> ({level.rate * 100}%)
-                            </p>
+                            <div className="text-sm text-muted-foreground flex items-center gap-2">
+                                <span>Nível:</span>
+                                <Badge className={level.color}>{level.name}</Badge>
+                                <span>({level.rate * 100}%)</span>
+                            </div>
                         </div>
                     </div>
 
@@ -271,8 +280,10 @@ const AdminAffiliates: React.FC = () => {
         setIsModalOpen(true);
     };
 
-    const handleModalSuccess = () => {
-        refetchAllData();
+    const handleModalSuccess = async () => {
+        // Refetch all data to ensure everything is updated
+        await refetchAllData();
+        // Toast will be shown by the modal itself
     };
 
     // Total statistics

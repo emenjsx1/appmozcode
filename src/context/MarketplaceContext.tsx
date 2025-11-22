@@ -19,6 +19,7 @@ import {
     useCoupons,
     useAffiliates,
     useAffiliateEarnings,
+    useAllAffiliateEarnings, // NOVO: Para admin ver todos os earnings
     useWithdrawRequests,
     fetchUserProfile,
     useFeaturedProducts,
@@ -76,7 +77,8 @@ interface MarketplaceContextType {
     auditLogs: AuditLog[]; // NOVO: Audit Logs
     coupons: Coupon[];
     affiliates: Affiliate[];
-    affiliateEarnings: AffiliateEarning[];
+    affiliateEarnings: AffiliateEarning[]; // Earnings do afiliado logado
+    adminAffiliateEarnings: AffiliateEarning[]; // TODOS os earnings (Admin)
     withdrawRequests: WithdrawRequest[]; // User's requests
     adminWithdrawRequests: WithdrawRequest[]; // Admin's view of all requests
     userReferrals: UserProfile[]; // NOVO: Referidos do usuário logado
@@ -224,10 +226,16 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { data: auditLogs = [], refetch: refetchAuditLogs } = useAuditLogs(isAdmin && shouldFetchAdminData);
 
     // Dados de Afiliado do Usuário Logado
-    const affiliateRecord = affiliates.find(a => a.user_id === user?.id);
-    const affiliateAuthUid = affiliateRecord?.user_id || null;
+    // Usa currentUser?.auth_uid quando disponível, senão user?.id
+    const affiliateUserId = currentUser?.auth_uid || user?.id || null;
+    const affiliateRecord = affiliates.find(a => a.user_id === affiliateUserId);
+    // Garante que affiliateAuthUid seja uma string válida ou null (não undefined)
+    const affiliateAuthUid = (affiliateRecord?.user_id || affiliateUserId) && typeof (affiliateRecord?.user_id || affiliateUserId) === 'string' 
+        ? (affiliateRecord?.user_id || affiliateUserId) 
+        : null;
 
     const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(affiliateAuthUid);
+    const { data: adminAffiliateEarnings = [], refetch: refetchAdminAffiliateEarnings } = useAllAffiliateEarnings(isAdmin && shouldFetchAdminData);
     const { data: userReferrals = [], refetch: refetchUserReferrals } = useUserReferrals(affiliateAuthUid); // NOVO HOOK
 
     // --- Auth & Profile Logic ---
@@ -309,6 +317,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             refetchCoupons(),
             refetchAffiliates(),
             refetchAffiliateEarnings(),
+            shouldFetchAdminData ? refetchAdminAffiliateEarnings() : Promise.resolve(), // Admin affiliate earnings
             refetchMyWithdrawRequests(), // User Withdrawals
             refetchUserReferrals(),
 
@@ -610,50 +619,116 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             // Não precisamos fazer manualmente se o trigger estiver configurado.
         }
 
-        // 5.5. Cria comissão de afiliado (se o comprador foi referido por um afiliado)
+        // 5.5. Cria comissão de afiliado (verifica AMBOS: referrer_id E cupom)
+        // Prioridade: 1) referrer_id (link), 2) cupom aplicado
+        let affiliateId: string | null = null;
+        let commissionRate = 0;
+        let originalTotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+        
+        // MÉTODO 1: Verifica se o usuário foi referido por link (referrer_id)
         if (currentUser?.referrer_id) {
             try {
-                // Busca o registro do afiliado
-                const { data: affiliateData, error: affiliateError } = await supabase
+                const { data: affiliateByReferrer, error: referrerError } = await supabase
                     .from('affiliates')
-                    .select('id, user_id, sales_count, is_active')
+                    .select('id, user_id, sales_count, is_active, commission_rate')
                     .eq('user_id', currentUser.referrer_id)
                     .eq('is_active', true)
                     .single();
 
-                if (!affiliateError && affiliateData) {
-                    // Calcula a taxa de comissão baseada no número de vendas do afiliado
+                if (!referrerError && affiliateByReferrer) {
+                    affiliateId = affiliateByReferrer.user_id;
+                    // Calcula a taxa baseada no nível (sistema antigo)
                     const getCommissionRate = (salesCount: number): number => {
                         if (salesCount <= 5) return 0.10; // Básico: 10%
                         if (salesCount <= 20) return 0.15; // Intermediário: 15%
                         return 0.20; // Profissional: 20%
                     };
+                    commissionRate = getCommissionRate(affiliateByReferrer.sales_count);
+                }
+            } catch (error) {
+                console.error("Erro ao verificar afiliado por referrer_id:", error);
+            }
+        }
+        
+        // MÉTODO 2: Se não encontrou por referrer_id, verifica pelo cupom aplicado
+        if (!affiliateId && appliedCoupon && appliedCoupon.code) {
+            try {
+                // O cupom de afiliado tem o formato AFF[código do afiliado]
+                // Removemos o prefixo "AFF" para obter o código do afiliado
+                if (appliedCoupon.code.startsWith('AFF')) {
+                    const affiliateCode = appliedCoupon.code.substring(3); // Remove "AFF"
+                    
+                    const { data: affiliateByCoupon, error: couponError } = await supabase
+                        .from('affiliates')
+                        .select('id, user_id, sales_count, is_active, commission_rate')
+                        .eq('code', affiliateCode)
+                        .eq('is_active', true)
+                        .single();
 
-                    const commissionRate = getCommissionRate(affiliateData.sales_count);
-                    const commissionAmount = total * commissionRate;
+                    if (!couponError && affiliateByCoupon) {
+                        affiliateId = affiliateByCoupon.user_id;
+                        // A taxa vem do cupom se for porcentagem, senão usa a taxa do afiliado
+                        if (appliedCoupon.discount_type === 'percentage') {
+                            commissionRate = appliedCoupon.discount_value / 100; // Converte 10% para 0.10
+                        } else {
+                            commissionRate = affiliateByCoupon.commission_rate || 0.10;
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error("Erro ao verificar afiliado por cupom:", error);
+            }
+        }
+        
+        // Cria a comissão se encontrou um afiliado (por qualquer método)
+        if (affiliateId && commissionRate > 0) {
+            try {
+                // Busca o registro completo do afiliado para atualizar sales_count
+                const { data: affiliateData, error: affiliateError } = await supabase
+                    .from('affiliates')
+                    .select('id, sales_count')
+                    .eq('user_id', affiliateId)
+                    .single();
 
-                    // Cria o registro de ganho do afiliado
-                    const { error: earningsError } = await supabase
+                if (!affiliateError && affiliateData) {
+                    const commissionAmount = originalTotal * commissionRate;
+
+                    // Verifica se já não existe uma comissão para este pedido (evitar duplicatas)
+                    const { data: existingEarning } = await supabase
                         .from('affiliate_earnings')
-                        .insert({
-                            referrer_id: currentUser.referrer_id,
-                            buyer_id: user.id,
-                            order_id: orderId,
-                            amount_earned: commissionAmount,
-                            status: 'pending',
-                        });
+                        .select('id')
+                        .eq('order_id', orderId)
+                        .eq('referrer_id', affiliateId)
+                        .single();
 
-                    if (earningsError) {
-                        console.error("Erro ao criar ganho do afiliado:", earningsError);
-                    } else {
-                        // Atualiza o contador de vendas do afiliado
-                        const { error: updateSalesError } = await supabase
-                            .from('affiliates')
-                            .update({ sales_count: affiliateData.sales_count + 1 })
-                            .eq('id', affiliateData.id);
+                    if (!existingEarning) {
+                        // Cria o registro de ganho do afiliado
+                        const { error: earningsError } = await supabase
+                            .from('affiliate_earnings')
+                            .insert({
+                                referrer_id: affiliateId,
+                                buyer_id: user.id,
+                                order_id: orderId,
+                                amount_earned: commissionAmount,
+                                status: 'pending',
+                            });
 
-                        if (updateSalesError) {
-                            console.error("Erro ao atualizar contador de vendas do afiliado:", updateSalesError);
+                        if (earningsError) {
+                            console.error("Erro ao criar ganho do afiliado:", earningsError);
+                        } else {
+                            // Atualiza o contador de vendas do afiliado
+                            const { error: updateSalesError } = await supabase
+                                .from('affiliates')
+                                .update({ sales_count: affiliateData.sales_count + 1 })
+                                .eq('id', affiliateData.id);
+
+                            if (updateSalesError) {
+                                console.error("Erro ao atualizar contador de vendas do afiliado:", updateSalesError);
+                            } else {
+                                // Atualiza os dados do afiliado após criar a comissão
+                                await refetchAffiliateEarnings();
+                                await refetchAffiliates();
+                            }
                         }
                     }
                 }
@@ -743,7 +818,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         auditLogs,
         coupons,
         affiliates,
-        affiliateEarnings,
+        affiliateEarnings, // Earnings do afiliado logado
+        adminAffiliateEarnings, // TODOS os earnings (Admin)
         withdrawRequests: myWithdrawRequests, // User's own requests
         adminWithdrawRequests, // NEW: Admin's view of all requests
         userReferrals,
