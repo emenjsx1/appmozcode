@@ -24,7 +24,7 @@ const getStatusBadge = (status: WithdrawRequest['status']) => {
 };
 
 const AdminWithdrawals: React.FC = () => {
-  const { withdrawRequests, users, refetchAllData } = useMarketplace();
+  const { adminWithdrawRequests: withdrawRequests, users, refetchAllData } = useMarketplace();
 
   const pendingRequests = withdrawRequests.filter(r => r.status === 'pending');
   const totalPaidAmount = withdrawRequests.filter(r => r.status === 'paid').reduce((sum, r) => sum + r.amount, 0);
@@ -32,15 +32,15 @@ const AdminWithdrawals: React.FC = () => {
   const getRequesterInfo = (authUid: string) => {
     const user = users.find(u => u.auth_uid === authUid);
     return {
-        name: user?.full_name || 'N/A',
-        email: user?.email || 'N/A',
-        phone: user?.phone || 'N/A',
+      name: user?.full_name || 'N/A',
+      email: user?.email || 'N/A',
+      phone: user?.phone || 'N/A',
     };
   };
 
   const handleUpdateStatus = async (request: WithdrawRequest, newStatus: 'paid' | 'failed') => {
     const loadingToastId = toast.loading(`Processando saque #${request.id.substring(0, 8)}...`);
-    
+
     try {
       // 1. Atualiza o status do pedido de saque
       const { error: requestError } = await supabase
@@ -49,16 +49,16 @@ const AdminWithdrawals: React.FC = () => {
         .eq('id', request.id);
 
       if (requestError) throw new Error(requestError.message);
-      
+
       // 2. Se pago, atualiza o status de todas as comissões pendentes do usuário para 'paid'
       if (newStatus === 'paid') {
-          const { error: earningsError } = await supabase
-              .from('affiliate_earnings')
-              .update({ status: 'paid' })
-              .eq('referrer_id', request.user_id)
-              .eq('status', 'pending');
-              
-          if (earningsError) console.error("Erro ao atualizar status dos ganhos:", earningsError);
+        const { error: earningsError } = await supabase
+          .from('affiliate_earnings')
+          .update({ status: 'paid' })
+          .eq('referrer_id', request.user_id)
+          .eq('status', 'pending');
+
+        if (earningsError) console.error("Erro ao atualizar status dos ganhos:", earningsError);
       }
 
       toast.dismiss(loadingToastId);
@@ -74,7 +74,7 @@ const AdminWithdrawals: React.FC = () => {
   return (
     <div className="space-y-6">
       <h2 className="text-3xl font-bold">Gerenciamento de Saques de Afiliados</h2>
-      
+
       <div className="grid md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -124,11 +124,11 @@ const AdminWithdrawals: React.FC = () => {
                     return (
                       <TableRow key={request.id}>
                         <TableCell className="font-medium">
-                            <div className="flex items-center">
-                                <User className="h-4 w-4 mr-2 text-muted-foreground" />
-                                {requester.name}
-                            </div>
-                            <p className="text-xs text-muted-foreground">{requester.email}</p>
+                          <div className="flex items-center">
+                            <User className="h-4 w-4 mr-2 text-muted-foreground" />
+                            {requester.name}
+                          </div>
+                          <p className="text-xs text-muted-foreground">{requester.email}</p>
                         </TableCell>
                         <TableCell className="uppercase font-semibold">{request.method}</TableCell>
                         <TableCell className="font-mono text-sm">{request.wallet_number}</TableCell>

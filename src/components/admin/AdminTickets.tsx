@@ -14,8 +14,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { sendEmailNotification } from '@/utils/email'; 
-import { Separator } from '@/components/ui/separator'; 
+import { sendEmailNotification } from '@/utils/email';
+import { Separator } from '@/components/ui/separator';
 import TicketChat from '@/components/TicketChat'; // Importado com alias
 
 const getStatusBadge = (status: Ticket['status']) => {
@@ -55,48 +55,48 @@ const ResponseModal: React.FC<ResponseModalProps> = ({ ticket, isOpen, onClose, 
   const { users, currentUser } = useMarketplace();
   const [status, setStatus] = useState<Ticket['status']>(ticket.status);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   // Determina o e-mail do destinatário (para notificação de status)
   const recipientEmail = ticket.users_profiles?.email;
   const customerName = ticket.users_profiles?.full_name || 'Cliente';
 
   React.useEffect(() => {
-      setStatus(ticket.status);
+    setStatus(ticket.status);
   }, [ticket]);
 
   const handleUpdateStatus = async () => {
     if (status === ticket.status) {
-        toast.info("Nenhuma mudança de status detectada.");
-        return;
+      toast.info("Nenhuma mudança de status detectada.");
+      return;
     }
-    
+
     setIsSubmitting(true);
     const loadingToastId = toast.loading(`Atualizando status do Ticket #${ticket.id.substring(0, 8)}...`);
 
     try {
       const { error } = await supabase
         .from('tickets')
-        .update({ 
+        .update({
           status: status,
         })
         .eq('id', ticket.id);
 
       if (error) throw new Error(error.message);
-      
+
       // Envio de E-mail de Notificação de Status (Opcional)
       if (recipientEmail) {
-          // Simulação de envio de notificação de status (usando o template de resposta, mas sem admin_response)
-          await sendEmailNotification({
-              type: 'ticket_response',
-              data: {
-                  customerName: customerName,
-                  ticketId: ticket.id,
-                  subject: ticket.subject,
-                  status: status,
-                  adminResponse: `O status do seu ticket foi alterado para ${status}. Verifique o histórico de mensagens para mais detalhes.`,
-              },
-              recipientEmail: recipientEmail,
-          });
+        // Simulação de envio de notificação de status (usando o template de resposta, mas sem admin_response)
+        await sendEmailNotification({
+          type: 'ticket_response',
+          data: {
+            customerName: customerName,
+            ticketId: ticket.id,
+            subject: ticket.subject,
+            status: status,
+            adminResponse: `O status do seu ticket foi alterado para ${status}. Verifique o histórico de mensagens para mais detalhes.`,
+          },
+          recipientEmail: recipientEmail,
+        });
       }
 
       toast.dismiss(loadingToastId);
@@ -110,14 +110,14 @@ const ResponseModal: React.FC<ResponseModalProps> = ({ ticket, isOpen, onClose, 
       setIsSubmitting(false);
     }
   };
-  
+
   // Função para ser chamada pelo TicketChat quando uma nova mensagem for enviada
   const handleMessageSent = () => {
-      refetch();
-      // Se o admin envia uma mensagem, o status deve ir para 'In Progress' se estiver 'Open'
-      if (ticket.status === 'Open') {
-          setStatus('In Progress');
-      }
+    refetch();
+    // Se o admin envia uma mensagem, o status deve ir para 'In Progress' se estiver 'Open'
+    if (ticket.status === 'Open') {
+      setStatus('In Progress');
+    }
   };
 
   return (
@@ -126,57 +126,57 @@ const ResponseModal: React.FC<ResponseModalProps> = ({ ticket, isOpen, onClose, 
         <DialogHeader>
           <DialogTitle>Ticket #{ticket.id.substring(0, 8)}: {ticket.subject}</DialogTitle>
         </DialogHeader>
-        
+
         <div className="grid lg:grid-cols-3 gap-4 flex-grow overflow-hidden">
-            
-            {/* Coluna 1: Chat */}
-            <div className="lg:col-span-2 h-full">
-                <TicketChat 
-                    ticket={ticket} 
-                    onMessageSent={handleMessageSent} 
-                    isAdminView={true} 
-                />
-            </div>
-            
-            {/* Coluna 2: Detalhes e Ações */}
-            <div className="lg:col-span-1 space-y-4 flex flex-col">
-                <Card className="flex-shrink-0">
-                    <CardHeader className="p-3 pb-0"><CardTitle className="text-base">Detalhes</CardTitle></CardHeader>
-                    <CardContent className="p-3 text-sm space-y-2">
-                        <p><strong>Cliente:</strong> {customerName}</p>
-                        <p><strong>E-mail:</strong> {ticket.users_profiles?.email || 'N/A'}</p>
-                        <p><strong>Criado em:</strong> {new Date(ticket.created_at).toLocaleDateString()}</p>
-                        <p><strong>Prioridade:</strong> {getPriorityBadge(ticket.priority)}</p>
-                    </CardContent>
-                </Card>
-                
-                <Card className="flex-shrink-0">
-                    <CardHeader className="p-3 pb-0"><CardTitle className="text-base">Gerenciar Status</CardTitle></CardHeader>
-                    <CardContent className="p-3 space-y-3">
-                        <div className="space-y-2">
-                            <Label htmlFor="status">Status Atual: {getStatusBadge(ticket.status)}</Label>
-                            <Select value={status} onValueChange={(value) => setStatus(value as Ticket['status'])} disabled={isSubmitting}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Mudar Status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Open">Aberto</SelectItem>
-                                    <SelectItem value="In Progress">Em Progresso</SelectItem>
-                                    <SelectItem value="Closed">Fechado (Resolvido)</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <Button 
-                            onClick={handleUpdateStatus} 
-                            disabled={isSubmitting || status === ticket.status}
-                            className="w-full"
-                        >
-                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle className="h-4 w-4 mr-2" />}
-                            Salvar Status
-                        </Button>
-                    </CardContent>
-                </Card>
-            </div>
+
+          {/* Coluna 1: Chat */}
+          <div className="lg:col-span-2 h-full">
+            <TicketChat
+              ticket={ticket}
+              onMessageSent={handleMessageSent}
+              isAdminView={true}
+            />
+          </div>
+
+          {/* Coluna 2: Detalhes e Ações */}
+          <div className="lg:col-span-1 space-y-4 flex flex-col">
+            <Card className="flex-shrink-0">
+              <CardHeader className="p-3 pb-0"><CardTitle className="text-base">Detalhes</CardTitle></CardHeader>
+              <CardContent className="p-3 text-sm space-y-2">
+                <p><strong>Cliente:</strong> {customerName}</p>
+                <p><strong>E-mail:</strong> {ticket.users_profiles?.email || 'N/A'}</p>
+                <p><strong>Criado em:</strong> {new Date(ticket.created_at).toLocaleDateString()}</p>
+                <p><strong>Prioridade:</strong> {getPriorityBadge(ticket.priority)}</p>
+              </CardContent>
+            </Card>
+
+            <Card className="flex-shrink-0">
+              <CardHeader className="p-3 pb-0"><CardTitle className="text-base">Gerenciar Status</CardTitle></CardHeader>
+              <CardContent className="p-3 space-y-3">
+                <div className="space-y-2">
+                  <Label htmlFor="status">Status Atual: {getStatusBadge(ticket.status)}</Label>
+                  <Select value={status} onValueChange={(value) => setStatus(value as Ticket['status'])} disabled={isSubmitting}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Mudar Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Open">Aberto</SelectItem>
+                      <SelectItem value="In Progress">Em Progresso</SelectItem>
+                      <SelectItem value="Closed">Fechado (Resolvido)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  onClick={handleUpdateStatus}
+                  disabled={isSubmitting || status === ticket.status}
+                  className="w-full"
+                >
+                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                  Salvar Status
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
         </div>
 
         <DialogFooter className="pt-4 flex-shrink-0">
@@ -189,7 +189,7 @@ const ResponseModal: React.FC<ResponseModalProps> = ({ ticket, isOpen, onClose, 
 
 
 const AdminTickets = () => {
-  const { tickets, refetchAllData } = useMarketplace();
+  const { adminTickets: tickets, refetchAllData } = useMarketplace();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
@@ -204,7 +204,7 @@ const AdminTickets = () => {
   return (
     <div className="space-y-6">
       <h2 className="text-3xl font-bold">Gerenciamento de Tickets de Suporte</h2>
-      
+
       {/* Estatísticas Rápidas */}
       <div className="grid md:grid-cols-3 gap-4">
         <Card>
@@ -271,7 +271,7 @@ const AdminTickets = () => {
           )}
         </CardContent>
       </Card>
-      
+
       {/* Modal de Resposta */}
       {selectedTicket && (
         <ResponseModal

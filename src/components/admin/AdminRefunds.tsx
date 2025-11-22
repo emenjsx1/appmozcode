@@ -24,7 +24,7 @@ const getRefundStatusBadge = (status: Refund['status']) => {
 };
 
 const AdminRefunds = () => {
-  const { refunds, orders, users, refetchAllData } = useMarketplace();
+  const { adminRefunds: refunds, orders, users, refetchAllData } = useMarketplace();
 
   const pendingRefunds = refunds.filter(r => r.status === 'Pending');
   const totalRefundsAmount = refunds.filter(r => r.status === 'Approved').reduce((sum, r) => sum + r.amount, 0);
@@ -35,7 +35,7 @@ const AdminRefunds = () => {
 
   const handleUpdateStatus = async (refund: Refund, newStatus: 'Approved' | 'Denied') => {
     const loadingToastId = toast.loading(`Processando reembolso #${refund.id.substring(0, 8)}...`);
-    
+
     try {
       // 1. Atualiza o status do reembolso
       const { error: refundError } = await supabase
@@ -51,7 +51,7 @@ const AdminRefunds = () => {
           .from('orders')
           .update({ status: 'Refunded' })
           .eq('id', refund.order_id);
-          
+
         if (orderError) throw new Error(orderError.message);
       }
 
@@ -68,7 +68,7 @@ const AdminRefunds = () => {
   return (
     <div className="space-y-6">
       <h2 className="text-3xl font-bold">Faturamento e Reembolsos</h2>
-      
+
       <div className="grid md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

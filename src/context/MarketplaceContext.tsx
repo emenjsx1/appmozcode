@@ -3,22 +3,22 @@ import { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Product, UserProfile, Order, Review, Refund, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest, Category } from '@/types/data';
-import { 
-    useCategories, 
+import {
+    useCategories,
     useActiveProducts, // Agora usa Infinite Scroll
-    useAllProducts, 
-    useReviews, 
-    useOrders, 
-    useRefunds, 
-    useTickets, 
+    useAllProducts,
+    useReviews,
+    useOrders,
+    useRefunds,
+    useTickets,
     useAllUsers, // Agora usa Infinite Scroll
-    useAllProductItems, 
-    useAllDeliveries, 
-    useAdminNotifications, 
-    useInboundEmails, 
-    useCoupons, 
-    useAffiliates, 
-    useAffiliateEarnings, 
+    useAllProductItems,
+    useAllDeliveries,
+    useAdminNotifications,
+    useInboundEmails,
+    useCoupons,
+    useAffiliates,
+    useAffiliateEarnings,
     useWithdrawRequests,
     fetchUserProfile,
     useFeaturedProducts,
@@ -53,17 +53,20 @@ interface MarketplaceContextType {
     isAdmin: boolean;
     logout: () => Promise<void>;
     updateUserProfile: (updates: Partial<UserProfile>) => Promise<void>;
-    
+
     // Data
     products: Product[]; // Produtos ativos paginados (Frontend)
     allProducts: Product[]; // Todos os produtos (Admin - limitado)
     featuredProducts: Product[];
     categories: Category[];
     reviews: Review[];
-    orders: Order[];
-    refunds: Refund[];
-    tickets: Ticket[];
-    
+    orders: Order[]; // User's orders
+    adminOrders: Order[]; // Admin's view of all orders
+    refunds: Refund[]; // User's refunds
+    adminRefunds: Refund[]; // Admin's view of all refunds
+    tickets: Ticket[]; // User's tickets
+    adminTickets: Ticket[]; // Admin's view of all tickets
+
     // Admin Data (Paginated/Limited)
     users: UserProfile[]; // All users (Admin - paginated)
     productItems: ProductItem[]; // All product items (Admin)
@@ -74,26 +77,27 @@ interface MarketplaceContextType {
     coupons: Coupon[];
     affiliates: Affiliate[];
     affiliateEarnings: AffiliateEarning[];
-    withdrawRequests: WithdrawRequest[];
+    withdrawRequests: WithdrawRequest[]; // User's requests
+    adminWithdrawRequests: WithdrawRequest[]; // Admin's view of all requests
     userReferrals: UserProfile[]; // NOVO: Referidos do usuário logado
-    
+
     // Loading States
     loadingProducts: boolean;
     loadingCategories: boolean;
     loadingOrders: boolean;
     loadingUsers: boolean;
-    
+
     // Infinite Scroll Controls
     fetchNextProducts: () => void;
     hasNextProducts: boolean;
     isFetchingProducts: boolean;
-    
+
     // NOVO: Infinite Scroll Controls para Usuários
     fetchNextUsers: () => void;
     hasNextUsers: boolean;
     isFetchingUsers: boolean;
     totalUsersCount: number; // ADICIONADO
-    
+
     // Cart & Favorites
     cart: CartItem[];
     favorites: string[]; // Array de IDs de produtos favoritos
@@ -101,19 +105,23 @@ interface MarketplaceContextType {
     removeFromCart: (productId: string) => void;
     updateCartQuantity: (productId: string, quantity: number) => void;
     toggleFavorite: (productId: string) => void;
-    
+
     // Checkout & Coupons
     appliedCoupon: AppliedCoupon | null;
     affiliateCode: string | null;
     applyCoupon: (code: string) => Promise<boolean>;
     removeCoupon: () => void;
     checkout: (paymentMethod: string, paymentRef: string, status: Order['status'], downloadLink?: string, affiliateCode?: string | null, couponId?: string | null) => Promise<string | null>;
-    
+
     // Refetch
     refetchAllData: () => Promise<void>;
-    
+
     // Admin Actions
     updateUserAffiliation: (userId: string, affiliateId: string | null) => Promise<void>;
+
+    // Admin Data Fetching Control
+    enableAdminDataFetching: () => void;
+    disableAdminDataFetching: () => void;
 }
 
 const MarketplaceContext = createContext<MarketplaceContextType | undefined>(undefined);
@@ -124,7 +132,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
     const [loadingAuth, setLoadingAuth] = useState(true);
     const isAdmin = currentUser?.role === 'admin';
-    
+
     // --- Cart & Favorites State ---
     const [cart, setCart] = useState<CartItem[]>(() => {
         try {
@@ -139,90 +147,117 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
     const [affiliateCode, setAffiliateCode] = useState<string | null>(null);
 
+    // --- Admin Data Fetching Control ---
+    const [shouldFetchAdminData, setShouldFetchAdminData] = useState(false);
+
+    const enableAdminDataFetching = useCallback(() => setShouldFetchAdminData(true), []);
+    const disableAdminDataFetching = useCallback(() => setShouldFetchAdminData(false), []);
+
     // --- Data Hooks ---
     const { data: categories = [], isLoading: loadingCategories, refetch: refetchCategories } = useCategories();
-    
+
     // Produtos Ativos (Frontend - Infinite Scroll)
-    const { 
-        data: activeProductsData, 
-        isLoading: loadingActiveProducts, 
-        fetchNextPage: fetchNextProducts, 
-        hasNextPage: hasNextProducts, 
+    const {
+        data: activeProductsData,
+        isLoading: loadingActiveProducts,
+        fetchNextPage: fetchNextProducts,
+        hasNextPage: hasNextProducts,
         isFetching: isFetchingProducts,
-        refetch: refetchActiveProducts 
+        refetch: refetchActiveProducts
     } = useActiveProducts();
     const products = activeProductsData?.pages || [];
     const loadingProducts = loadingActiveProducts;
-    
-    // Produtos Admin (Limitado)
-    const { data: allProducts = [], refetch: refetchAllProducts } = useAllProducts(isAdmin);
-    
+
+    // Produtos Admin (Limitado & Lazy)
+    const { data: allProducts = [], refetch: refetchAllProducts } = useAllProducts(isAdmin && shouldFetchAdminData);
+
     // Produtos em Destaque (Limitado)
     const { data: featuredProducts = [], refetch: refetchFeaturedProducts } = useFeaturedProducts();
-    
-    // Usuários (Admin - Infinite Scroll)
-    const { 
-        data: usersData, 
-        isLoading: loadingUsers, 
+
+    // Usuários (Admin - Infinite Scroll & Lazy)
+    const {
+        data: usersData,
+        isLoading: loadingUsers,
         refetch: refetchUsers,
-        fetchNextPage: fetchNextUsers, 
-        hasNextPage: hasNextUsers,     
-        isFetching: isFetchingUsers,   
-    } = useAllUsers(isAdmin);
-    
+        fetchNextPage: fetchNextUsers,
+        hasNextPage: hasNextUsers,
+        isFetching: isFetchingUsers,
+    } = useAllUsers(isAdmin && shouldFetchAdminData);
+
     // Extrai o totalCount da primeira página (se existir)
     const totalUsersCount = usersData?.pages[0]?.totalCount ?? 0;
     const users = usersData?.pages || [];
 
     const { data: reviews = [], refetch: refetchReviews } = useReviews();
-    const { data: orders = [], isLoading: loadingOrders, refetch: refetchOrders } = useOrders(user?.id || null, isAdmin);
-    const { data: refunds = [], refetch: refetchRefunds } = useRefunds(user?.id || null, isAdmin);
-    const { data: tickets = [], refetch: refetchTickets } = useTickets(user?.id || null, isAdmin);
-    const { data: productItems = [], refetch: refetchProductItems } = useAllProductItems(isAdmin);
-    const { data: deliveries = [], refetch: refetchDeliveries } = useAllDeliveries(isAdmin);
-    const { data: adminNotifications = [], refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin);
-    const { data: inboundEmails = [], refetch: refetchInboundEmails } = useInboundEmails(isAdmin);
+
+    // --- Split User/Admin Data ---
+
+    // Meus Pedidos (Sempre busca se logado)
+    const { data: myOrders = [], isLoading: loadingOrders, refetch: refetchMyOrders } = useOrders(user?.id || null, false);
+    // Pedidos Admin (Lazy)
+    const { data: adminOrders = [], refetch: refetchAdminOrders } = useOrders(user?.id || null, isAdmin && shouldFetchAdminData);
+
+    // Meus Reembolsos
+    const { data: myRefunds = [], refetch: refetchMyRefunds } = useRefunds(user?.id || null, false);
+    // Reembolsos Admin (Lazy)
+    const { data: adminRefunds = [], refetch: refetchAdminRefunds } = useRefunds(user?.id || null, isAdmin && shouldFetchAdminData);
+
+    // Meus Tickets
+    const { data: myTickets = [], refetch: refetchMyTickets } = useTickets(user?.id || null, false);
+    // Tickets Admin (Lazy)
+    const { data: adminTickets = [], refetch: refetchAdminTickets } = useTickets(user?.id || null, isAdmin && shouldFetchAdminData);
+
+    // Meus Saques
+    const { data: myWithdrawRequests = [], refetch: refetchMyWithdrawRequests } = useWithdrawRequests(user?.id || null, false);
+    // Saques Admin (Lazy)
+    const { data: adminWithdrawRequests = [], refetch: refetchAdminWithdrawRequests } = useWithdrawRequests(user?.id || null, isAdmin && shouldFetchAdminData);
+
+
+    const { data: productItems = [], refetch: refetchProductItems } = useAllProductItems(isAdmin && shouldFetchAdminData);
+    const { data: deliveries = [], refetch: refetchDeliveries } = useAllDeliveries(isAdmin && shouldFetchAdminData);
+    const { data: adminNotifications = [], refetch: refetchAdminNotifications } = useAdminNotifications(isAdmin && shouldFetchAdminData);
+    const { data: inboundEmails = [], refetch: refetchInboundEmails } = useInboundEmails(isAdmin && shouldFetchAdminData);
     const { data: coupons = [], refetch: refetchCoupons } = useCoupons();
     const { data: affiliates = [], refetch: refetchAffiliates } = useAffiliates();
-    
-    // NOVO: Audit Logs
-    const { data: auditLogs = [], refetch: refetchAuditLogs } = useAuditLogs(isAdmin);
-    
+
+    // NOVO: Audit Logs (Lazy)
+    const { data: auditLogs = [], refetch: refetchAuditLogs } = useAuditLogs(isAdmin && shouldFetchAdminData);
+
     // Dados de Afiliado do Usuário Logado
     const affiliateRecord = affiliates.find(a => a.user_id === user?.id);
     const affiliateAuthUid = affiliateRecord?.user_id || null;
-    
+
     const { data: affiliateEarnings = [], refetch: refetchAffiliateEarnings } = useAffiliateEarnings(affiliateAuthUid);
-    const { data: withdrawRequests = [], refetch: refetchWithdrawRequests } = useWithdrawRequests(user?.id || null, isAdmin);
     const { data: userReferrals = [], refetch: refetchUserReferrals } = useUserReferrals(affiliateAuthUid); // NOVO HOOK
 
     // --- Auth & Profile Logic ---
-    
+
     // Removendo 'affiliates' da dependência para evitar loop
     const fetchAndSetUserProfile = useCallback(async (userId: string) => {
         const profileData = await fetchUserProfile(userId);
         setCurrentUser(profileData);
-        
-        // Se o usuário tem um referrer_id no perfil, armazena no estado
-        if (profileData?.referrer_id) {
-            // Busca o código amigável do afiliado (usando a lista atual de afiliados)
-            const affiliate = affiliates.find(a => a.user_id === profileData.referrer_id);
-            if (affiliate) {
-                setAffiliateCode(affiliate.code);
-            }
-        }
-        
+
         // Carrega favoritos
         const { data: favs, error: favError } = await supabase
             .from('favorites')
             .select('product_id')
             .eq('user_id', userId);
-            
+
         if (!favError && favs) {
             setFavorites(favs.map(f => f.product_id));
         }
-        
-    }, [affiliates]); // Mantendo 'affiliates' aqui, mas garantindo que o hook useMemo/useQuery o estabilize.
+
+    }, []); // Agora sem dependências externas instáveis
+
+    // Effect separado para atualizar o código do afiliado quando o usuário ou a lista de afiliados mudar
+    useEffect(() => {
+        if (currentUser?.referrer_id && affiliates.length > 0) {
+            const affiliate = affiliates.find(a => a.user_id === currentUser.referrer_id);
+            if (affiliate) {
+                setAffiliateCode(affiliate.code);
+            }
+        }
+    }, [currentUser, affiliates]);
 
     useEffect(() => {
         const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
@@ -251,28 +286,44 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         };
     }, [fetchAndSetUserProfile]); // fetchAndSetUserProfile é a única dependência aqui.
 
+    const logout = async () => {
+        await supabase.auth.signOut();
+        setUser(null);
+        setCurrentUser(null);
+        setFavorites([]);
+        setCart([]);
+        setAffiliateCode(null);
+        setShouldFetchAdminData(false); // Reset admin fetch state
+    };
+
     // --- Data Refetch Function ---
     const refetchAllData = useCallback(async () => {
         await Promise.all([
             refetchCategories(),
             refetchActiveProducts(),
             refetchFeaturedProducts(),
-            refetchAllProducts(),
             refetchReviews(),
-            refetchOrders(),
-            refetchRefunds(),
-            refetchTickets(),
-            refetchUsers(),
-            refetchProductItems(),
-            refetchDeliveries(),
-            refetchAdminNotifications(),
-            refetchInboundEmails(),
+            refetchMyOrders(), // User Orders
+            refetchMyRefunds(), // User Refunds
+            refetchMyTickets(), // User Tickets
             refetchCoupons(),
             refetchAffiliates(),
             refetchAffiliateEarnings(),
-            refetchWithdrawRequests(),
-            refetchUserReferrals(), // NOVO REFETCH
-            refetchAuditLogs(), // NOVO REFETCH
+            refetchMyWithdrawRequests(), // User Withdrawals
+            refetchUserReferrals(),
+
+            // Admin Data (only if enabled)
+            shouldFetchAdminData ? refetchAllProducts() : Promise.resolve(),
+            shouldFetchAdminData ? refetchUsers() : Promise.resolve(),
+            shouldFetchAdminData ? refetchProductItems() : Promise.resolve(),
+            shouldFetchAdminData ? refetchDeliveries() : Promise.resolve(),
+            shouldFetchAdminData ? refetchAdminNotifications() : Promise.resolve(),
+            shouldFetchAdminData ? refetchInboundEmails() : Promise.resolve(),
+            shouldFetchAdminData ? refetchAuditLogs() : Promise.resolve(),
+            shouldFetchAdminData ? refetchAdminOrders() : Promise.resolve(),
+            shouldFetchAdminData ? refetchAdminRefunds() : Promise.resolve(),
+            shouldFetchAdminData ? refetchAdminTickets() : Promise.resolve(),
+            shouldFetchAdminData ? refetchAdminWithdrawRequests() : Promise.resolve(),
         ]);
         if (user) {
             // Re-executa o fetch do perfil após o refetch de afiliados
@@ -281,7 +332,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         toast.info("Dados atualizados com sucesso!");
     }, [
         user,
-        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchAllProducts, refetchReviews, refetchOrders, refetchRefunds, refetchTickets, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchWithdrawRequests, fetchAndSetUserProfile, refetchUserReferrals, refetchAuditLogs
+        refetchCategories, refetchActiveProducts, refetchFeaturedProducts, refetchReviews, refetchMyOrders, refetchMyRefunds, refetchMyTickets, refetchCoupons, refetchAffiliates, refetchAffiliateEarnings, refetchMyWithdrawRequests, fetchAndSetUserProfile, refetchUserReferrals,
+        shouldFetchAdminData, refetchAllProducts, refetchUsers, refetchProductItems, refetchDeliveries, refetchAdminNotifications, refetchInboundEmails, refetchAuditLogs, refetchAdminOrders, refetchAdminRefunds, refetchAdminTickets, refetchAdminWithdrawRequests
     ]);
 
     // --- Cart Logic ---
@@ -324,22 +376,22 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const updateCartQuantity = useCallback((productId: string, quantity: number) => {
         const productDetails = products.find(p => p.id === productId);
         const maxStock = productDetails?.stock || 1;
-        
+
         let newQuantity = Math.max(1, quantity);
-        
+
         // Limita a quantidade ao estoque disponível
         if (newQuantity > maxStock) {
             newQuantity = maxStock;
             toast.warning(`Quantidade limitada ao estoque disponível: ${maxStock}.`);
         }
-        
+
         setCart(prevCart =>
             prevCart.map(item =>
                 item.id === productId ? { ...item, quantity: newQuantity } : item
             ).filter(item => item.quantity > 0)
         );
     }, [products]);
-    
+
     // --- Favorites Logic ---
     const toggleFavorite = useCallback(async (productId: string) => {
         if (!user) {
@@ -379,52 +431,52 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             }
         }
     }, [user, favorites]);
-    
+
     // --- Coupon Logic ---
     const applyCoupon = useCallback(async (code: string): Promise<boolean> => {
         const coupon = coupons.find(c => c.code.toUpperCase() === code.toUpperCase());
-        
+
         if (!coupon) {
             toast.error("Cupom inválido ou não encontrado.");
             return false;
         }
-        
+
         if (!coupon.is_active) {
             toast.error("Este cupom está inativo.");
             return false;
         }
-        
+
         if (coupon.expiry_date && new Date(coupon.expiry_date) < new Date()) {
             toast.error("Este cupom expirou.");
             return false;
         }
-        
+
         if (coupon.max_uses !== null && coupon.current_uses >= coupon.max_uses) {
             toast.error("Este cupom atingiu o limite máximo de usos.");
             return false;
         }
-        
+
         const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
         if (subtotal < coupon.min_purchase) {
             toast.error(`Compra mínima de ${coupon.min_purchase} MZN necessária.`);
             return false;
         }
-        
+
         setAppliedCoupon(coupon as AppliedCoupon);
         toast.success(`Cupom ${coupon.code} aplicado com sucesso!`);
         return true;
     }, [coupons, cart]);
-    
+
     const removeCoupon = useCallback(() => {
         setAppliedCoupon(null);
         toast.info("Cupom removido.");
     }, []);
-    
+
     // --- Checkout Logic ---
     const checkout = useCallback(async (
-        paymentMethod: string, 
-        paymentRef: string, 
-        status: Order['status'], 
+        paymentMethod: string,
+        paymentRef: string,
+        status: Order['status'],
         downloadLink?: string,
         affiliateCode?: string | null,
         couponId?: string | null
@@ -432,7 +484,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         if (!user || cart.length === 0) return null;
 
         const total = cart.reduce((sum, item) => sum + item.quantity * item.price, 0) - (appliedCoupon?.discount_value || 0);
-        
+
         // 1. Cria o Pedido Principal
         const { data: orderData, error: orderError } = await supabase
             .from('orders')
@@ -451,9 +503,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             console.error("Erro ao criar pedido:", orderError);
             throw new Error("Falha ao criar pedido no banco de dados.");
         }
-        
+
         const orderId = orderData.id;
-        
+
         // 2. Cria os Itens do Pedido
         const orderItemsPayload = cart.map(item => ({
             order_id: orderId,
@@ -463,61 +515,61 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             quantity: item.quantity,
             plan_details: null, // Removido planDetails
         }));
-        
+
         const { error: itemsError } = await supabase
             .from('order_items')
             .insert(orderItemsPayload);
-            
+
         if (itemsError) {
             console.error("Erro ao criar itens do pedido:", itemsError);
             // Continua, mas loga o erro
         }
-        
+
         // 3. Atualiza o uso do cupom (se aplicável)
         if (appliedCoupon) {
             const { error: couponUpdateError } = await supabase
                 .from('coupons')
                 .update({ current_uses: appliedCoupon.current_uses + 1 })
                 .eq('id', appliedCoupon.id);
-            
+
             if (couponUpdateError) console.error("Erro ao atualizar uso do cupom:", couponUpdateError);
         }
-        
+
         // 4. Se o status for 'Completed', registra a entrega e atualiza o estoque/delivery_count
         if (status === 'Completed') {
             for (const item of cart) {
                 const productDetails = products.find(p => p.id === item.id);
                 if (!productDetails) continue;
-                
+
                 // Busca credenciais disponíveis para este produto
                 let query = supabase
                     .from('product_items')
                     .select('id, delivery_count, max_deliveries')
                     .eq('product_id', item.id)
                     .eq('is_available', true);
-                    
+
                 if (productDetails.delivery_model === 'unit') {
                     query = query.limit(item.quantity);
                 } else if (productDetails.delivery_model === 'fixed') {
                     query = query.limit(1).lt('delivery_count', productDetails.max_deliveries);
                 }
-                
+
                 const { data: availableItems, error: fetchError } = await query;
-                
+
                 if (fetchError) {
                     console.error("Erro ao buscar credenciais para entrega:", fetchError);
                     continue;
                 }
-                
+
                 // Processa a entrega
                 if (availableItems && availableItems.length > 0) {
                     for (let i = 0; i < item.quantity; i++) {
-                        const itemToDeliver = productDetails.delivery_model === 'unit' 
-                            ? availableItems[i] 
+                        const itemToDeliver = productDetails.delivery_model === 'unit'
+                            ? availableItems[i]
                             : availableItems[0]; // Apenas o primeiro para fixed
-                            
+
                         if (!itemToDeliver) break;
-                        
+
                         // a) Registra a entrega na tabela 'deliveries'
                         const { error: deliveryError } = await supabase
                             .from('deliveries')
@@ -526,13 +578,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                                 user_id: user.id,
                                 product_item_id: itemToDeliver.id,
                             });
-                            
+
                         if (deliveryError) console.error("Erro ao registrar entrega:", deliveryError);
-                        
+
                         // b) Atualiza o delivery_count e is_available (se for unit)
                         const newDeliveryCount = itemToDeliver.delivery_count + 1;
                         let updatePayload: Partial<ProductItem> = { delivery_count: newDeliveryCount };
-                        
+
                         if (productDetails.delivery_model === 'unit') {
                             // Se for unit, marca como indisponível após a primeira entrega
                             updatePayload.is_available = false;
@@ -540,67 +592,120 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
                             // Se for fixed e atingir o limite, marca como indisponível
                             updatePayload.is_available = false;
                         }
-                        
+
                         const { error: updateItemError } = await supabase
                             .from('product_items')
                             .update(updatePayload)
                             .eq('id', itemToDeliver.id);
-                            
+
                         if (updateItemError) console.error("Erro ao atualizar product_item:", updateItemError);
-                        
+
                         // Se for fixed, só precisamos entregar uma vez, independentemente da quantidade do pedido
                         if (productDetails.delivery_model === 'fixed') break;
                     }
                 }
             }
-            
+
             // 5. Atualiza o estoque do produto (trigger update_product_stock deve fazer isso)
             // Não precisamos fazer manualmente se o trigger estiver configurado.
         }
-        
+
+        // 5.5. Cria comissão de afiliado (se o comprador foi referido por um afiliado)
+        if (currentUser?.referrer_id) {
+            try {
+                // Busca o registro do afiliado
+                const { data: affiliateData, error: affiliateError } = await supabase
+                    .from('affiliates')
+                    .select('id, user_id, sales_count, is_active')
+                    .eq('user_id', currentUser.referrer_id)
+                    .eq('is_active', true)
+                    .single();
+
+                if (!affiliateError && affiliateData) {
+                    // Calcula a taxa de comissão baseada no número de vendas do afiliado
+                    const getCommissionRate = (salesCount: number): number => {
+                        if (salesCount <= 5) return 0.10; // Básico: 10%
+                        if (salesCount <= 20) return 0.15; // Intermediário: 15%
+                        return 0.20; // Profissional: 20%
+                    };
+
+                    const commissionRate = getCommissionRate(affiliateData.sales_count);
+                    const commissionAmount = total * commissionRate;
+
+                    // Cria o registro de ganho do afiliado
+                    const { error: earningsError } = await supabase
+                        .from('affiliate_earnings')
+                        .insert({
+                            referrer_id: currentUser.referrer_id,
+                            buyer_id: user.id,
+                            order_id: orderId,
+                            amount_earned: commissionAmount,
+                            status: 'pending',
+                        });
+
+                    if (earningsError) {
+                        console.error("Erro ao criar ganho do afiliado:", earningsError);
+                    } else {
+                        // Atualiza o contador de vendas do afiliado
+                        const { error: updateSalesError } = await supabase
+                            .from('affiliates')
+                            .update({ sales_count: affiliateData.sales_count + 1 })
+                            .eq('id', affiliateData.id);
+
+                        if (updateSalesError) {
+                            console.error("Erro ao atualizar contador de vendas do afiliado:", updateSalesError);
+                        }
+                    }
+                }
+            } catch (error) {
+                // Log mas não falha o checkout se houver erro no sistema de afiliados
+                console.error("Erro ao processar comissão de afiliado:", error);
+            }
+        }
+
         // 6. Limpa o carrinho e o cupom
         setCart([]);
         setAppliedCoupon(null);
-        
+
         // 7. Refetch dos dados do usuário (pedidos, etc.)
         refetchAllData();
 
         return orderId;
-    }, [user, cart, appliedCoupon, products, refetchAllData]);
-    
+    }, [user, cart, appliedCoupon, products, refetchAllData, currentUser]);
+
     // --- Admin Actions ---
     const updateUserProfile = useCallback(async (updates: Partial<UserProfile>) => {
         if (!currentUser) {
             toast.error("Usuário não autenticado.");
             return;
         }
-        
+
         const { error } = await supabase
             .from('users_profiles')
             .update(updates)
             .eq('auth_uid', currentUser.auth_uid);
-            
+
         if (error) {
             console.error("Erro ao atualizar perfil:", error);
             toast.error("Falha ao salvar alterações no perfil: " + error.message);
             throw error;
         }
-        
+
         // Atualiza o estado local
         setCurrentUser(prev => (prev ? { ...prev, ...updates } : null));
         toast.success("Perfil atualizado com sucesso!");
     }, [currentUser]);
-    
+
     const updateUserAffiliation = useCallback(async (userId: string, affiliateId: string | null) => {
         if (!isAdmin) throw new Error("Apenas administradores podem gerenciar afiliações.");
-        
+
         const { error } = await supabase
             .from('users_profiles')
             .update({ referrer_id: affiliateId })
             .eq('auth_uid', userId);
-            
+
         if (error) throw error;
-        
+
         // Atualiza o estado local (refetchAllData fará isso, mas podemos otimizar)
         setCurrentUser(prev => {
             if (prev?.auth_uid === userId) {
@@ -616,67 +721,73 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         user,
         loadingAuth,
         isAdmin,
-        logout: supabase.auth.signOut,
+        logout, // Use the local logout function that handles cleanup
         updateUserProfile,
-        
+
         products,
         allProducts,
         featuredProducts,
         categories,
         reviews,
-        orders,
-        refunds,
-        tickets,
+        orders: myOrders, // User's own orders
+        adminOrders, // NEW: Admin's view of all orders
+        refunds: myRefunds, // User's own refunds
+        adminRefunds, // NEW: Admin's view of all refunds
+        tickets: myTickets, // User's own tickets
+        adminTickets, // NEW: Admin's view of all tickets
         users,
         productItems,
         deliveries,
         adminNotifications,
         inboundEmails,
-        auditLogs, // EXPOSTO
+        auditLogs,
         coupons,
         affiliates,
         affiliateEarnings,
-        withdrawRequests,
-        userReferrals, 
-        
+        withdrawRequests: myWithdrawRequests, // User's own requests
+        adminWithdrawRequests, // NEW: Admin's view of all requests
+        userReferrals,
+
         loadingProducts,
         loadingCategories,
         loadingOrders,
         loadingUsers,
-        
+
         fetchNextProducts: fetchNextProducts as () => void,
         hasNextProducts: hasNextProducts as boolean,
         isFetchingProducts: isFetchingProducts as boolean,
-        
+
         fetchNextUsers: fetchNextUsers as () => void,
         hasNextUsers: hasNextUsers as boolean,
         isFetchingUsers: isFetchingUsers as boolean,
-        totalUsersCount: totalUsersCount as number, 
-        
+        totalUsersCount: totalUsersCount as number,
+
         cart,
         favorites,
         addToCart,
         removeFromCart,
         updateCartQuantity,
         toggleFavorite,
-        
+
         appliedCoupon,
         affiliateCode,
         applyCoupon,
         removeCoupon,
         checkout,
-        
+
         refetchAllData,
         updateUserAffiliation,
+        enableAdminDataFetching, // NEW
+        disableAdminDataFetching // NEW
     }), [
         currentUser, user, loadingAuth, isAdmin, updateUserProfile,
-        products, allProducts, featuredProducts, categories, reviews, orders, refunds, tickets, users, productItems, deliveries, adminNotifications, inboundEmails, auditLogs, coupons, affiliates, affiliateEarnings, withdrawRequests, userReferrals,
+        products, allProducts, featuredProducts, categories, reviews, myOrders, adminOrders, myRefunds, adminRefunds, myTickets, adminTickets, users, productItems, deliveries, adminNotifications, inboundEmails, auditLogs, coupons, affiliates, affiliateEarnings, myWithdrawRequests, adminWithdrawRequests, userReferrals,
         loadingProducts, loadingCategories, loadingOrders, loadingUsers,
         fetchNextProducts, hasNextProducts, isFetchingProducts,
         fetchNextUsers, hasNextUsers, isFetchingUsers, totalUsersCount,
         cart, favorites, addToCart, removeFromCart, updateCartQuantity, toggleFavorite,
         appliedCoupon, affiliateCode, applyCoupon, removeCoupon, checkout,
-        refetchAllData, updateUserAffiliation
+        refetchAllData, updateUserAffiliation, enableAdminDataFetching, disableAdminDataFetching
     ]);
 
     return (

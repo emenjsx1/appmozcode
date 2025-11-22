@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import DateRangePicker from '../DateRangePicker';
 import { DateRange } from 'react-day-picker';
 import { isWithinInterval, startOfDay, endOfDay, subDays } from 'date-fns';
 import ReportExportButton from '../ReportExportButton'; // Importado
+import { supabase } from '@/integrations/supabase/client';
 
 interface StatCardProps {
   title: string;
@@ -49,6 +50,7 @@ interface AffiliateMetric {
     paidCommission: number;
     pendingCommission: number;
     totalSales: number;
+    referralCount: number;
     level: ReturnType<typeof getAffiliateLevel>;
 }
 
@@ -70,13 +72,55 @@ const AffiliateReports: React.FC = () => {
   }, [affiliateEarnings, dateRange]);
 
 
+  // Fetch all user profiles for affiliates (not limited by pagination)
+  const [affiliateUsers, setAffiliateUsers] = useState<Record<string, { full_name: string; email: string }>>({});
+  const [referralCounts, setReferralCounts] = useState<Record<string, number>>({});
+  
+  useEffect(() => {
+    const fetchAffiliateData = async () => {
+      if (affiliates.length === 0) return;
+      
+      const affiliateUserIds = affiliates.map(a => a.user_id);
+      
+      // Fetch affiliate user profiles
+      const { data: affiliateProfiles, error: profilesError } = await supabase
+        .from('users_profiles')
+        .select('auth_uid, full_name, email')
+        .in('auth_uid', affiliateUserIds);
+        
+      if (!profilesError && affiliateProfiles) {
+        const userMap: Record<string, { full_name: string; email: string }> = {};
+        affiliateProfiles.forEach(user => {
+          userMap[user.auth_uid] = { full_name: user.full_name, email: user.email };
+        });
+        setAffiliateUsers(userMap);
+      }
+      
+      // Fetch referral counts for each affiliate
+      const { data: allUsers, error: usersError } = await supabase
+        .from('users_profiles')
+        .select('referrer_id')
+        .in('referrer_id', affiliateUserIds);
+        
+      if (!usersError && allUsers) {
+        const counts: Record<string, number> = {};
+        affiliateUserIds.forEach(affiliateId => {
+          counts[affiliateId] = allUsers.filter(u => u.referrer_id === affiliateId).length;
+        });
+        setReferralCounts(counts);
+      }
+    };
+    
+    fetchAffiliateData();
+  }, [affiliates]);
+
   // 1. Agregação de Dados por Afiliado
   const affiliateMetrics = useMemo(() => {
     const metrics: Record<string, AffiliateMetric> = {};
 
     affiliates.forEach(a => {
-        const userProfile = users.find(u => u.auth_uid === a.user_id);
-        if (userProfile) {
+        const userInfo = affiliateUsers[a.user_id] || users.find(u => u.auth_uid === a.user_id);
+        if (userInfo) {
             const level = getAffiliateLevel(a.sales_count);
             
             // Filtra ganhos específicos deste afiliado NO PERÍODO
@@ -88,18 +132,22 @@ const AffiliateReports: React.FC = () => {
             
             metrics[a.user_id] = {
                 affiliate: a,
-                user: { full_name: userProfile.full_name, email: userProfile.email },
+                user: { 
+                  full_name: userInfo.full_name || 'N/A', 
+                  email: userInfo.email || 'N/A' 
+                },
                 totalEarnings,
                 paidCommission,
                 pendingCommission,
                 totalSales: earningsInPeriod.length, // Total de vendas no período
+                referralCount: referralCounts[a.user_id] || 0,
                 level,
             };
         }
     });
 
     return Object.values(metrics);
-  }, [affiliates, filteredEarnings, users]);
+  }, [affiliates, filteredEarnings, affiliateUsers, users, referralCounts]);
 
   // 2. Ordenação
   const sortedAffiliates = useMemo(() => {
@@ -178,6 +226,7 @@ const AffiliateReports: React.FC = () => {
                   <TableHead>Código</TableHead>
                   <TableHead>Nível (Geral)</TableHead>
                   <TableHead className="cursor-pointer" onClick={() => setSortKey('sales')}>Vendas (Período) <TrendingUp className="h-3 w-3 inline ml-1" /></TableHead>
+                  <TableHead>Usuários</TableHead>
                   <TableHead className="cursor-pointer" onClick={() => setSortKey('pending')}>Pendente (Período) <DollarSign className="h-3 w-3 inline ml-1" /></TableHead>
                   <TableHead className="cursor-pointer" onClick={() => setSortKey('paid')}>Pago (Período) <DollarSign className="h-3 w-3 inline ml-1" /></TableHead>
                   <TableHead>Taxa (Geral)</TableHead>
@@ -194,7 +243,8 @@ const AffiliateReports: React.FC = () => {
                     <TableCell>
                         <Badge className={metric.level.color}>{metric.level.name}</Badge>
                     </TableCell>
-                    <TableCell>{metric.totalSales}</TableCell>
+                    <TableCell className="font-semibold">{metric.totalSales}</TableCell>
+                    <TableCell className="font-semibold text-primary">{metric.referralCount}</TableCell>
                     <TableCell className="font-semibold text-yellow-600">{formatMetical(metric.pendingCommission)}</TableCell>
                     <TableCell className="font-semibold text-green-600">{formatMetical(metric.paidCommission)}</TableCell>
                     <TableCell>{(metric.affiliate.commission_rate * 100).toFixed(0)}%</TableCell>

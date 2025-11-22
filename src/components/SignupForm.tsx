@@ -60,7 +60,23 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
       if (session) {
         const authUid = session.user.id;
         
-        // 2. Se for Afiliado, cria o registro na tabela 'affiliates'
+        // 2. Copia o referrer_id do auth.users metadata para users_profiles
+        const referrerId = session.user.user_metadata?.referrer_id || null;
+        if (referrerId) {
+            // Atualiza o users_profiles com o referrer_id
+            const { error: profileUpdateError } = await supabase
+                .from('users_profiles')
+                .update({ referrer_id: referrerId })
+                .eq('auth_uid', authUid);
+                
+            if (profileUpdateError) {
+                console.error("Erro ao atualizar referrer_id no perfil:", profileUpdateError);
+            } else {
+                console.log(`Referrer ID ${referrerId} copiado para users_profiles`);
+            }
+        }
+        
+        // 3. Se for Afiliado, cria o registro na tabela 'affiliates'
         if (selectedRole === 'affiliate') {
             const code = generateAffiliateCode(name);
             
@@ -82,7 +98,7 @@ const SignupForm: React.FC<SignupFormProps> = ({ onSuccess }) => {
             }
         }
         
-        // 3. Envio do E-mail de Boas-Vindas
+        // 4. Envio do E-mail de Boas-Vindas
         await sendEmailNotification({
             type: 'welcome_signup',
             data: {
