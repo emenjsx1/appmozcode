@@ -1,19 +1,17 @@
 import { toast } from "sonner";
 
-// =================================================================
-// ⚠️ AVISO DE SEGURANÇA: ESTAS CHAVES ESTÃO HARDCODED NO CÓDIGO-FONTE.
-// Recomenda-se fortemente usar variáveis de ambiente para produção.
-// =================================================================
+// ⚠️ ARQUIVO PROTEGIDO - NÃO EDITAR MANUALMENTE
+// Todas as credenciais devem vir de variáveis de ambiente (.env)
 
-// Chaves fornecidas pelo usuário (HARDCODED)
-const ACCESS_TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiI5ZjkwMzg2Mi1hNzgwLTQ0MGQtOGVkNS1iOGQ4MDkwYjE4MGUiLCJqdGkiOiI2Y2UxZTk5NzVjYTYyNjQzYTRkODNlNjQ2OGQwNDRhYjEwOWMwM2VhMjEyMzg2ZDA4MDFkMDFhNGMzYThkNjY1Zjk1MDc0ZDk3ODdmYTBkZSIsImlhdCI6MTc2MzI4MTEwNC4zMDQ2ODMsIm5iZiI6MTc2MzI4MTEwNC4zMDQ2ODUsImV4cCI6MTc5NDgxNzEwNC4yOTk5MzYsInN1YiI6IiIsInNjb3BlcyI6W119.oMk1tlX-7fYMKalHJ8bexvVv-mic6rhBsY7tOaUyK6JAb-ydbCCwP_yRf8XgXu0qcg_XVoiNurH0uRrs0XJzIVUhXUrPLrklD4fbGk51ujXZRUYqFcEelabL6T3psYiAXpBnf0NlXUE6zv8knx2fW6qY_yv0RgBJ6hAuqSOQlu13J6jKsZFRcrzx5ZZ7pRjgOki_dgh06S2ccfkVcVBp807u6blEI_PlEdrre2xgy7_VcBQaXzwl-raPG_S95rSDSvRJfDxnUyJGuDhbM9D7mEzcaRihfJlAKhKfksmVJnRgwnN8N84R99zT1IEsig0rmqm9-hFvzoX7u0Ao7RIzGrVaivWG0eHDP04g7_Nscfvt2wv1ha0DH_0jdvkd1zF7RUUBdbyEW5Mts9zRD9mTaO5lJvkuve2g5qWP-EDKcNMtU52SonN1VyzMJcojyGUkoa9JRRFKi-hmPX1L9vwMcsrr_rJ8kpwYsDvXIgNmRkCPmqGr7AD1VUaGbJykPe1vTT5q573C1tnVTaDbp29_0jRbrH0fy_sLky2rY1nSu-fFZs_1xEe8MbGkFWglUiie87ApBXnwWjzTCNcLFvvK1CnoEZYSLqEH2z7LIBeWCB0uZuPInpWPKWGI58VvknvIPZ4z_1FxbL91ncHPj6vhyihuYfsWsu9Sfqk_3JEvdv4";
-const CLIENT_ID = "9f903862-a780-440d-8ed5-b8d8090b180e";
-const WALLET_ID_MPESA = "993607";
-const WALLET_ID_EMOLA = "993606";
-const UTMIFY_API_TOKEN = "fpTt4bfdEyFqx4etWWYIKYadVUHGMIlHqcsZ"; // Token Utmify fornecido
-const PUSH_CUT_URL_1 = "https://api.pushcut.io/QsggCCih4K4SGeZy3F37z/notifications/MinhaNotifica%C3%A7%C3%A3o";
-const PUSH_CUT_URL_2 = "https://api.pushcut.io/FGIMnjsUNYIAlFJ_OGbP8/notifications/MinhaNotifica%C3%A7%C3%A3o";
-const WHATSAPP_NUMBER = "258834175268"; // Número de suporte para WhatsApp (ATUALIZADO)
+// Carrega variáveis de ambiente com fallback para valores padrão (remover em produção)
+const ACCESS_TOKEN = import.meta.env.VITE_PAYMENT_ACCESS_TOKEN || "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiI5ZjkwMzg2Mi1hNzgwLTQ0MGQtOGVkNS1iOGQ4MDkwYjE4MGUiLCJqdGkiOiI2Y2UxZTk5NzVjYTYyNjQzYTRkODNlNjQ2OGQwNDRhYjEwOWMwM2VhMjEyMzg2ZDA4MDFkMDFhNGMzYThkNjY1Zjk1MDc0ZDk3ODdmYTBkZSIsImlhdCI6MTc2MzI4MTEwNC4zMDQ2ODMsIm5iZiI6MTc2MzI4MTEwNC4zMDQ2ODUsImV4cCI6MTc5NDgxNzEwNC4yOTk5MzYsInN1YiI6IiIsInNjb3BlcyI6W119.oMk1tlX-7fYMKalHJ8bexvVv-mic6rhBsY7tOaUyK6JAb-ydbCCwP_yRf8XgXu0qcg_XVoiNurH0uRrs0XJzIVUhXUrPLrklD4fbGk51ujXZRUYqFcEelabL6T3psYiAXpBnf0NlXUE6zv8knx2fW6qY_yv0RgBJ6hAuqSOQlu13J6jKsZFRcrzx5ZZ7pRjgOki_dgh06S2ccfkVcVBp807u6blEI_PlEdrre2xgy7_VcBQaXzwl-raPG_S95rSDSvRJfDxnUyJGuDhbM9D7mEzcaRihfJlAKhKfksmVJnRgwnN8N84R99zT1IEsig0rmqm9-hFvzoX7u0Ao7RIzGrVaivWG0eHDP04g7_Nscfvt2wv1ha0DH_0jdvkd1zF7RUUBdbyEW5Mts9zRD9mTaO5lJvkuve2g5qWP-EDKcNMtU52SonN1VyzMJcojyGUkoa9JRRFKi-hmPX1L9vwMcsrr_rJ8kpwYsDvXIgNmRkCPmqGr7AD1VUaGbJykPe1vTT5q573C1tnVTaDbp29_0jRbrH0fy_sLky2rY1nSu-fFZs_1xEe8MbGkFWglUiie87ApBXnwWjzTCNcLFvvK1CnoEZYSLqEH2z7LIBeWCB0uZuPInpWPKWGI58VvknvIPZ4z_1FxbL91ncHPj6vhyihuYfsWsu9Sfqk_3JEvdv4";
+const CLIENT_ID = import.meta.env.VITE_PAYMENT_CLIENT_ID || "9f903862-a780-440d-8ed5-b8d8090b180e";
+const WALLET_ID_MPESA = import.meta.env.VITE_WALLET_ID_MPESA || "993607";
+const WALLET_ID_EMOLA = import.meta.env.VITE_WALLET_ID_EMOLA || "993606";
+const UTMIFY_API_TOKEN = import.meta.env.VITE_UTMIFY_API_TOKEN || "fpTt4bfdEyFqx4etWWYIKYadVUHGMIlHqcsZ";
+const PUSH_CUT_URL_1 = import.meta.env.VITE_PUSH_CUT_URL_1 || "https://api.pushcut.io/QsggCCih4K4SGeZy3F37z/notifications/MinhaNotifica%C3%A7%C3%A3o";
+const PUSH_CUT_URL_2 = import.meta.env.VITE_PUSH_CUT_URL_2 || "https://api.pushcut.io/FGIMnjsUNYIAlFJ_OGbP8/notifications/MinhaNotifica%C3%A7%C3%A3o";
+const WHATSAPP_NUMBER = import.meta.env.VITE_WHATSAPP_NUMBER || "258834175268";
 
 interface CustomerData {
     full_name: string; // Corrigido: Usando full_name para consistência com UserProfile

@@ -242,19 +242,34 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     // Removendo 'affiliates' da dependência para evitar loop
     const fetchAndSetUserProfile = useCallback(async (userId: string) => {
-        const profileData = await fetchUserProfile(userId);
-        setCurrentUser(profileData);
+        console.log('[AUTH] fetchAndSetUserProfile called for:', userId);
+        try {
+            const profileData = await fetchUserProfile(userId);
+            console.log('[AUTH] Profile data fetched:', profileData ? 'SUCCESS' : 'NULL', profileData);
+            
+            if (profileData) {
+                setCurrentUser(profileData);
+                console.log('[AUTH] currentUser state updated');
+            } else {
+                console.error('[AUTH] Profile data is null for user:', userId);
+                setCurrentUser(null);
+            }
 
-        // Carrega favoritos
-        const { data: favs, error: favError } = await supabase
-            .from('favorites')
-            .select('product_id')
-            .eq('user_id', userId);
+            // Carrega favoritos
+            const { data: favs, error: favError } = await supabase
+                .from('favorites')
+                .select('product_id')
+                .eq('user_id', userId);
 
-        if (!favError && favs) {
-            setFavorites(favs.map(f => f.product_id));
+            if (!favError && favs) {
+                setFavorites(favs.map(f => f.product_id));
+            } else if (favError) {
+                console.error('[AUTH] Error loading favorites:', favError);
+            }
+        } catch (error) {
+            console.error('[AUTH] Error in fetchAndSetUserProfile:', error);
+            setCurrentUser(null);
         }
-
     }, []); // Agora sem dependências externas instáveis
 
     // Effect separado para atualizar o código do afiliado quando o usuário ou a lista de afiliados mudar
@@ -268,24 +283,27 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }, [currentUser, affiliates]);
 
     useEffect(() => {
-        const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+        const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+            console.log('[AUTH] Auth state changed:', event, session?.user?.id);
             setUser(session?.user ?? null);
             setLoadingAuth(false);
             if (session?.user) {
                 // Passamos o ID do usuário para a função de fetch
-                fetchAndSetUserProfile(session.user.id);
+                console.log('[AUTH] Fetching user profile for:', session.user.id);
+                await fetchAndSetUserProfile(session.user.id);
             } else {
                 setCurrentUser(null);
                 setFavorites([]);
             }
         });
 
-        supabase.auth.getSession().then(({ data: { session } }) => {
+        supabase.auth.getSession().then(async ({ data: { session } }) => {
+            console.log('[AUTH] Initial session check:', session?.user?.id);
             setUser(session?.user ?? null);
             setLoadingAuth(false);
             if (session?.user) {
                 // Passamos o ID do usuário para a função de fetch
-                fetchAndSetUserProfile(session.user.id);
+                await fetchAndSetUserProfile(session.user.id);
             }
         });
 
@@ -306,6 +324,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     // --- Data Refetch Function ---
     const refetchAllData = useCallback(async () => {
+        // Primeiro, verifica e atualiza a sessão do usuário
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user && !user) {
+            // Se há sessão mas o estado do usuário não foi atualizado, atualiza
+            setUser(session.user);
+            await fetchAndSetUserProfile(session.user.id);
+        }
+        
         await Promise.all([
             refetchCategories(),
             refetchActiveProducts(),
@@ -334,8 +360,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
             shouldFetchAdminData ? refetchAdminTickets() : Promise.resolve(),
             shouldFetchAdminData ? refetchAdminWithdrawRequests() : Promise.resolve(),
         ]);
-        if (user) {
-            // Re-executa o fetch do perfil após o refetch de afiliados
+        
+        // Sempre atualiza o perfil do usuário após o refetch
+        if (session?.user) {
+            await fetchAndSetUserProfile(session.user.id);
+        } else if (user) {
+            // Fallback para o estado atual do usuário
             await fetchAndSetUserProfile(user.id);
         }
         toast.info("Dados atualizados com sucesso!");
@@ -481,6 +511,36 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         toast.info("Cupom removido.");
     }, []);
 
+    // Aplica automaticamente o cupom da URL quando disponível
+    useEffect(() => {
+        if (coupons.length === 0 || appliedCoupon) return; // Aguarda cupons carregarem ou já tem cupom aplicado
+        
+        const pendingCouponCode = localStorage.getItem("pending_coupon");
+        if (pendingCouponCode) {
+            const coupon = coupons.find(c => c.code.toUpperCase() === pendingCouponCode.toUpperCase());
+            if (coupon && coupon.is_active) {
+                // Verifica se o cupom não expirou
+                if (!coupon.expiry_date || new Date(coupon.expiry_date) >= new Date()) {
+                    // Verifica se não atingiu o limite de usos
+                    if (coupon.max_uses === null || coupon.current_uses < coupon.max_uses) {
+                        setAppliedCoupon(coupon as AppliedCoupon);
+                        localStorage.removeItem("pending_coupon");
+                        toast.success(`Cupom ${coupon.code} aplicado automaticamente!`);
+                    } else {
+                        localStorage.removeItem("pending_coupon");
+                        toast.error("Este cupom atingiu o limite máximo de usos.");
+                    }
+                } else {
+                    localStorage.removeItem("pending_coupon");
+                    toast.error("Este cupom expirou.");
+                }
+            } else {
+                localStorage.removeItem("pending_coupon");
+                // Não mostra erro se o cupom não for encontrado (pode ser um cupom inválido)
+            }
+        }
+    }, [coupons, appliedCoupon]);
+
     // --- Checkout Logic ---
     const checkout = useCallback(async (
         paymentMethod: string,
@@ -492,58 +552,67 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     ): Promise<string | null> => {
         if (!user || cart.length === 0) return null;
 
-        const total = cart.reduce((sum, item) => sum + item.quantity * item.price, 0) - (appliedCoupon?.discount_value || 0);
+        // ⚠️ SEGURANÇA: Valida preços antes de criar o pedido
+        // Previne fraude de alteração de preços no frontend
+        const cartItemsForValidation = cart.map(item => ({
+            id: item.id,
+            price: item.price,
+            quantity: item.quantity,
+            title: item.title
+        }));
 
-        // 1. Cria o Pedido Principal
-        const { data: orderData, error: orderError } = await supabase
-            .from('orders')
-            .insert({
-                user_id: user.id,
-                total: total,
-                status: status,
-                payment_method: paymentMethod,
-                payment_ref: paymentRef,
-                download_link: downloadLink || null,
-            })
-            .select('id')
-            .single();
+        // Valida preços usando função RPC
+        const { data: priceValidation, error: validationError } = await supabase.rpc('validate_order_prices', {
+            p_cart_items: cartItemsForValidation
+        });
 
-        if (orderError || !orderData) {
-            console.error("Erro ao criar pedido:", orderError);
+        if (validationError) {
+            console.error("[SECURITY] Erro ao validar preços:", validationError);
+            toast.error("Erro ao validar preços dos produtos. Tente novamente.");
+            throw new Error("Falha na validação de preços.");
+        }
+
+        // Verifica se algum preço é inválido
+        const invalidPrices = priceValidation?.filter((p: any) => !p.is_valid) || [];
+        if (invalidPrices.length > 0) {
+            const errorMsg = invalidPrices.map((p: any) => p.error_message).join('; ');
+            console.error("[SECURITY] Preços inválidos detectados:", invalidPrices);
+            toast.error(`Erro de segurança: ${errorMsg}. Os preços foram alterados. Recarregue a página.`);
+            throw new Error("Preços inválidos detectados. Possível tentativa de fraude.");
+        }
+
+        const calculatedSubtotal = cart.reduce((sum, item) => {
+            // Usa o preço validado do banco, não do carrinho
+            const validatedPrice = priceValidation?.find((p: any) => p.product_id === item.id)?.valid_price || item.price;
+            return sum + (validatedPrice * item.quantity);
+        }, 0);
+
+        const discount = appliedCoupon?.discount_type === 'percentage' 
+            ? calculatedSubtotal * (appliedCoupon.discount_value / 100)
+            : (appliedCoupon?.discount_value || 0);
+        
+        const total = calculatedSubtotal - discount;
+
+        // Usa função RPC segura para criar pedido com validação
+        const { data: orderId, error: orderError } = await supabase.rpc('create_order_with_validation', {
+            p_user_id: user.id,
+            p_cart_items: cartItemsForValidation,
+            p_total: total,
+            p_payment_method: paymentMethod,
+            p_payment_ref: paymentRef,
+            p_status: status,
+            p_download_link: downloadLink || null,
+            p_affiliate_code: affiliateCode || null,
+            p_coupon_id: couponId || null
+        });
+
+        if (orderError || !orderId) {
+            console.error("[SECURITY] Erro ao criar pedido:", orderError);
             throw new Error("Falha ao criar pedido no banco de dados.");
         }
 
-        const orderId = orderData.id;
-
-        // 2. Cria os Itens do Pedido
-        const orderItemsPayload = cart.map(item => ({
-            order_id: orderId,
-            product_id: item.id,
-            product_name: item.title,
-            price: item.price,
-            quantity: item.quantity,
-            plan_details: null, // Removido planDetails
-        }));
-
-        const { error: itemsError } = await supabase
-            .from('order_items')
-            .insert(orderItemsPayload);
-
-        if (itemsError) {
-            console.error("Erro ao criar itens do pedido:", itemsError);
-            // Continua, mas loga o erro
-        }
-
-        // 3. Atualiza o uso do cupom (se aplicável)
-        if (appliedCoupon) {
-            const { error: couponUpdateError } = await supabase
-                .from('coupons')
-                .update({ current_uses: appliedCoupon.current_uses + 1 })
-                .eq('id', appliedCoupon.id);
-
-            if (couponUpdateError) console.error("Erro ao atualizar uso do cupom:", couponUpdateError);
-        }
-
+        // A função RPC já atualiza o cupom, então não precisamos fazer isso aqui
+        
         // 4. Se o status for 'Completed', registra a entrega e atualiza o estoque/delivery_count
         if (status === 'Completed') {
             for (const item of cart) {
@@ -621,9 +690,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
         // 5.5. Cria comissão de afiliado (verifica AMBOS: referrer_id E cupom)
         // Prioridade: 1) referrer_id (link), 2) cupom aplicado
+        // ⚠️ SEGURANÇA: Usa preços validados do banco, não do carrinho
         let affiliateId: string | null = null;
         let commissionRate = 0;
-        let originalTotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+        let originalTotal = calculatedSubtotal; // Usa o subtotal calculado com preços validados do banco
         
         // MÉTODO 1: Verifica se o usuário foi referido por link (referrer_id)
         if (currentUser?.referrer_id) {

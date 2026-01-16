@@ -9,6 +9,8 @@ import { CATEGORIES } from "@/data/mockData";
 import SearchCommand from "./SearchCommand";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "./ThemeToggle";
+import { getSafeAreaStyles } from "@/hooks/use-platform-ui";
+import { isIOS } from "@/utils/platform";
 
 const CategoryDropdown = () => (
   <DropdownMenu>
@@ -117,7 +119,10 @@ const Header = () => {
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header 
+      className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+      style={isIOS() ? getSafeAreaStyles({ bottom: false, left: false, right: false }) : {}}
+    >
       {/* Desktop: h-24 (96px), Mobile: h-20 (80px) */}
       <div className="container flex h-20 lg:h-24 items-center justify-between px-4 md:px-6">
         

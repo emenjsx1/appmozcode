@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Star } from 'lucide-react';
+import { Star, Camera, Image as ImageIcon, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useMarketplace } from '@/context/MarketplaceContext';
@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
+import { takePicture, NativeFeatureException, NativeFeatureError } from '@/services/nativeFeatures';
+import { isRunningInApp } from '@/utils/platform';
 
 interface AddReviewFormProps {
   productId: string;
@@ -21,6 +23,62 @@ const AddReviewForm: React.FC<AddReviewFormProps> = ({ productId }) => {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const isNativeApp = isRunningInApp();
+
+  const handleTakePhoto = async () => {
+    try {
+      const photoUrl = await takePicture({
+        quality: 80,
+        allowEditing: true,
+        resultType: 'uri',
+        source: 'camera',
+      });
+      setImageUrl(photoUrl);
+      toast.success('Foto capturada com sucesso!');
+    } catch (error) {
+      if (error instanceof NativeFeatureException) {
+        if (error.code === NativeFeatureError.PERMISSION_DENIED) {
+          toast.error('Permissão de câmera negada. Por favor, habilite nas configurações.');
+        } else if (error.code === NativeFeatureError.USER_CANCELLED) {
+          // User cancelled, no need to show error
+        } else {
+          toast.error('Erro ao capturar foto: ' + error.message);
+        }
+      } else {
+        toast.error('Erro ao capturar foto');
+      }
+    }
+  };
+
+  const handleSelectPhoto = async () => {
+    try {
+      const photoUrl = await takePicture({
+        quality: 80,
+        allowEditing: true,
+        resultType: 'uri',
+        source: 'photos',
+      });
+      setImageUrl(photoUrl);
+      toast.success('Foto selecionada com sucesso!');
+    } catch (error) {
+      if (error instanceof NativeFeatureException) {
+        if (error.code === NativeFeatureError.PERMISSION_DENIED) {
+          toast.error('Permissão de galeria negada. Por favor, habilite nas configurações.');
+        } else if (error.code === NativeFeatureError.USER_CANCELLED) {
+          // User cancelled, no need to show error
+        } else {
+          toast.error('Erro ao selecionar foto: ' + error.message);
+        }
+      } else {
+        toast.error('Erro ao selecionar foto');
+      }
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImageUrl(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +159,51 @@ const AddReviewForm: React.FC<AddReviewFormProps> = ({ productId }) => {
                 rows={4}
               />
             </div>
+            
+            {isNativeApp && (
+              <div className="space-y-2">
+                <Label>Adicionar Foto (Opcional):</Label>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleTakePhoto}
+                    className="flex-1"
+                  >
+                    <Camera className="h-4 w-4 mr-2" />
+                    Tirar Foto
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSelectPhoto}
+                    className="flex-1"
+                  >
+                    <ImageIcon className="h-4 w-4 mr-2" />
+                    Galeria
+                  </Button>
+                </div>
+                {imageUrl && (
+                  <div className="relative mt-2">
+                    <img
+                      src={imageUrl}
+                      alt="Review preview"
+                      className="w-full h-48 object-cover rounded-md"
+                    />
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon"
+                      className="absolute top-2 right-2"
+                      onClick={handleRemoveImage}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+            
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Enviando..." : "Enviar Review"}
             </Button>

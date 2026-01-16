@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Star, ShoppingCart, Heart, CheckCircle } from 'lucide-react';
+import { Star, ShoppingCart, Heart, CheckCircle, Share2 } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,9 @@ import AddReviewForm from '@/components/AddReviewForm';
 import { formatMetical } from '@/lib/formatters';
 import ReviewSummary from '@/components/ReviewSummary';
 import SEO from '@/components/SEO'; // Importado
+import { share, NativeFeatureException, NativeFeatureError } from '@/services/nativeFeatures';
+import { isRunningInApp } from '@/utils/platform';
+import { toast } from 'sonner';
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -26,6 +29,7 @@ const ProductPage = () => {
   const productReviews = reviews.filter(r => r.product_id === id && r.status === 'Approved');
 
   const [quantity, setQuantity] = useState(1);
+  const isNativeApp = isRunningInApp();
 
   const currentPrice = product?.price || 0;
   
@@ -54,6 +58,32 @@ const ProductPage = () => {
     addToCart(product, quantity);
     // 2. Redireciona para o CARRINHO para confirmação
     navigate('/cart');
+  };
+
+  const handleShare = async () => {
+    try {
+      const productUrl = `${window.location.origin}/product/${product.id}`;
+      await share({
+        title: product.title,
+        text: `Confira ${product.title} por ${formatMetical(currentPrice)}!`,
+        url: productUrl,
+      });
+    } catch (error) {
+      if (error instanceof NativeFeatureException) {
+        if (error.code === NativeFeatureError.USER_CANCELLED) {
+          // User cancelled, no need to show error
+        } else if (error.code === NativeFeatureError.FEATURE_UNAVAILABLE) {
+          // Fallback: copy to clipboard
+          const productUrl = `${window.location.origin}/product/${product.id}`;
+          navigator.clipboard.writeText(productUrl);
+          toast.success('Link copiado para a área de transferência!');
+        } else {
+          toast.error('Erro ao compartilhar: ' + error.message);
+        }
+      } else {
+        toast.error('Erro ao compartilhar produto');
+      }
+    }
   };
 
   const isFavorite = favorites.includes(product.id);
@@ -128,6 +158,12 @@ const ProductPage = () => {
               <Heart className={cn("mr-2 h-4 w-4", isFavorite ? "fill-red-500 text-red-500" : "text-gray-500")} />
               {isFavorite ? "Remover dos Favoritos" : "Adicionar aos Favoritos"}
             </Button>
+            {isNativeApp && (
+              <Button variant="outline" onClick={handleShare} className="w-full">
+                <Share2 className="mr-2 h-4 w-4" />
+                Compartilhar Produto
+              </Button>
+            )}
           </div>
         </Card>
       </div>

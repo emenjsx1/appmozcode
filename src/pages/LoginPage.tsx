@@ -21,8 +21,10 @@ const LoginPage = () => {
 
   // 1. Redirecionamento automático se o usuário JÁ estiver logado
   React.useEffect(() => {
+    console.log('[LOGIN PAGE] currentUser changed:', currentUser ? 'HAS USER' : 'NO USER', currentUser?.role);
     if (currentUser) {
       const targetPath = currentUser.role === "admin" ? "/admin/dashboard" : "/";
+      console.log('[LOGIN PAGE] Redirecting to:', targetPath);
       navigate(targetPath, { replace: true });
     }
   }, [currentUser, navigate]);
@@ -30,8 +32,10 @@ const LoginPage = () => {
   // 2. Função de sucesso chamada pelos formulários
   const handleAuthSuccess = (role: 'user' | 'admin') => {
     // Esta função é chamada APÓS o login/signup ser bem-sucedido no Supabase.
-    // O useEffect acima deve pegar a mudança de estado, mas se não pegar, navegamos aqui.
+    // Força o redirecionamento imediatamente
     const targetPath = role === "admin" ? "/admin/dashboard" : "/";
+    
+    // Redireciona imediatamente
     navigate(targetPath, { replace: true });
   };
 

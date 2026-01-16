@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Product, Category, UserProfile, Order, Review, Refund, OrderItem, Ticket, Deliverable, Coupon, Affiliate, ProductItem, Delivery, AffiliateEarning, WithdrawRequest } from "@/types/data";
 import { ICON_MAP } from "@/types/data";
 import { useInfiniteScroll } from "./use-infinite-scroll"; // Importado
+import { useOfflineQuery } from "./use-offline-query";
+import { offlineStorage } from "@/services/offlineStorage";
+import { syncManager } from "@/services/syncManager";
 
 // --- Tipos Adicionais ---
 export type AdminNotification = {
@@ -373,10 +376,10 @@ export const fetchAffiliateEarnings = async (referrerId: string): Promise<Affili
         return [];
     }
     
-    // 1. Busca os ganhos filtrados pelo referrer_id (SEM JOIN problemático)
+    // 1. Busca os ganhos filtrados pelo referrer_id
     const { data: earningsData, error: earningsError } = await supabase
         .from('affiliate_earnings')
-        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status, orders(total)')
+        .select('id, referrer_id, buyer_id, order_id, amount_earned, created_at, status')
         .eq('referrer_id', referrerId)
         .order('created_at', { ascending: false })
         .limit(1000); 
@@ -426,7 +429,7 @@ export const fetchAffiliateEarnings = async (referrerId: string): Promise<Affili
     return earnings.map(earning => ({
         ...earning,
         orders: ordersMap[earning.order_id] || { total: 0 },
-        buyer_id: earning.buyer_id ? (buyerProfilesMap[earning.buyer_id] || { full_name: 'N/A' }) : { full_name: 'N/A' }
+        buyer_profile: earning.buyer_id ? (buyerProfilesMap[earning.buyer_id] || { full_name: 'N/A' }) : { full_name: 'N/A' }
     })) as AffiliateEarning[];
 };
 
@@ -484,7 +487,7 @@ export const fetchAllAffiliateEarnings = async (): Promise<AffiliateEarning[]> =
     return earnings.map(earning => ({
         ...earning,
         orders: ordersMap[earning.order_id] || { total: 0 },
-        buyer_id: earning.buyer_id ? (buyerProfilesMap[earning.buyer_id] || { full_name: 'N/A' }) : { full_name: 'N/A' }
+        buyer_profile: earning.buyer_id ? (buyerProfilesMap[earning.buyer_id] || { full_name: 'N/A' }) : { full_name: 'N/A' }
     })) as AffiliateEarning[];
 };
 
@@ -548,6 +551,8 @@ const fetchAuditLogs = async (isAdmin: boolean): Promise<AuditLog[]> => {
 
 
 const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> => {
+  console.log('[AUTH] fetchUserProfile called for auth_uid:', auth_uid);
+  
   const { data: profileData, error: profileError } = await supabase
     // REMOVIDO: is_active
     .from('users_profiles')
@@ -555,24 +560,54 @@ const fetchUserProfile = async (auth_uid: string): Promise<UserProfile | null> =
     .eq('auth_uid', auth_uid)
     .single();
 
-  if (profileError && profileError.code !== 'PGRST116') { // Ignore 'No rows found'
-    console.error("Supabase Error (Single User Profile):", profileError.message);
-    throw new Error(profileError.message);
+  if (profileError) {
+    if (profileError.code === 'PGRST116') {
+      // No rows found - usuário não tem perfil ainda
+      console.warn('[AUTH] No profile found for user:', auth_uid);
+      return null;
+    } else {
+      console.error("[AUTH] Supabase Error (Single User Profile):", profileError);
+      console.error("[AUTH] Error details:", {
+        message: profileError.message,
+        code: profileError.code,
+        details: profileError.details,
+        hint: profileError.hint
+      });
+      throw new Error(profileError.message);
+    }
   }
   
-  if (!profileData) return null;
+  if (!profileData) {
+    console.warn('[AUTH] Profile data is null for user:', auth_uid);
+    return null;
+  }
+
+  console.log('[AUTH] Profile fetched successfully:', {
+    id: profileData.id,
+    full_name: profileData.full_name,
+    role: profileData.role
+  });
 
   // Adiciona is_active como true por padrão, já que a coluna não existe no DB
   return { ...profileData, is_active: true } as UserProfile;
 };
 
 
+// --- Cache TTL Constants ---
+const CACHE_TTL = {
+  SHORT: 1000 * 60 * 5,      // 5 minutes - for frequently changing data
+  MEDIUM: 1000 * 60 * 30,    // 30 minutes - for moderately changing data
+  LONG: 1000 * 60 * 60,      // 1 hour - for rarely changing data
+  VERY_LONG: 1000 * 60 * 60 * 24, // 24 hours - for static data
+};
+
 // --- Hooks ---
 
 export const useCategories = () => {
-  return useQuery({
+  return useOfflineQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
+    cacheTTL: CACHE_TTL.VERY_LONG,
     staleTime: Infinity, // Carregamento instantâneo após o primeiro fetch
   });
 };
@@ -591,54 +626,60 @@ export const useActiveProducts = () => {
 
 // Hook para produtos em destaque (Frontend) - Mantido sem paginação
 export const useFeaturedProducts = () => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['featured_products'],
         queryFn: fetchFeaturedProducts,
+        cacheTTL: CACHE_TTL.LONG,
         staleTime: Infinity, // Carregamento instantâneo após o primeiro fetch
     });
 };
 
 // Hook para todos os produtos (Admin) - Mantido sem paginação, mas limitado
 export const useAllProducts = (isAdmin: boolean) => {
-  return useQuery({
+  return useOfflineQuery({
     queryKey: ['all_products'],
     queryFn: fetchAllProducts,
     enabled: isAdmin, // Só busca se for admin
+    cacheTTL: CACHE_TTL.SHORT,
     staleTime: 1000 * 60 * 1, // Admin pode precisar de dados mais recentes
   });
 };
 
 export const useReviews = () => {
-  return useQuery({
+  return useOfflineQuery({
     queryKey: ['reviews'],
     queryFn: fetchReviews,
+    cacheTTL: CACHE_TTL.SHORT,
     staleTime: 1000 * 60 * 1,
   });
 };
 
 export const useOrders = (userId: string | null, isAdmin: boolean) => {
-  return useQuery({
+  return useOfflineQuery({
     queryKey: ['orders', userId, isAdmin],
     queryFn: () => fetchOrders(userId, isAdmin),
     enabled: !!userId, // Enable if user is logged in (admin or user)
+    cacheTTL: CACHE_TTL.MEDIUM,
     staleTime: 1000 * 30,
   });
 };
 
 export const useRefunds = (userId: string | null, isAdmin: boolean) => {
-  return useQuery({
+  return useOfflineQuery({
     queryKey: ['refunds', userId, isAdmin],
     queryFn: () => fetchRefunds(userId, isAdmin),
     enabled: !!userId,
+    cacheTTL: CACHE_TTL.MEDIUM,
     staleTime: 1000 * 30,
   });
 };
 
 export const useTickets = (userId: string | null, isAdmin: boolean) => {
-  return useQuery({
+  return useOfflineQuery({
     queryKey: ['tickets', userId, isAdmin],
     queryFn: () => fetchTickets(userId, isAdmin),
     enabled: !!userId,
+    cacheTTL: CACHE_TTL.MEDIUM,
     staleTime: 1000 * 30,
   });
 };
@@ -658,104 +699,115 @@ export const useAllUsers = (isAdmin: boolean) => {
 
 // NOVO: Hook para Product Items (Admin)
 export const useAllProductItems = (isAdmin: boolean) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['product_items'],
         queryFn: fetchAllProductItems,
         enabled: isAdmin,
+        cacheTTL: CACHE_TTL.MEDIUM,
         staleTime: 1000 * 60 * 5,
     });
 };
 
 // NOVO: Hook para Deliveries (Admin)
 export const useAllDeliveries = (isAdmin: boolean) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['deliveries'],
         queryFn: fetchAllDeliveries,
         enabled: isAdmin,
+        cacheTTL: CACHE_TTL.MEDIUM,
         staleTime: 1000 * 60 * 5,
     });
 };
 
 
 export const useAdminNotifications = (isAdmin: boolean) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['admin_notifications'],
         queryFn: fetchAdminNotifications,
         enabled: isAdmin,
+        cacheTTL: CACHE_TTL.SHORT,
         staleTime: 1000 * 30, // Atualiza a cada 30 segundos
     });
 };
 
 export const useInboundEmails = (isAdmin: boolean) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['inbound_emails'],
         queryFn: () => fetchInboundEmails(isAdmin),
         enabled: isAdmin,
+        cacheTTL: CACHE_TTL.SHORT,
         staleTime: 1000 * 30,
     });
 };
 
 export const useCoupons = () => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['coupons'],
         queryFn: fetchCoupons,
+        cacheTTL: CACHE_TTL.MEDIUM,
         staleTime: 1000 * 60 * 5,
     });
 };
 
 export const useAffiliates = () => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['affiliates'],
         queryFn: fetchAffiliates,
+        cacheTTL: CACHE_TTL.MEDIUM,
         staleTime: 1000 * 60 * 5,
     });
 };
 
 // NOVO: Hook para Ganhos de Afiliados (Filtrado pelo referrerId)
 export const useAffiliateEarnings = (referrerId: string | null) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['affiliate_earnings', referrerId],
         queryFn: () => fetchAffiliateEarnings(referrerId as string),
         enabled: !!referrerId && referrerId !== 'null' && typeof referrerId === 'string',
+        cacheTTL: CACHE_TTL.MEDIUM,
         staleTime: 1000 * 30,
     });
 };
 
 // NOVO: Hook para Referidos do Usuário (Filtrado pelo referrerId)
 export const useUserReferrals = (referrerId: string | null) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['user_referrals', referrerId],
         queryFn: () => fetchUserReferrals(referrerId as string),
         enabled: !!referrerId && referrerId !== 'null' && typeof referrerId === 'string',
+        cacheTTL: CACHE_TTL.MEDIUM,
         staleTime: 1000 * 30,
     });
 };
 
 // NOVO: Hook para TODOS os Affiliate Earnings (Admin - sem filtro)
 export const useAllAffiliateEarnings = (isAdmin: boolean) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['all_affiliate_earnings'],
         queryFn: fetchAllAffiliateEarnings,
         enabled: isAdmin,
+        cacheTTL: CACHE_TTL.SHORT,
         staleTime: 1000 * 30,
     });
 };
 
 // NOVO: Hook para Pedidos de Saque
 export const useWithdrawRequests = (userId: string | null, isAdmin: boolean) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['withdraw_requests', userId, isAdmin],
         queryFn: () => fetchWithdrawRequests(userId, isAdmin),
         enabled: !!userId,
+        cacheTTL: CACHE_TTL.MEDIUM,
         staleTime: 1000 * 30,
     });
 };
 
 export const useAuditLogs = (isAdmin: boolean) => {
-    return useQuery({
+    return useOfflineQuery({
         queryKey: ['audit_logs'],
         queryFn: () => fetchAuditLogs(isAdmin),
         enabled: isAdmin,
+        cacheTTL: CACHE_TTL.SHORT,
         staleTime: 1000 * 10, // Logs de segurança devem ser mais recentes
     });
 };

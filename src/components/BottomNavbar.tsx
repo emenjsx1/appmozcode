@@ -4,6 +4,8 @@ import { Home, Search, ShoppingBag, User, LifeBuoy, ListOrdered } from 'lucide-r
 import { cn } from '@/lib/utils';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { useSearchCommand } from '@/hooks/use-search-command'; // Usando o hook
+import { getSafeAreaStyles } from '@/hooks/use-platform-ui';
+import { isIOS } from '@/utils/platform';
 
 const navItems = [
   { name: 'Home', path: '/', icon: Home, action: 'navigate' as const },
@@ -24,7 +26,10 @@ const BottomNavbar = () => {
   if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/checkout')) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t shadow-lg lg:hidden">
+    <div 
+      className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t shadow-lg lg:hidden"
+      style={isIOS() ? getSafeAreaStyles({ top: false, left: false, right: false }) : {}}
+    >
       <nav className="flex justify-around h-14">
         {navItems.map((item) => {
           // Adjust path for profile/login

@@ -1,7 +1,9 @@
 import { toast } from "sonner";
 
-// URL da Edge Function (Substitua 'send-email' pelo nome da sua função)
-const EDGE_FUNCTION_URL = "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1/send-email";
+// ⚠️ ARQUIVO PROTEGIDO - NÃO EDITAR MANUALMENTE
+// URL da Edge Function carregada de variável de ambiente
+const EDGE_FUNCTION_BASE_URL = import.meta.env.VITE_SUPABASE_EDGE_FUNCTION_BASE_URL || "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1";
+const EDGE_FUNCTION_URL = `${EDGE_FUNCTION_BASE_URL}/send-email`;
 
 interface OrderEmailData {
   customerName: string;

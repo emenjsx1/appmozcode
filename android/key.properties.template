@@ -1,0 +1,36 @@
+# Android Keystore Configuration Template
+# 
+# INSTRUCTIONS:
+# 1. Copy this file to key.properties in the same directory
+# 2. Fill in the actual values for your production keystore
+# 3. NEVER commit key.properties to version control!
+# 4. Ensure key.properties is listed in .gitignore
+#
+# For keystore generation instructions, see PRODUCTION_KEYSTORE_SETUP.md
+
+# Path to your keystore file
+# Can be absolute path or relative to this file
+# Example (relative): ../mozcodes-release.keystore
+# Example (absolute): /Users/yourname/.android-keystores/mozcodes-release.keystore
+storeFile=../mozcodes-release.keystore
+
+# Password for the keystore
+# Use a strong password (20+ characters recommended)
+# Store this password in your password manager
+storePassword=YOUR_KEYSTORE_PASSWORD_HERE
+
+# Alias name used when creating the keystore
+# This should match the alias you specified with keytool -genkey
+keyAlias=mozcodes-release
+
+# Password for the key alias
+# Can be the same as storePassword or different
+# Store this password in your password manager
+keyPassword=YOUR_KEY_PASSWORD_HERE
+
+# SECURITY NOTES:
+# - This file contains sensitive credentials
+# - Set file permissions: chmod 600 key.properties
+# - Never share this file via email, chat, or public channels
+# - Create encrypted backups of this file
+# - Rotate passwords periodically (annually recommended)

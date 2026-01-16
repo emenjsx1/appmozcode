@@ -178,7 +178,7 @@ export interface AffiliateEarning {
     status: 'pending' | 'paid';
     // Relações
     orders?: Pick<Order, 'total'>;
-    buyer_id?: Pick<UserProfile, 'full_name'>; // Perfil do comprador
+    buyer_profile?: Pick<UserProfile, 'full_name'>; // Perfil do comprador (separado de buyer_id)
 }
 
 export interface WithdrawRequest {

@@ -11,8 +11,10 @@ import { useMarketplace } from '@/context/MarketplaceContext';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
-// URL da Edge Function
-const EDGE_FUNCTION_URL = "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1/export-report";
+// ⚠️ ARQUIVO PROTEGIDO - NÃO EDITAR MANUALMENTE
+// URL da Edge Function carregada de variável de ambiente
+const EDGE_FUNCTION_BASE_URL = import.meta.env.VITE_SUPABASE_EDGE_FUNCTION_BASE_URL || "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1";
+const EDGE_FUNCTION_URL = `${EDGE_FUNCTION_BASE_URL}/export-report`;
 
 interface ReportExportButtonProps {
   reportName: string;

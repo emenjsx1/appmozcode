@@ -8,8 +8,10 @@ import { Send, Loader2, Bell, AlertTriangle, Image as ImageIcon, CheckCircle } f
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
 
-// URL da Edge Function (Substitua 'send-push-notification' pelo nome da sua função)
-const EDGE_FUNCTION_URL = "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1/send-push-notification"; 
+// ⚠️ ARQUIVO PROTEGIDO - NÃO EDITAR MANUALMENTE
+// URL da Edge Function carregada de variável de ambiente
+const EDGE_FUNCTION_BASE_URL = import.meta.env.VITE_SUPABASE_EDGE_FUNCTION_BASE_URL || "https://weguvybnxlujnopqrvsd.supabase.co/functions/v1";
+const EDGE_FUNCTION_URL = `${EDGE_FUNCTION_BASE_URL}/send-push-notification`; 
 
 const AdminPushSender: React.FC = () => {
   const [title, setTitle] = useState('');

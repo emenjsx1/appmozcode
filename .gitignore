@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Environment variables - NUNCA commitar credenciais!
+.env
+.env.local
+.env.production
+.env.development
+.env*.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -22,3 +29,19 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Android signing
+android/app/release-key.keystore
+android/key.properties
+*.keystore
+*.jks
+
+# iOS signing
+ios/App/*.p12
+ios/App/*.mobileprovision
+ios/App/exportOptions.plist.local
+*.cer
+*.certSigningRequest
+*.p12
+*.mobileprovision
+

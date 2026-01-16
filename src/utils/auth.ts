@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAffiliateAuthUidByCode } from "./affiliate"; // Importado
+import { secureStorage, SecureStorageKeys, clearAllSensitiveData } from "@/services/secureStorage";
 
 // Função auxiliar para registrar logs de auditoria
 const logAudit = async (userId: string | null, userEmail: string, action: string, status: 'Success' | 'Failed' | 'Info', isAdminAction: boolean = false, details: any = {}) => {
@@ -50,7 +51,12 @@ export const loginWithEmail = async (email: string, password: string) => {
     throw error;
   }
   
-  if (data.user) {
+  if (data.user && data.session) {
+      // Store session tokens in secure storage
+      await secureStorage.setItem(SecureStorageKeys.AUTH_TOKEN, data.session.access_token);
+      await secureStorage.setItem(SecureStorageKeys.REFRESH_TOKEN, data.session.refresh_token);
+      await secureStorage.setItem(SecureStorageKeys.USER_SESSION, data.session);
+      
       logAudit(data.user.id, email, 'Login', 'Success');
   }
   
@@ -93,6 +99,11 @@ export const signupWithEmail = async (email: string, password: string, name: str
   }
   
   if (data.user && data.session) {
+    // Store session tokens in secure storage
+    await secureStorage.setItem(SecureStorageKeys.AUTH_TOKEN, data.session.access_token);
+    await secureStorage.setItem(SecureStorageKeys.REFRESH_TOKEN, data.session.refresh_token);
+    await secureStorage.setItem(SecureStorageKeys.USER_SESSION, data.session);
+    
     // Limpa o referrer_id do localStorage após o registro bem-sucedido
     localStorage.removeItem("referrer_id");
     logAudit(data.user.id, email, 'Signup & Login', 'Success');
@@ -121,6 +132,9 @@ export const resetPassword = async (email: string) => {
 
 export const logout = async () => {
   const { error } = await supabase.auth.signOut();
+  
+  // Clear all sensitive data from secure storage
+  await clearAllSensitiveData();
   
   // Ignoramos o erro 'Auth session missing!' (400) pois o objetivo é sair de qualquer forma.
   if (error && !error.message.includes('Auth session missing!')) {

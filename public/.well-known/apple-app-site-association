@@ -1,0 +1,34 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.space.mozcodes.app"],
+        "components": [
+          {
+            "/": "/product/*",
+            "comment": "Product pages"
+          },
+          {
+            "/": "/category/*",
+            "comment": "Category pages"
+          },
+          {
+            "/": "/order/*",
+            "comment": "Order pages"
+          },
+          {
+            "/": "/profile/*",
+            "comment": "Profile pages"
+          },
+          {
+            "/": "/search*",
+            "comment": "Search pages"
+          }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["TEAMID.space.mozcodes.app"]
+  }
+}

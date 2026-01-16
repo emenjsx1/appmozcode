@@ -1,0 +1,183 @@
+name: Test Android Signing Configuration
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android-build.yml'
+      - '.github/scripts/validate-android-secrets.sh'
+      - 'android/app/build.gradle'
+
+jobs:
+  validate-secrets:
+    name: Validate Android Secrets
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      
+      - name: Install jq for JSON validation
+        run: sudo apt-get update && sudo apt-get install -y jq
+      
+      - name: Validate Android Secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          chmod +x .github/scripts/validate-android-secrets.sh
+          ./.github/scripts/validate-android-secrets.sh
+      
+      - name: Test Keystore Decoding
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "Testing keystore decoding..."
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > test-keystore.keystore
+          
+          if [ -f test-keystore.keystore ]; then
+            echo "✓ Keystore decoded successfully"
+            FILE_SIZE=$(stat -c%s test-keystore.keystore 2>/dev/null || stat -f%z test-keystore.keystore)
+            echo "  File size: $FILE_SIZE bytes"
+            
+            if [ $FILE_SIZE -gt 1000 ]; then
+              echo "✓ Keystore file size looks reasonable"
+            else
+              echo "✗ Keystore file size is suspiciously small"
+              exit 1
+            fi
+          else
+            echo "✗ Failed to decode keystore"
+            exit 1
+          fi
+          
+          rm -f test-keystore.keystore
+      
+      - name: Test Keystore Access
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "Testing keystore access..."
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > test-keystore.keystore
+          
+          if keytool -list \
+            -keystore test-keystore.keystore \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" > /dev/null 2>&1; then
+            echo "✓ Successfully accessed keystore"
+            
+            # Display certificate info (without sensitive data)
+            echo ""
+            echo "Certificate Information:"
+            keytool -list -v \
+              -keystore test-keystore.keystore \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              -alias "$ANDROID_KEY_ALIAS" | grep -E "(Alias name|Creation date|Valid from|Certificate fingerprints)" | head -20
+          else
+            echo "✗ Failed to access keystore"
+            echo "  Check ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS"
+            exit 1
+          fi
+          
+          rm -f test-keystore.keystore
+      
+      - name: Test Service Account JSON
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          echo "Testing service account JSON..."
+          
+          if echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | jq empty > /dev/null 2>&1; then
+            echo "✓ Valid JSON format"
+            
+            # Check required fields
+            TYPE=$(echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | jq -r '.type')
+            CLIENT_EMAIL=$(echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | jq -r '.client_email')
+            PROJECT_ID=$(echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | jq -r '.project_id')
+            
+            echo "  Type: $TYPE"
+            echo "  Client Email: $CLIENT_EMAIL"
+            echo "  Project ID: $PROJECT_ID"
+            
+            if [ "$TYPE" = "service_account" ]; then
+              echo "✓ Valid service account type"
+            else
+              echo "✗ Invalid service account type"
+              exit 1
+            fi
+            
+            if echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | jq -e '.private_key' > /dev/null 2>&1; then
+              echo "✓ Contains private_key"
+            else
+              echo "✗ Missing private_key"
+              exit 1
+            fi
+          else
+            echo "✗ Invalid JSON format"
+            exit 1
+          fi
+      
+      - name: Test Environment Variables
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          echo "Testing environment variables..."
+          
+          if [[ "$VITE_SUPABASE_URL" =~ ^https:// ]]; then
+            echo "✓ VITE_SUPABASE_URL is HTTPS"
+          else
+            echo "✗ VITE_SUPABASE_URL must be HTTPS"
+            exit 1
+          fi
+          
+          if [ ${#VITE_SUPABASE_ANON_KEY} -gt 100 ]; then
+            echo "✓ VITE_SUPABASE_ANON_KEY length looks valid"
+          else
+            echo "✗ VITE_SUPABASE_ANON_KEY is too short"
+            exit 1
+          fi
+      
+      - name: Summary
+        if: success()
+        run: |
+          echo ""
+          echo "=========================================="
+          echo "✓ All Android signing secrets are valid!"
+          echo "=========================================="
+          echo ""
+          echo "Your CI/CD pipeline is ready to build and sign Android apps."
+          echo ""
+          echo "Next steps:"
+          echo "1. Push code to trigger android-build.yml workflow"
+          echo "2. Monitor the build process"
+          echo "3. Check Play Console for uploaded builds"
+          echo ""
+      
+      - name: Failure Summary
+        if: failure()
+        run: |
+          echo ""
+          echo "=========================================="
+          echo "✗ Secret validation failed"
+          echo "=========================================="
+          echo ""
+          echo "Please review the errors above and:"
+          echo "1. Check .github/ANDROID_SECRETS_SETUP.md for setup instructions"
+          echo "2. Verify all secrets are properly configured in GitHub"
+          echo "3. Ensure keystore passwords are correct"
+          echo "4. Verify service account JSON is complete"
+          echo ""

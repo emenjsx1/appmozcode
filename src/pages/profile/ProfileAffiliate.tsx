@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { supabase } from '@/integrations/supabase/client';
-import { Affiliate, AffiliateEarning, WithdrawRequest } from '@/types/data';
+import { Affiliate, AffiliateEarning, WithdrawRequest, UserProfile } from '@/types/data';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label'; // Importação garantida
@@ -34,6 +34,80 @@ const ProfileAffiliate: React.FC = () => {
   const [isRequestingPayout, setIsRequestingPayout] = useState(false);
   const [payoutAmount, setPayoutAmount] = useState(0);
   const [payoutMethod, setPayoutMethod] = useState<'mpesa' | 'emola'>('mpesa');
+  
+  // Estado para contagem correta de referidos (busca direta do banco)
+  const [actualReferralCount, setActualReferralCount] = useState<number>(0);
+  const [actualReferrals, setActualReferrals] = useState<UserProfile[]>([]);
+  
+  // Busca direta dos referidos do banco para garantir contagem correta
+  const fetchActualReferrals = useCallback(async () => {
+    if (!currentUser?.auth_uid || !affiliateRecord) {
+      setActualReferralCount(0);
+      setActualReferrals([]);
+      return;
+    }
+    
+    console.log(`[DEBUG] Buscando referidos para afiliado: ${currentUser.auth_uid}`);
+    
+    try {
+      // Primeiro, tenta buscar usando a query direta (com RLS)
+      const { data, error, count } = await supabase
+        .from('users_profiles')
+        .select('id, auth_uid, full_name, email, phone, role, avatar_url, payment_number, created_at, referrer_id', { count: 'exact' })
+        .eq('referrer_id', currentUser.auth_uid)
+        .order('created_at', { ascending: false });
+      
+      if (error) {
+        console.error("[DEBUG] Erro ao buscar referidos (query direta):", error);
+        console.error("[DEBUG] Detalhes do erro:", {
+          message: error.message,
+          code: error.code,
+          details: error.details,
+          hint: error.hint
+        });
+        
+        // Tenta usar uma função RPC como fallback
+        try {
+          const { data: rpcData, error: rpcError } = await supabase.rpc('get_affiliate_referrals', {
+            p_affiliate_id: currentUser.auth_uid
+          });
+          
+          if (!rpcError && rpcData) {
+            console.log(`[DEBUG] Referidos encontrados via RPC: ${rpcData.length}`);
+            setActualReferralCount(rpcData.length);
+            setActualReferrals((rpcData || []) as UserProfile[]);
+            return;
+          } else {
+            console.error("[DEBUG] Erro ao buscar via RPC:", rpcError);
+          }
+        } catch (rpcErr) {
+          console.error("[DEBUG] Exceção ao tentar RPC:", rpcErr);
+        }
+        
+        // Fallback para userReferrals se houver erro
+        console.log(`[DEBUG] Usando fallback: ${userReferrals.length} referidos`);
+        setActualReferralCount(userReferrals.length);
+        setActualReferrals(userReferrals);
+      } else {
+        const referralCount = data?.length || 0;
+        const exactCount = count || referralCount;
+        console.log(`[DEBUG] Referidos encontrados: ${referralCount} (count exato: ${exactCount})`);
+        console.log(`[DEBUG] Dados retornados:`, data?.slice(0, 3)); // Log dos primeiros 3 para debug
+        
+        setActualReferralCount(exactCount);
+        setActualReferrals((data || []) as UserProfile[]);
+      }
+    } catch (error) {
+      console.error("[DEBUG] Exceção ao buscar referidos:", error);
+      // Fallback para userReferrals se houver erro
+      setActualReferralCount(userReferrals.length);
+      setActualReferrals(userReferrals);
+    }
+  }, [currentUser?.auth_uid, affiliateRecord, userReferrals]);
+
+  useEffect(() => {
+    fetchActualReferrals();
+  }, [fetchActualReferrals]);
 
   // --- Lógica de Cálculo de Saldo e Vendas (REAL) ---
   const { totalCommission, availableBalance, pendingCommission, currentLevel, currentRatePercent, totalSalesCount } = useMemo(() => {
@@ -142,11 +216,27 @@ const ProfileAffiliate: React.FC = () => {
   
   // Usamos o cupom do afiliado (novo sistema baseado em cupons)
   const affiliateCoupon = affiliateRecord.coupons?.code || affiliateRecord.code; // Fallback para código se cupom não existir
+  const affiliateCode = affiliateRecord.code; // Código do afiliado para o link
   const commissionRate = affiliateRecord.coupons?.discount_value || (affiliateRecord.commission_rate * 100);
+  
+  // Gera o link completo de afiliado com cupom
+  const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+  const affiliateLink = `${baseUrl}/signup?ref=${affiliateCode}&coupon=${affiliateCoupon}`;
+  const affiliateLinkWithCoupon = `${affiliateCoupon}\n\nLink: ${affiliateLink}`;
   
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     toast.success(`${label} copiado para a área de transferência!`);
+  };
+  
+  const handleCopyCouponWithLink = () => {
+    navigator.clipboard.writeText(affiliateLinkWithCoupon);
+    toast.success('Cupom e link copiados para a área de transferência!');
+  };
+  
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(affiliateLink);
+    toast.success('Link de afiliado copiado para a área de transferência!');
   };
   
   const getPayoutStatusBadge = (status: Payout['status']) => {
@@ -182,7 +272,10 @@ const ProfileAffiliate: React.FC = () => {
         <Button 
           variant="outline" 
           size="sm" 
-          onClick={() => refetchAllData()}
+          onClick={async () => {
+            await refetchAllData();
+            await fetchActualReferrals();
+          }}
           className="flex items-center gap-2"
         >
           <RefreshCw className="h-4 w-4" />
@@ -191,7 +284,7 @@ const ProfileAffiliate: React.FC = () => {
       </div>
       
       {/* Estatísticas */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Seu Cupom de Afiliado</CardTitle>
@@ -200,7 +293,7 @@ const ProfileAffiliate: React.FC = () => {
           <CardContent>
             <div className="text-2xl font-bold flex items-center justify-between font-mono">
                 {affiliateCoupon}
-                <Button size="icon" variant="ghost" onClick={() => handleCopy(affiliateCoupon, 'Cupom Copiado')}>
+                <Button size="icon" variant="ghost" onClick={handleCopyCouponWithLink} title="Copiar cupom e link">
                     <Copy className="h-4 w-4" />
                 </Button>
             </div>
@@ -209,6 +302,21 @@ const ProfileAffiliate: React.FC = () => {
               <Badge className={currentLevel.color}>{commissionRate}%</Badge>
             </div>
             <p className="text-xs text-muted-foreground mt-2">Compartilhe este cupom com seus clientes!</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Seu Link de Afiliado</CardTitle>
+            <LinkIcon className="h-4 w-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-sm font-mono break-all flex items-center justify-between gap-2">
+                <span className="truncate">{affiliateLink}</span>
+                <Button size="icon" variant="ghost" onClick={handleCopyLink} title="Copiar link">
+                    <Copy className="h-4 w-4 flex-shrink-0" />
+                </Button>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">Compartilhe este link para que pessoas se cadastrem e usem seu cupom automaticamente!</p>
           </CardContent>
         </Card>
         <Card>
@@ -227,7 +335,7 @@ const ProfileAffiliate: React.FC = () => {
             <Users className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-500">{userReferrals.length}</div>
+            <div className="text-2xl font-bold text-blue-500">{actualReferralCount}</div>
             <p className="text-xs text-muted-foreground">Cadastrados pelo seu link</p>
           </CardContent>
         </Card>
@@ -384,9 +492,7 @@ const ProfileAffiliate: React.FC = () => {
                                 return (
                                     <TableRow key={earning.id}>
                                         <TableCell className="font-medium">
-                                            {(typeof earning.buyer_id === 'object' && earning.buyer_id !== null && 'full_name' in earning.buyer_id)
-                                                ? earning.buyer_id.full_name 
-                                                : 'N/A'}
+                                            {earning.buyer_profile?.full_name || 'N/A'}
                                         </TableCell>
                                         <TableCell className="font-mono text-sm">
                                             {earning.order_id.substring(0, 8)}...
@@ -424,12 +530,12 @@ const ProfileAffiliate: React.FC = () => {
                     <User className="h-5 w-5 mr-2" /> Usuários Cadastrados pelo seu Link
                 </CardTitle>
                 <Badge variant="secondary" className="text-lg px-3 py-1">
-                    {userReferrals.length} {userReferrals.length === 1 ? 'usuário' : 'usuários'}
+                    {actualReferralCount} {actualReferralCount === 1 ? 'usuário' : 'usuários'}
                 </Badge>
             </div>
         </CardHeader>
         <CardContent>
-            {userReferrals.length === 0 ? (
+            {actualReferralCount === 0 ? (
                 <div className="text-center py-8">
                     <Users className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-50" />
                     <p className="text-muted-foreground font-medium">Nenhum usuário se registrou ainda</p>
@@ -446,7 +552,7 @@ const ProfileAffiliate: React.FC = () => {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {userReferrals.map((user) => (
+                            {actualReferrals.map((user) => (
                                 <TableRow key={user.id}>
                                     <TableCell className="font-medium">{user.full_name}</TableCell>
                                     <TableCell>{user.email}</TableCell>

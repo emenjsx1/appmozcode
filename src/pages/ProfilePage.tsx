@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMarketplace } from '@/context/MarketplaceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
-import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle, Send, AlertTriangle, Zap } from 'lucide-react';
+import { User, ShoppingBag, Settings, Heart, HelpCircle, Download, Key, ExternalLink, Camera, LayoutDashboard, MessageSquare, CheckCircle, Send, AlertTriangle, Zap, Image as ImageIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from '@/components/ProductCard';
@@ -17,6 +17,8 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import TicketChat from '@/components/TicketChat'; 
 import ProfileAffiliate from './profile/ProfileAffiliate'; // Importado
+import { takePicture, NativeFeatureException, NativeFeatureError } from '@/services/nativeFeatures';
+import { isRunningInApp } from '@/utils/platform';
 
 // Sub-componentes do Perfil
 
@@ -31,6 +33,8 @@ const ProfileOverview = () => {
   });
   const [isEditing, setIsEditing] = useState(false);
   const [profileImage, setProfileImage] = useState(currentUser.avatar_url || '');
+  const [showImageOptions, setShowImageOptions] = useState(false);
+  const isNativeApp = isRunningInApp();
   
   const isAffiliate = affiliates.some(a => a.user_id === currentUser?.auth_uid);
 
@@ -42,6 +46,74 @@ const ProfileOverview = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
   
+  const handleTakePhoto = async () => {
+    try {
+      const photoUrl = await takePicture({
+        quality: 80,
+        allowEditing: true,
+        resultType: 'uri',
+        source: 'camera',
+      });
+      setProfileImage(photoUrl);
+      setShowImageOptions(false);
+      
+      // Update profile with new image
+      try {
+        await updateUserProfile({ avatar_url: photoUrl });
+        toast.success('Imagem de perfil atualizada!');
+      } catch (error) {
+        setProfileImage(currentUser.avatar_url || '');
+        toast.error('Falha ao salvar imagem de perfil.');
+      }
+    } catch (error) {
+      if (error instanceof NativeFeatureException) {
+        if (error.code === NativeFeatureError.PERMISSION_DENIED) {
+          toast.error('Permissão de câmera negada. Por favor, habilite nas configurações.');
+        } else if (error.code === NativeFeatureError.USER_CANCELLED) {
+          // User cancelled, no need to show error
+        } else {
+          toast.error('Erro ao capturar foto: ' + error.message);
+        }
+      } else {
+        toast.error('Erro ao capturar foto');
+      }
+    }
+  };
+
+  const handleSelectPhoto = async () => {
+    try {
+      const photoUrl = await takePicture({
+        quality: 80,
+        allowEditing: true,
+        resultType: 'uri',
+        source: 'photos',
+      });
+      setProfileImage(photoUrl);
+      setShowImageOptions(false);
+      
+      // Update profile with new image
+      try {
+        await updateUserProfile({ avatar_url: photoUrl });
+        toast.success('Imagem de perfil atualizada!');
+      } catch (error) {
+        setProfileImage(currentUser.avatar_url || '');
+        toast.error('Falha ao salvar imagem de perfil.');
+      }
+    } catch (error) {
+      if (error instanceof NativeFeatureException) {
+        if (error.code === NativeFeatureError.PERMISSION_DENIED) {
+          toast.error('Permissão de galeria negada. Por favor, habilite nas configurações.');
+        } else if (error.code === NativeFeatureError.USER_CANCELLED) {
+          // User cancelled, no need to show error
+        } else {
+          toast.error('Erro ao selecionar foto: ' + error.message);
+        }
+      } else {
+        toast.error('Erro ao selecionar foto');
+      }
+    }
+  };
+  
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -49,6 +121,7 @@ const ProfileOverview = () => {
       reader.onloadend = async () => {
         const newImageUrl = reader.result as string;
         setProfileImage(newImageUrl);
+        setShowImageOptions(false);
         
         // Tenta atualizar o perfil com o novo URL (mesmo que seja um data URL temporário)
         try {
@@ -100,16 +173,50 @@ const ProfileOverview = () => {
               <AvatarFallback>{currentUser.full_name.charAt(0)}</AvatarFallback>
             </Avatar>
             <div className="relative">
-              <Button variant="outline" size="sm" onClick={() => document.getElementById('profileImageUpload')?.click()}>
-                <Camera className="h-4 w-4 mr-2" /> Alterar Imagem
-              </Button>
-              <Input 
-                id="profileImageUpload" 
-                type="file" 
-                accept="image/*" 
-                onChange={handleImageUpload} 
-                className="hidden"
-              />
+              {isNativeApp ? (
+                <div className="space-y-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => setShowImageOptions(!showImageOptions)}
+                  >
+                    <Camera className="h-4 w-4 mr-2" /> Alterar Imagem
+                  </Button>
+                  {showImageOptions && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleTakePhoto}
+                      >
+                        <Camera className="h-4 w-4 mr-2" />
+                        Tirar Foto
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleSelectPhoto}
+                      >
+                        <ImageIcon className="h-4 w-4 mr-2" />
+                        Galeria
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => document.getElementById('profileImageUpload')?.click()}>
+                    <Camera className="h-4 w-4 mr-2" /> Alterar Imagem
+                  </Button>
+                  <Input 
+                    id="profileImageUpload" 
+                    type="file" 
+                    accept="image/*" 
+                    onChange={handleImageUpload} 
+                    className="hidden"
+                  />
+                </>
+              )}
             </div>
           </div>
 
